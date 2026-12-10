@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      libxposed modern API：不再使用 <meta-data> 声明模块。
+      模块名取 android:label，描述取 android:description，
+      入口/作用域/API 版本见 META-INF/xposed/ 下的三个文件。
+      注意：绝对不能再有 assets/xposed_init，否则框架会按 legacy 模式加载。
+    -->
+
+    <application
+        android:allowBackup="false"
+        android:description="@string/module_description"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Xiaoi">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

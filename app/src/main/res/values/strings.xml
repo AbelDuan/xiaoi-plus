@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">小爱 SDK</string>
+    <string name="module_description">给小爱换个模型（骨架版）</string>
+</resources>

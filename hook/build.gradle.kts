@@ -1,0 +1,40 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    alias(libs.plugins.android.library)
+}
+
+android {
+    namespace = "plus.xiaoi.module.hook"
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 0
+        }
+    }
+    buildToolsVersion = "37.0.0"
+
+    defaultConfig {
+        minSdk = 26
+        consumerProguardFiles("proguard-rules.pro")
+    }
+
+    // libxposed API 102 的产物是 JDK 17 字节码。
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
+dependencies {
+    api(project(":sdk-protocol"))
+    implementation(project(":core"))
+
+    // 只在编译期可见：框架在运行时注入实现，绝不能打包进 APK。
+    compileOnly(libs.libxposed.api)
+}
