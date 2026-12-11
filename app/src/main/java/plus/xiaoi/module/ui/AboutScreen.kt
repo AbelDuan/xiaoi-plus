@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,8 +40,7 @@ import java.util.Locale
 /**
  * 关于：版本、适配列表、日志、作者与许可。
  *
- * 和主页同一种形态——板块标题在卡外，卡内每行一条信息、用细分割线隔开。
- * 日志也放进分组卡里，因为它是「出问题才看」的信息，和版本号同类。
+ * 与主页同形态：卡外小标题 + 独立行卡片（8dp 间隔）。
  */
 @Composable
 fun AboutScreen(
@@ -74,98 +76,101 @@ fun AboutScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+            .padding(horizontal = 20.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         SectionLabel("版本")
-        GroupedCard {
-            InfoRow("APK 版本", apkVersion)
-            GroupDivider()
-            InfoRow(
-                "Rust 内核",
-                NativeCore.version().ifEmpty { "未加载（${NativeCore.loadError()}）" },
-            )
-            GroupDivider()
-            InfoRow("能力桥端口", "${Contract.BRIDGE_PORT}")
-            GroupDivider()
-            InfoRow("写 relay 端口", "${Contract.RELAY_PORT}")
-            GroupDivider()
-            InfoRow("MCP 协议", Contract.MCP_PROTOCOL)
-        }
+        InfoCard("APK 版本", apkVersion)
+        InfoCard(
+            "Rust 内核",
+            NativeCore.version().ifEmpty { "未加载（${NativeCore.loadError()}）" },
+        )
+        InfoCard("能力桥端口", "${Contract.BRIDGE_PORT}")
+        InfoCard("写 relay 端口", "${Contract.RELAY_PORT}")
+        InfoCard("MCP 协议", Contract.MCP_PROTOCOL)
 
         SectionLabel("已适配的小爱版本")
-        GroupedCard {
-            val list = NativeCore.safeSupportedList()
-                .split(',')
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-            if (list.isEmpty()) {
-                Text(
-                    "内核未加载，读不到映射表",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(20.dp),
-                )
-            } else {
-                list.forEachIndexed { i, v ->
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.extraLarge,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                val list = NativeCore.safeSupportedList()
+                    .split(',')
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                if (list.isEmpty()) {
                     Text(
-                        v,
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontFamily = FontFamily.Monospace,
-                        ),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
+                        "内核未加载，读不到映射表",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (i < list.size - 1) GroupDivider()
+                } else {
+                    list.forEach { v ->
+                        Text(
+                            v,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontFamily = FontFamily.Monospace,
+                            ),
+                        )
+                    }
+                    Text(
+                        "小爱每次升级都会重新混淆，版本对不上会拒绝安装（安全，但功能停摆）",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
-        Text(
-            "小爱每次升级都会重新混淆，版本对不上会拒绝安装（安全，但功能停摆）",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 8.dp, top = 6.dp),
-        )
 
         SectionLabel("日志")
-        GroupedCard {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                AssistChip(onClick = { tick++ }, label = { Text("刷新") })
-                AssistChip(
-                    onClick = { auto = !auto },
-                    label = { Text(if (auto) "停止自动" else "自动刷新") },
-                )
-                AssistChip(onClick = { entries = emptyList() }, label = { Text("清空") })
-            }
-            GroupDivider()
-            when {
-                token.isEmpty() -> HintRow("还没有访问令牌，到「增强 → MCP」生成一个")
-                logError.isNotEmpty() -> HintRow(logError)
-                entries.isEmpty() && loading -> Row(
-                    modifier = Modifier.fillMaxWidth().padding(20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.extraLarge,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    CircularProgressIndicator(modifier = Modifier.padding(4.dp))
-                    Text("读取中…", style = MaterialTheme.typography.bodyMedium)
+                    AssistChip(onClick = { tick++ }, label = { Text("刷新") })
+                    AssistChip(
+                        onClick = { auto = !auto },
+                        label = { Text(if (auto) "停止自动" else "自动刷新") },
+                    )
+                    AssistChip(onClick = { entries = emptyList() }, label = { Text("清空") })
                 }
-                entries.isEmpty() -> HintRow("还没有日志。重启小爱后这里会出现安装与注入记录。")
-                else -> Column {
-                    entries.reversed().forEachIndexed { i, e ->
-                        LogRow(e)
-                        if (i < entries.size - 1) GroupDivider()
+                when {
+                    token.isEmpty() -> HintLine("还没有访问令牌，到「增强 → MCP」生成一个")
+                    logError.isNotEmpty() -> HintLine(logError)
+                    entries.isEmpty() && loading -> LoadingLine()
+                    entries.isEmpty() -> HintLine("还没有日志。重启小爱后这里会出现安装与注入记录。")
+                    else -> Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        entries.reversed().forEach { e -> LogRow(e) }
                     }
                 }
             }
         }
 
         SectionLabel("作者与许可")
-        GroupedCard {
-            InfoRow("作者", "轩辕落雪")
-            GroupDivider()
-            InfoRow("项目", "github.com/xuanyuanluoxue/xiaoi-plus")
-            GroupDivider()
+        InfoCard("作者", "轩辕落雪")
+        InfoCard("项目", "github.com/xuanyuanluoxue/xiaoi-plus")
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.extraLarge,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ),
+        ) {
             Text(
                 "模块与设置页 GPL-3.0；协议与客户端组件（sdk-protocol / sdk-client）" +
                     "Apache-2.0，可独立引用。基于 libxposed modern API 102，" +
@@ -178,34 +183,26 @@ fun AboutScreen(
     }
 }
 
-/** 分组卡内的一行信息：标题在上、值在下。 */
 @Composable
-private fun InfoRow(label: String, value: String) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-        )
-        Text(
-            value,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun HintRow(text: String) {
+private fun HintLine(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.bodyMedium,
+        style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(20.dp),
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
     )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun LoadingLine() {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(20.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        LoadingIndicator()
+        Text("读取中…", style = MaterialTheme.typography.bodyLarge)
+    }
 }
 
 @Composable
@@ -215,7 +212,7 @@ private fun LogRow(e: BridgeRepo.LogEntry) {
         "W" -> MaterialTheme.colorScheme.tertiary
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Text(
             "#${e.seq}  " + timeOf(e.t) + "  " + e.level,
             style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),

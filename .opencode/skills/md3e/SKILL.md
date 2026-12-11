@@ -1,0 +1,61 @@
+---
+name: Material Design 3 Expressive
+description: Google Material 3 Expressive（M3E）规范速查与本项目落地清单。写或改 app 模块 Compose 界面时使用：行卡片规格（每行一张卡+8dp 间隔+titleLarge）、配色角色、字号阶梯、形状、间距、组件（顶栏/短导航栏/卡片/列表/开关/对话框）、页面结构与提交前检查表。
+---
+
+# Material Design 3 Expressive（项目级）
+
+本项目设置页按 **M3 Expressive** 实现。Expressive 与经典 M3 的关键差别之一：
+
+> **同一板块内部的条目用「间隔」分区，而不是用分割线。**
+
+## 什么时候加载
+
+- 新增或修改 `app/src/main/java/plus/xiaoi/module/ui/**` 里的任何界面
+- 用户说「UI 不规范」「不像 MD3 / 不像参考稿」
+- 需要判断某个尺寸/字号/颜色/组件该用哪个 token
+
+## 铁律
+
+1. **只用语义 token**：`MaterialTheme.colorScheme.*` / `typography.*` / `shapes.*`。
+   不写 hex、不写 `fontSize = 17.sp`、不写 `RoundedCornerShape(20.dp)`。
+2. **列表行 = 一张卡**，行与行之间 **8dp 间隔**，不用分割线。
+3. **行内排版是「标题在上、值在下」**，不是左标签右数值。
+4. **4dp 栅格**；页面左右边距 20dp（M3 下限 16dp，本项目对齐参考稿取 20）。
+5. **最小触控 48×48dp**。
+6. **一页一个主操作**；危险操作用 `error` 语义色，永不做成最显眼的按钮。
+
+## 一行的规格（实测自参考稿，密度 2.6x）
+
+| 项 | 值 |
+|---|---|
+| 行高 | **~92dp** |
+| 行内边距 | 20dp（上下左右同） |
+| 行与行间隔 | **8dp** |
+| 图标 | 24dp，`onSurfaceVariant` |
+| 图标与文字间距 | 16dp |
+| 标题 | **`titleLarge`（22sp）** + SemiBold |
+| 说明/值 | **`bodyLarge`（16sp）** + `onSurfaceVariant` |
+| 标题与说明间距 | 2dp |
+| 尾部 | `KeyboardArrowRight`（24dp）或 `Switch` |
+| 圆角 | `shapes.extraLarge`（28dp） |
+| 底色 | `surfaceContainer` |
+
+带开关的行：**开关自己消费点击，开关左侧整行可点进二级页。**
+
+## 文件索引
+
+| 文件 | 内容 |
+|---|---|
+| `references/foundations.md` | 配色角色、字号阶梯、形状阶梯、高程/色调、状态层、动效、间距 |
+| `references/components.md` | 顶栏、短导航栏、卡片、**行卡片**、开关、按钮、对话框、Snackbar、输入框 |
+| `references/patterns.md` | 页面骨架、行卡片列表、状态横幅、数字卡、空态、二级页表单、Do/Don't |
+| `references/expressive.md` | M3E 的原则、可用组件、红线、与参考稿的关系 |
+| `references/checklist.md` | 提交前逐项检查表 |
+
+## 本项目既定结构
+
+- 一级：**主页 / 增强 / 关于**，底栏 `ShortNavigationBar`（Expressive）
+- 二级：从「增强」的行点进去（模型参数 / 记忆 / MCP），顶栏带返回箭头、**无底栏**
+- 列表一律「卡外小标题 + 若干独立行卡片（8dp 间隔）」
+- 详情页是表单，允许更密的卡片分组；但字段组标题字号要与行卡片对齐

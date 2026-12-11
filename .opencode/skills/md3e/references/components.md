@@ -61,39 +61,34 @@ ShortNavigationBar {
 - 卡片之间 8–12dp
 - 卡片宽度 = 屏宽 − 32dp（左右各 16dp）
 
-## 列表与分组（本项目的主结构）
+## 行卡片（本项目列表的唯一形态）
 
-系统设置页的形态，**一张卡装一组行，行间用 `outlineVariant` 细线**：
+**一行 = 一张卡**，行与行 8dp，不用分割线。
 
 ```
-小标题（卡外，titleSmall，onSurfaceVariant）
-┌──────────────────────────────┐
-│ [icon] 标题            ›  (switch) │
-│        说明                        │
-├──────────────────────────────┤   ← 分割线：左侧缩进到文字，不是整宽
-│ [icon] 标题            ›           │
-│        说明                        │
-└──────────────────────────────┘
+┌──────────────────────────┐
+│ 🎨  主题设置          ›   │
+│     更改应用主题           │
+└──────────────────────────┘
+         ↕ 8dp
 ```
-
-行规格：
 
 | 项 | 值 |
 |---|---|
-| 行内边距（上下/左右） | 16dp / 20dp |
-| 图标 | 24dp，`onSurfaceVariant` |
-| 图标与文字间距 | 16dp |
-| 标题 | `titleMedium`（16sp / 500） |
-| 说明 | `bodyMedium`（14sp）`onSurfaceVariant`，与标题间距 2dp |
-| 尾部 | `KeyboardArrowRight`（`onSurfaceVariant`）或 `Switch` |
-| 分割线缩进 | 有图标行 60dp（20 + 24 + 16），纯文字行 20dp |
+| 行高 | ~92dp |
+| 内边距 | 20dp |
+| 行间 | 8dp |
+| 圆角 | `shapes.extraLarge`（28dp） |
+| 底 | `surfaceContainer` |
+| 图标 | 24dp `onSurfaceVariant` |
+| 图标↔文字 | 16dp |
+| 标题 | `titleLarge`(22) + SemiBold |
+| 说明 | `bodyLarge`(16) + `onSurfaceVariant` |
 
-**带开关的行**：开关自己消费点击（只切开关），**开关左侧的区域整行可点进二级页**。
+**不做**「一张卡装多行 + 分割线」：那是经典 M3 列表；Expressive 用间隔分区。
 
 > `ListItem` 默认给不透明 `surface` 底色，放进卡片会画出一块深色方块。
-> 必须 `ListItemDefaults.colors(containerColor = Color.Transparent)`，
-> 或干脆自己用 `Row` 拼（本项目用的是后者）。
-
+> 本项目直接自己用 `Row` 拼，避免这个坑。
 ## Switch
 
 - 轨道 52×32dp，滑块 24dp（选中 28dp）

@@ -327,68 +327,77 @@ fun SettingsEntry(
     )
 }
 
-// ----------------------------------------------------------------- 分组列表
+// ----------------------------------------------------------------- 行卡片
 //
-// 参考稿的形态：一块「大板块」= 一张卡 + 若干行，行与行之间用细分割线；
-// 板块标题放在卡外（小号、次要色）；每行左侧图标、中间标题+说明、右侧开关或箭头。
-// 右侧有开关时，开关左侧整行仍可点进二级页——开关只管开关，行管进入。
+// M3 Expressive 的列表形态：**一行一张卡，行与行 8dp 间隔**，不用分割线。
+// 行内是「图标 + 标题在上 / 说明在下 + 尾部箭头或开关」。经典 M3 的
+// 「一张卡塞多行 + 分割线」在这里是错的形态，别混用。
 
-/** 卡外的板块标题。 */
+/** 卡外的分组小标题。 */
 @Composable
 fun SectionLabel(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 4.dp),
+        modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 2.dp),
     )
 }
 
-/** 一块分组卡：容器负责圆角与底色，行负责自己的内边距。 */
+/** 行卡片的统一外壳。 */
 @Composable
-fun GroupedCard(
+private fun RowCardShell(
     modifier: Modifier = Modifier,
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+    onClick: (() -> Unit)? = null,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
-        Column(content = content)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            content = content,
+        )
     }
 }
 
-/**
- * 行间分割线。
- *
- * @param start 左侧缩进：带图标的行走 60dp（对齐文字），纯文字行走 20dp。
- *              MD3 的列表分割线要与内容对齐，不对齐会显得切断了图标列。
- */
+/** 标题 + 说明的竖排文字块。 */
 @Composable
-fun GroupDivider(start: androidx.compose.ui.unit.Dp = 20.dp) {
-    androidx.compose.material3.HorizontalDivider(
-        modifier = Modifier.padding(start = start, end = 20.dp),
-        color = MaterialTheme.colorScheme.outlineVariant,
-    )
+private fun androidx.compose.foundation.layout.RowScope.RowText(title: String, subtitle: String) {
+    Column(
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            subtitle,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
-/** 可点进行详情的一行。 */
+/** 可点进行详情的行卡片。 */
 @Composable
-fun EntryRow(
+fun EntryCard(
     icon: ImageVector?,
     title: String,
     subtitle: String,
     onClick: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    RowCardShell(onClick = onClick) {
         if (icon != null) {
             Icon(
                 icon,
@@ -402,17 +411,18 @@ fun EntryRow(
             Icons.Filled.KeyboardArrowRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(24.dp),
         )
     }
 }
 
 /**
- * 带开关的一行：**右侧是开关，开关左侧的点按区域进入二级页**。
+ * 带开关的行卡片：**右侧开关管开关，开关左侧整行点进二级页**。
  *
- * 开关自己消费点击（只切开关），箭头与其它区域走 onOpen。
+ * 外壳不整体可点（否则点开关也会触发跳转）；左侧文字块单独 clickable。
  */
 @Composable
-fun SwitchEntry(
+fun SwitchEntryCard(
     icon: ImageVector?,
     title: String,
     subtitle: String,
@@ -420,56 +430,60 @@ fun SwitchEntry(
     onCheckedChange: (Boolean) -> Unit,
     onOpen: () -> Unit,
 ) {
-    Row(
+    Card(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Row(
-            modifier = Modifier
-                .weight(1f)
-                .clickable(onClick = onOpen)
-                .padding(start = 20.dp, end = 8.dp, top = 18.dp, bottom = 18.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (icon != null) {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
-                )
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(onClick = onOpen)
+                    .padding(start = 20.dp, end = 12.dp, top = 20.dp, bottom = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (icon != null) {
+                    Icon(
+                        icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                RowText(title, subtitle)
             }
-            RowText(title, subtitle)
-            Icon(
-                Icons.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                modifier = Modifier.padding(end = 20.dp),
             )
         }
-        androidx.compose.material3.Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = Modifier.padding(end = 20.dp),
-        )
     }
 }
 
+/** 信息行卡片：标题在上、值在下（长值要能换行）。 */
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.RowText(title: String, subtitle: String) {
-    Column(
-        modifier = Modifier.weight(1f),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(
-            title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Medium,
-        )
-        Text(
-            subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+fun InfoCard(title: String, value: String) {
+    RowCardShell {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                value,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }

@@ -4,9 +4,7 @@ package plus.xiaoi.module.ui
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -14,8 +12,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,7 +25,8 @@ import plus.xiaoi.module.core.config.ModelPreferences
 /**
  * 增强页。
  *
- * 每个功能只占一行：右侧开关管开关，开关左侧整行点进二级页。参数不在这里铺开。
+ * 每个功能一行卡片：右侧开关管开关，开关左侧整行进二级页。
+ * 列表按 M3 Expressive：一行一张卡、8dp 间隔、标题 titleLarge。
  */
 @Composable
 fun EnhanceScreen(
@@ -68,83 +65,54 @@ fun EnhanceScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+            .padding(horizontal = 20.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         SectionLabel("增强项")
-        GroupedCard {
-            SwitchEntry(
-                icon = Icons.Filled.Star,
-                title = "第三方大模型",
-                subtitle = if (cfg.model.isBlank()) "未配置 · 点此填端点与模型"
-                else "${cfg.model} · ${hostOf(cfg.baseUrl)}",
-                checked = cfg.enabled,
-                onCheckedChange = { on ->
-                    if (on && (cfg.baseUrl.isBlank() || cfg.model.isBlank() || cfg.apiKey.isBlank())) {
-                        onMessage("参数没填完，先进详情页补齐")
-                    } else {
-                        writeFlag(prefs, ModelPreferences.ENABLED, on)
-                        onMessage(if (on) "已开启，重启小爱生效" else "已关闭，回到官方模型")
-                    }
-                },
-                onOpen = { onOpen(Detail.Model) },
-            )
-            GroupDivider(60.dp)
-            EntryRow(
-                icon = Icons.Filled.List,
-                title = "记忆",
-                subtitle = memorySummary,
-                onClick = { onOpen(Detail.Memory) },
-            )
-            GroupDivider(60.dp)
-            SwitchEntry(
-                icon = Icons.Filled.Settings,
-                title = "MCP（能力桥）",
-                subtitle = bridgeSummary,
-                checked = bridgeEnabled,
-                onCheckedChange = { on ->
-                    bridgeEnabled = on
-                    if (on && token.isBlank()) {
-                        writeString(prefs, ModelPreferences.TOKEN, newToken())
-                    }
-                    writeFlag(prefs, ModelPreferences.BRIDGE, on)
-                    onMessage(if (on) "已启用，重启小爱生效" else "已关闭")
-                },
-                onOpen = { onOpen(Detail.Mcp) },
-            )
-        }
+        SwitchEntryCard(
+            icon = Icons.Filled.Star,
+            title = "第三方大模型",
+            subtitle = if (cfg.model.isBlank()) "未配置 · 点此填端点与模型"
+            else "${cfg.model} · ${hostOf(cfg.baseUrl)}",
+            checked = cfg.enabled,
+            onCheckedChange = { on ->
+                if (on && (cfg.baseUrl.isBlank() || cfg.model.isBlank() || cfg.apiKey.isBlank())) {
+                    onMessage("参数没填完，先进详情页补齐")
+                } else {
+                    writeFlag(prefs, ModelPreferences.ENABLED, on)
+                    onMessage(if (on) "已开启，重启小爱生效" else "已关闭，回到官方模型")
+                }
+            },
+            onOpen = { onOpen(Detail.Model) },
+        )
+        EntryCard(
+            icon = Icons.Filled.List,
+            title = "记忆",
+            subtitle = memorySummary,
+            onClick = { onOpen(Detail.Memory) },
+        )
+        SwitchEntryCard(
+            icon = Icons.Filled.Settings,
+            title = "MCP（能力桥）",
+            subtitle = bridgeSummary,
+            checked = bridgeEnabled,
+            onCheckedChange = { on ->
+                bridgeEnabled = on
+                if (on && token.isBlank()) {
+                    writeString(prefs, ModelPreferences.TOKEN, newToken())
+                }
+                writeFlag(prefs, ModelPreferences.BRIDGE, on)
+                onMessage(if (on) "已启用，重启小爱生效" else "已关闭")
+            },
+            onOpen = { onOpen(Detail.Mcp) },
+        )
 
         SectionLabel("规划中")
-        GroupedCard {
-            PlannedRow("Skill", "把常用指令打包成可复用技能；缺编排与存储")
-            GroupDivider()
-            PlannedRow("更多 Agent 能力", "代问小爱、多轮 session、待办卡片；需绑小爱 CLI 通道")
-            GroupDivider()
-            PlannedRow("设备动作", "通知、打开应用、超级岛；需先补幂等键与确认令牌")
-        }
+        InfoCard("Skill", "把常用指令打包成可复用技能；缺编排与存储")
+        InfoCard("更多 Agent 能力", "代问小爱、多轮 session、待办卡片；需绑小爱 CLI 通道")
+        InfoCard("设备动作", "通知、打开应用、超级岛；需先补幂等键与确认令牌")
     }
 }
-
-@Composable
-private fun PlannedRow(title: String, body: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(
-                body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-/** 全宽修饰（Row 里没有 fillMaxWidth 的隐式，这里显式写清楚）。 */
-private fun Modifier.fillMaxWidthCompat(): Modifier = this.then(Modifier.fillMaxWidth())
 
 /** 32 位十六进制随机令牌。 */
 fun newToken(): String {
