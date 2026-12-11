@@ -52,7 +52,7 @@ fun SectionCard(
 ) {
     val colors = when (tone) {
         CardTone.Neutral -> CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
         )
         CardTone.Warn -> CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -69,7 +69,7 @@ fun SectionCard(
         colors = colors,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -325,4 +325,151 @@ fun SettingsEntry(
         ),
         modifier = Modifier.clickable(onClick = onClick),
     )
+}
+
+// ----------------------------------------------------------------- 分组列表
+//
+// 参考稿的形态：一块「大板块」= 一张卡 + 若干行，行与行之间用细分割线；
+// 板块标题放在卡外（小号、次要色）；每行左侧图标、中间标题+说明、右侧开关或箭头。
+// 右侧有开关时，开关左侧整行仍可点进二级页——开关只管开关，行管进入。
+
+/** 卡外的板块标题。 */
+@Composable
+fun SectionLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 4.dp),
+    )
+}
+
+/** 一块分组卡：容器负责圆角与底色，行负责自己的内边距。 */
+@Composable
+fun GroupedCard(
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(content = content)
+    }
+}
+
+/**
+ * 行间分割线。
+ *
+ * @param start 左侧缩进：带图标的行走 60dp（对齐文字），纯文字行走 20dp。
+ *              MD3 的列表分割线要与内容对齐，不对齐会显得切断了图标列。
+ */
+@Composable
+fun GroupDivider(start: androidx.compose.ui.unit.Dp = 20.dp) {
+    androidx.compose.material3.HorizontalDivider(
+        modifier = Modifier.padding(start = start, end = 20.dp),
+        color = MaterialTheme.colorScheme.outlineVariant,
+    )
+}
+
+/** 可点进行详情的一行。 */
+@Composable
+fun EntryRow(
+    icon: ImageVector?,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        if (icon != null) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        RowText(title, subtitle)
+        Icon(
+            Icons.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * 带开关的一行：**右侧是开关，开关左侧的点按区域进入二级页**。
+ *
+ * 开关自己消费点击（只切开关），箭头与其它区域走 onOpen。
+ */
+@Composable
+fun SwitchEntry(
+    icon: ImageVector?,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    onOpen: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clickable(onClick = onOpen)
+                .padding(start = 20.dp, end = 8.dp, top = 18.dp, bottom = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            if (icon != null) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+            RowText(title, subtitle)
+            Icon(
+                Icons.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        androidx.compose.material3.Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.padding(end = 20.dp),
+        )
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.RowText(title: String, subtitle: String) {
+    Column(
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Medium,
+        )
+        Text(
+            subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }

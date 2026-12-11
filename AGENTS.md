@@ -130,7 +130,8 @@ tests            纯 JVM 断言（无 JUnit）
 - `docs/v0.1-verification.md` — v0.1 真机验收结论
 - `docs/v0.2-verification.md` — v0.2 能力、静态核对与构建证据
 - `docs/architecture.md` — 分层（L0–L7）、依赖方向、能力矩阵；改代码前先看它
-- `docs/ui.md` — 界面五页、数据来源、设计约束
+- `docs/ui.md` — 界面三页、数据来源、设计约束
+- `.opencode/skills/material-design-3/` — **改 UI 必读**：M3/Expressive 规范、组件规格、检查表
 - `docs/bridge.md` — 能力桥（8771）档位、工具、写闸门、注册机制、限制
 - `docs/v0.3-verification.md` — v0.3 占位符与能力桥真机证据
 - `docs/v0.4-verification.md` — v0.4 配置写入探针、profile 隔离、记忆读写证据

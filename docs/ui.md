@@ -83,15 +83,21 @@
 
 ## Material 3 约束（按参考稿对齐）
 
+**规范细节见 `.opencode/skills/material-design-3/`（项目级 skill）**：foundations /
+components / patterns / expressive / checklist 五份参考。
+
 | 元素 | 用法 |
 |---|---|
-| 顶栏 | `LargeTopAppBar`：**左对齐大标题**，页面名直接当标题，右侧放动作 |
+| 顶栏 | `TopAppBar` + `displaySmall`（36sp）**左对齐大标题**；`pinnedScrollBehavior` 让滚动时换 `scrolledContainerColor` |
 | 底栏 | `ShortNavigationBar`（Expressive）：选中项有胶囊指示器 |
-| 卡片 | `MaterialTheme.shapes.extraLarge`（28dp），内边距 20/18dp，行距 16dp |
-| 信息行 | `IconInfoRow`：24dp 图标 + 标题（titleMedium）+ 值（bodyMedium 次要色） |
+| 卡片 | `shapes.extraLarge`（28dp）+ `surfaceContainer`，内边距 20dp |
+| 分组 | 卡外 `SectionLabel`（titleSmall + onSurfaceVariant）+ 一张分组卡 + 行间 `outlineVariant` 细线（缩进对齐文字） |
+| 信息行 | **标题在上、值在下**：titleMedium(SemiBold) + bodyMedium(onSurfaceVariant) |
+| 功能行 | 24dp 图标 + 标题/说明 + 右箭头 + 开关；**开关左侧整行可点进二级页** |
 | 提示 | `InfoBanner`：tonal 圆角横幅 + 前置图标，不用裸文字 |
 | 空态 | `EmptyState`：96dp 圆形底 + 40dp 图标 + headline + 说明 + 可选按钮 |
-| 颜色 | 只用语义角色（`surfaceContainerLow` / `errorContainer` / `primary`…），不写 hex |
+| 加载 | `LoadingIndicator`（Expressive 形状变形），不用普通转圈 |
+| 颜色 | 只用语义角色，不写 hex |
 | 动效 | `MaterialExpressiveTheme` + `MotionScheme.expressive()` |
 | 边到边 | `enableEdgeToEdge()`，insets 交给 Scaffold / TopAppBar |
 | 图标 | 只拉 `material-icons-core`（约 1 MB），不用 `-extended`（几十 MB） |
