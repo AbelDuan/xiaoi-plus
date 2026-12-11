@@ -6,18 +6,43 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import plus.xiaoi.module.core.config.ModelPreferences
+import plus.xiaoi.module.core.config.ConfigProvider
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import plus.xiaoi.module.core.version.XiaoiVersion
 
 /**
- * 骨架阶段的设置页：只显示版本映射表，用于确认模块能装、能启动。
+ * v0.1 设置页：模型重定向的最小闭环。
+ *
+ * 布局刻意保持简单（单页、无导航），v0.1 的目标是「能改、能生效、能验证」，
+ * 不是完整的信息架构。
  */
 class MainActivity : ComponentActivity() {
 
@@ -26,35 +51,265 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 Scaffold { padding ->
-                    SkeletonScreen(Modifier.padding(padding))
+                    val prefs = (application as ModuleApplication).preferences
+                    if (prefs == null) {
+                        Text("等待 Vector / LSPosed 配置服务连接", Modifier.padding(padding).padding(20.dp))
+                    } else key(prefs) {
+                        val initial = remember { ModelPreferences.decode(prefs.all) }
+                        ConfigScreen(
+                        modifier = Modifier.padding(padding),
+                        initial = ConfigDraft(
+                            enabled = initial.enabled, baseUrl = initial.baseUrl, apiKey = initial.apiKey,
+                            model = initial.model, rev = initial.cfgRev,
+                        ),
+                        onSave = { draft ->
+                            // 校验与写入必须真执行；早期版本这里只返回了 lambda，导致永远「保存成功」。
+                            val result = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    val edit = prefs.edit()
+                                    if (draft.enabled) {
+                                        val info = packageManager.getPackageInfo(
+                                            ConfigProvider.Scope.DEFAULT_TARGET, 0)
+                                        require(XiaoiVersion.isSupported(info.versionName)) {
+                                            "小爱版本 ${info.versionName} 未适配"
+                                        }
+                                        val uri = java.net.URI(draft.baseUrl)
+                                        require(
+                                            uri.scheme.equals("https", true) &&
+                                                !uri.host.isNullOrBlank() &&
+                                                uri.userInfo == null &&
+                                                uri.fragment == null &&
+                                                uri.query == null
+                                        ) { "端点必须是 https 且不含账号/参数/锚点" }
+                                        require(draft.model.isNotBlank()) { "请填写模型名" }
+
+                                        // 预检：端点不可达时不写配置。否则小爱会全程无法对话，
+                                        // 而用户只会看到「小爱坏了」，不知道该来关掉模块。
+                                        when (val probe = EndpointProbe.check(draft.baseUrl)) {
+                                            is EndpointProbe.Result.Fail ->
+                                                throw IllegalArgumentException(
+                                                    "${probe.reason}。为免小爱无法使用，本次未保存")
+                                            EndpointProbe.Result.Ok -> Unit
+                                        }
+
+                                        edit.putString(ModelPreferences.TARGET_VERSION, info.versionName)
+                                        edit.putString(
+                                            ModelPreferences.TARGET_APK,
+                                            requireNotNull(info.applicationInfo).sourceDir,
+                                        )
+                                    }
+                                    check(
+                                        edit.putBoolean(ModelPreferences.ENABLED, draft.enabled)
+                                            .putString(ModelPreferences.BASE_URL, draft.baseUrl)
+                                            .putString(ModelPreferences.MODEL, draft.model)
+                                            .putString(ModelPreferences.API_KEY, draft.apiKey)
+                                            .putLong(ModelPreferences.REV, draft.rev)
+                                            .commit()
+                                    ) { "配置服务写入失败" }
+                                }
+                            }
+                            result.fold(
+                                onSuccess = { "" },
+                                onFailure = { e ->
+                                    when (e) {
+                                        is java.net.URISyntaxException -> "端点格式无效"
+                                        is IllegalArgumentException -> e.message ?: "参数无效"
+                                        is IllegalStateException -> e.message ?: "写入失败"
+                                        else -> "配置保存失败：${e.javaClass.simpleName}"
+                                    }
+                                },
+                            )
+                        },
+                        // 救命通道：无论什么原因导致小爱异常，一键回到官方模型。
+                        // 只关开关、保留已填内容，便于排查后再次开启。
+                        onEmergencyStop = {
+                            withContext(Dispatchers.IO) {
+                                runCatching {
+                                    prefs.edit()
+                                        .putBoolean(ModelPreferences.ENABLED, false)
+                                        .putLong(ModelPreferences.REV, System.currentTimeMillis())
+                                        .commit()
+                                }.isSuccess
+                            }
+                        },
+                    )
+                    }
                 }
             }
         }
     }
 }
 
+/** 一次编辑的草稿。 */
+private data class ConfigDraft(
+    val enabled: Boolean,
+    val baseUrl: String,
+    val apiKey: String,
+    val model: String,
+    val rev: Long,
+)
+
 @Composable
-private fun SkeletonScreen(modifier: Modifier = Modifier) {
+private fun ConfigScreen(
+    modifier: Modifier = Modifier,
+    initial: ConfigDraft,
+    onSave: suspend (ConfigDraft) -> String,
+    onEmergencyStop: suspend () -> Boolean,
+) {
+    var enabled by remember { mutableStateOf(initial.enabled) }
+    var baseUrl by remember { mutableStateOf(initial.baseUrl) }
+    var apiKey by remember { mutableStateOf(initial.apiKey) }
+    var model by remember { mutableStateOf(initial.model) }
+    var saved by remember { mutableStateOf(initial) }
+    var saving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var message by remember { mutableStateOf("") }
+
+    val draft = ConfigDraft(enabled, baseUrl.trim(), apiKey.trim(), model.trim(), saved.rev)
+    val dirty = draft != saved
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("小爱 SDK · 骨架版", style = MaterialTheme.typography.headlineSmall)
-        Text("模块已构建成功。", style = MaterialTheme.typography.bodyMedium)
-        Text("已适配版本：", style = MaterialTheme.typography.titleSmall)
+        Text("小爱 SDK", style = MaterialTheme.typography.headlineSmall)
+        Text("v0.1 · 模型重定向", style = MaterialTheme.typography.bodyMedium)
 
-        XiaoiVersion.known().forEach { profile ->
-            Text(
-                "· ${profile.versionName} — ${profile.verified}",
-                style = MaterialTheme.typography.bodySmall,
+        HorizontalDivider()
+
+        // ---------------------------------------------------------- 总开关
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("启用重定向", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "保存后重新启动小爱，开关与端点一起生效。",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Switch(
+                checked = enabled,
+                onCheckedChange = {
+                    enabled = it
+                    message = "尚未保存"
+                },
             )
         }
 
-        Text(
-            "下一步：安装到手机后，在框架里勾选作用域，「超级小爱」启动时会在日志里打印版本映射。",
-            style = MaterialTheme.typography.bodySmall,
+        HorizontalDivider()
+
+        // ---------------------------------------------------------- 三项配置
+        OutlinedTextField(
+            value = baseUrl,
+            onValueChange = { baseUrl = it },
+            label = { Text("端点 Base URL") },
+            placeholder = { Text("https://api.example.com/v1") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
         )
+
+        OutlinedTextField(
+            value = apiKey,
+            onValueChange = { apiKey = it },
+            label = { Text("API Key") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        OutlinedTextField(
+            value = model,
+            onValueChange = { model = it },
+            label = { Text("模型名") },
+            placeholder = { Text("例如 deepseek-chat") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Button(
+            onClick = {
+                saving = true
+                val pending = draft.copy(rev = saved.rev + 1)
+                scope.launch {
+                    try {
+                        val error = onSave(pending)
+                        if (error.isEmpty()) saved = pending
+                        message = error.ifEmpty { "已保存（第 ${pending.rev} 版），重启小爱生效" }
+                    } finally { saving = false }
+                }
+            },
+            enabled = dirty && !saving,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (dirty) "保存" else "已保存")
+        }
+
+        if (message.isNotEmpty()) {
+            Text(message, style = MaterialTheme.typography.bodySmall)
+        }
+
+        HorizontalDivider()
+
+        // ---------------------------------------------------------- 救命通道
+        Card {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("小爱无法使用？", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "点下面的按钮回到官方模型。只关闭重定向，已填内容保留，排查后可再次开启。",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Button(
+                    onClick = {
+                        scope.launch {
+                            val ok = onEmergencyStop()
+                            if (ok) {
+                                enabled = false
+                                saved = saved.copy(enabled = false, rev = saved.rev + 1)
+                                message = "已停用重定向，重启小爱后恢复官方模型"
+                            } else {
+                                message = "停用失败，请检查配置服务连接"
+                            }
+                        }
+                    },
+                    enabled = !saving,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("立即停用并恢复官方模型")
+                }
+            }
+        }
+
+        // ---------------------------------------------------------- 生效说明
+        Card {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("生效条件", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "· 模块需在 Vector / LSPosed 里启用并勾选「超级小爱」\n" +
+                        "· 保存后重启小爱生效\n" +
+                        "· 端点与模型都必须填写，缺一个不会改写\n" +
+                        "· 保存前会先探测端点，连不上不会写入",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+
+        // ---------------------------------------------------------- 版本
+        Card {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("已适配的小爱版本", style = MaterialTheme.typography.titleSmall)
+                XiaoiVersion.known().forEach { p ->
+                    Text(
+                        "· ${p.versionName}",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
     }
 }

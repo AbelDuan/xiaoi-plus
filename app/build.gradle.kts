@@ -19,8 +19,8 @@ android {
         applicationId = "plus.xiaoi.module"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0-skeleton"
+        versionCode = 2
+        versionName = "0.1.0-dev"
     }
 
     buildFeatures {
@@ -63,4 +63,5 @@ dependencies {
     implementation(libs.compose.ui)
 
     compileOnly(libs.libxposed.api)
+    implementation("io.github.libxposed:service:102.0.0")
 }

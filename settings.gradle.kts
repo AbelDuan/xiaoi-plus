@@ -32,3 +32,4 @@ include(":core")
 // ---- 宿主实现（GPL-3.0） ----
 include(":hook")   // libxposed API 102
 include(":app")    // 设置页 + 模块入口
+include(":tests")

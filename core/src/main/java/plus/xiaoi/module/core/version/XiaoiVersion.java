@@ -100,6 +100,19 @@ public final class XiaoiVersion {
                     "com.aios.osbot.facade.OsbotFacadeImpl",
                     "com.aios.osbot.agent.unified.AgentDefinition",
                     "com.aios.osbot.external.CliCommandService"),
+            // 2026-12-11 实机核对：8.2.81.10409 的 apk 已拆成 32 个 dex，
+            // CONFIG 仍是 sm.a，且 getBaseUrl / getApiKey / getModel 三个 getter 都在。
+            // 结论来自对 base.apk 的 dex 方法表扫描，不是猜测。
+            // 其余槽位尚未逐项核对，故 verified 只声明已确认的能力。
+            new Profile("8.2.81.10409", "模型重定向（getter 已核对）",
+                    "sm.a",            // CONFIG
+                    "sm.a#getSystemPrompt",  // SYSTEM_PROMPT
+                    "sm.f",            // VISION
+                    "qm.i",            // REQUEST_BUILDER
+                    "qm.j",            // LLM_CLIENT
+                    "com.aios.osbot.facade.OsbotFacadeImpl",
+                    "com.aios.osbot.agent.unified.AgentDefinition",
+                    "com.aios.osbot.external.CliCommandService"),
     };
 
     private XiaoiVersion() {}

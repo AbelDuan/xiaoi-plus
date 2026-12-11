@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  仅 debug 构建的 overlay：注册调试用配置写入广播。
+  正式版（release）不会合并这个文件，因此 debug 通道在正式包里不存在。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name=".DebugConfigReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="plus.xiaoi.DEBUG_SET_CONFIG" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
