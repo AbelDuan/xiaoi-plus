@@ -50,7 +50,7 @@ sdk-client       McpClient / HttpTransport / ClientConfig（Apache-2.0，零第�
 rust/xiaoi-core   版本映射表 + 改写决策 + 提示词合并（纯逻辑，零依赖，cargo test）
 rust/xiaoi-jni    JNI 桥 → libxiaoi_jni.so（cdylib）
 hook             libxposed 实现 + NativeCore（调 Rust）
-app              Compose 设置页
+app              Compose 设置页（Material 3 Expressive）
 tests            纯 JVM 断言（无 JUnit）
 ```
 

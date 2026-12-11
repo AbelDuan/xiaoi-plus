@@ -48,7 +48,7 @@ sdk-client          Java 8    MCP 客户端，零第三方依赖
 rust/xiaoi-core     Rust      版本映射表 + 改写决策 + 提示词合并（纯逻辑，进 .so）
 rust/xiaoi-jni      Rust      JNI 桥 → libxiaoi_jni.so
 hook                Java 17   libxposed 实现 + NativeCore（调 Rust）
-app                 Kotlin    设置页
+app                 Kotlin    设置页（Material 3 Expressive）
 tests               纯 JVM    Java 侧断言
 ```
 

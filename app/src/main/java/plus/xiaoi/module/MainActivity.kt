@@ -13,13 +13,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import plus.xiaoi.module.hook.NativeCore
+import plus.xiaoi.module.ui.theme.XiaoiTheme
 
 /**
  * 设置页：模型重定向 + v0.2 增强能力。
@@ -49,8 +56,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
-                Scaffold { padding ->
+            XiaoiTheme {
+                Scaffold(
+                    topBar = {
+                        CenterAlignedTopAppBar(
+                            title = { Text("小爱 SDK") },
+                            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                            ),
+                        )
+                    },
+                ) { padding ->
                     val prefs = (application as ModuleApplication).preferences
                     if (prefs == null) {
                         Text("等待 Vector / LSPosed 配置服务连接", Modifier.padding(padding).padding(20.dp))
@@ -195,32 +211,28 @@ private fun ConfigScreen(
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("小爱 SDK", style = MaterialTheme.typography.headlineSmall)
-        Text("v0.2 · 模型重定向 · 图片理解 · 提示词注入", style = MaterialTheme.typography.bodyMedium)
+        Text(
+            "v0.2 · 模型重定向 · 图片理解 · 提示词注入",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
         HorizontalDivider()
 
         // ---------------------------------------------------------- 总开关
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("启用重定向", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "保存后重新启动小爱，开关与端点一起生效。",
-                    style = MaterialTheme.typography.bodySmall,
+        ListItem(
+            headlineContent = { Text("启用重定向") },
+            supportingContent = { Text("保存后重新启动小爱，开关与端点一起生效。") },
+            trailingContent = {
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = {
+                        enabled = it
+                        message = "尚未保存"
+                    },
                 )
-            }
-            Switch(
-                checked = enabled,
-                onCheckedChange = {
-                    enabled = it
-                    message = "尚未保存"
-                },
-            )
-        }
+            },
+        )
 
         HorizontalDivider()
 
@@ -255,48 +267,38 @@ private fun ConfigScreen(
         HorizontalDivider()
 
         // ---------------------------------------------------------- v0.2 增强能力
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("请求头标识", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "在 X-Model-Provider-Id 里标记为第三方模型，便于上游排查。",
-                    style = MaterialTheme.typography.bodySmall,
+        ListItem(
+            headlineContent = { Text("请求头标识") },
+            supportingContent = {
+                Text("在 X-Model-Provider-Id 里标记为第三方模型，便于上游排查。")
+            },
+            trailingContent = {
+                Switch(
+                    checked = marker,
+                    onCheckedChange = {
+                        marker = it
+                        message = "尚未保存"
+                    },
                 )
-            }
-            Switch(
-                checked = marker,
-                onCheckedChange = {
-                    marker = it
-                    message = "尚未保存"
-                },
-            )
-        }
+            },
+        )
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("替换原生提示词", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "关闭时追加到系统提示词末尾；开启后整段覆盖（风险更高）。",
-                    style = MaterialTheme.typography.bodySmall,
+        ListItem(
+            headlineContent = { Text("替换原生提示词") },
+            supportingContent = {
+                Text("关闭时追加到系统提示词末尾；开启后整段覆盖（风险更高）。")
+            },
+            trailingContent = {
+                Switch(
+                    checked = promptMode == "replace",
+                    onCheckedChange = {
+                        promptMode = if (it) "replace" else "append"
+                        message = "尚未保存"
+                    },
+                    enabled = promptText.isNotBlank(),
                 )
-            }
-            Switch(
-                checked = promptMode == "replace",
-                onCheckedChange = {
-                    promptMode = if (it) "replace" else "append"
-                    message = "尚未保存"
-                },
-                enabled = promptText.isNotBlank(),
-            )
-        }
+            },
+        )
 
         OutlinedTextField(
             value = promptText,
@@ -334,7 +336,9 @@ private fun ConfigScreen(
         HorizontalDivider()
 
         // ---------------------------------------------------------- 救命通道
-        Card {
+        Card(colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        )) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("小爱无法使用？", style = MaterialTheme.typography.titleSmall)
                 Text(
@@ -355,6 +359,12 @@ private fun ConfigScreen(
                         }
                     },
                     enabled = !saving,
+                    // 救命按钮用 error 语义色：它只在「小爱已经坏了」时该被按下，
+                    // 视觉上不能被当成普通主操作。
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("立即停用并恢复官方模型")
@@ -363,7 +373,9 @@ private fun ConfigScreen(
         }
 
         // ---------------------------------------------------------- 生效说明
-        Card {
+        Card(colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        )) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("生效条件", style = MaterialTheme.typography.titleSmall)
                 Text(
