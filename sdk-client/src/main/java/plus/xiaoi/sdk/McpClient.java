@@ -29,6 +29,12 @@ public final class McpClient {
         this.http = http;
     }
 
+    /** 便于日志排查：只暴露端点，不含 token。 */
+    @Override
+    public String toString() {
+        return "McpClient(" + http.baseUrl() + ")";
+    }
+
     /** 便捷构造：{@code http://host:port}。 */
     public static McpClient of(String host, int port, String token) {
         return new McpClient(new HttpTransport("http://" + host + ":" + port, token));

@@ -1,0 +1,148 @@
+# SDK 使用手册
+
+> 2026-12-11 · 对应 `0.1.0`
+
+两个可发布模块，都走 **Apache-2.0**、纯 JVM、零第三方依赖：
+
+| 坐标 | 内容 | 体积 |
+|---|---|---|
+| `plus.xiaoi:xiaoi-sdk-protocol:0.1.0` | 契约常量、配置端口、JSON、MCP 报文类型 | ~30 KB |
+| `plus.xiaoi:xiaoi-sdk-client:0.1.0` | MCP JSON-RPC 客户端（含协议层） | ~10 KB |
+
+`xiaoi-sdk-client` 传递依赖 `xiaoi-sdk-protocol`，所以只用客户端时引一个就够。
+
+## 引入
+
+```kotlin
+repositories {
+    // 本地验证用
+    maven { url = uri("file:///C:/code/Android/xiaoi-sdk/build/repo") }
+    // 将来接 Maven Central / GitHub Packages 时换成对应地址
+}
+
+dependencies {
+    implementation("plus.xiaoi:xiaoi-sdk-client:0.1.0")
+}
+```
+
+发布到本地仓库：
+
+```bash
+./gradlew :sdk-protocol:publish :sdk-client:publish
+# 产物在 build/repo/
+```
+
+同时产出 `-sources.jar` 与 `-javadoc.jar`，IDE 里能直接跳源码。
+
+## 客户端 API
+
+### 最小用法
+
+```java
+McpClient c = McpClient.of("127.0.0.1", 8771, token);
+
+McpClient.Result r = c.ping();
+if (!r.ok) {
+    // code == 0 表示连不上（服务没起 / 端口不对）
+    System.out.println("不可达：" + r.error);
+}
+```
+
+### 方法一览
+
+| 方法 | 对应 MCP 方法 | 说明 |
+|---|---|---|
+| `initialize()` | `initialize` | 协议握手，返回 `protocolVersion` |
+| `ping()` | `ping` | 探活 |
+| `toolsList()` | `tools/list` | 返回 `tools` 数组 |
+| `toolsCall(name, Map)` / `toolsCall(name, json)` | `tools/call` | 执行工具 |
+| `call(method, params)` | 任意 | 原始调用 |
+
+### 不抛异常
+
+所有方法都返回 `Result`，失败用 `ok=false` 表示。这是刻意设计——
+网络不通是常态（服务未启动、端口变了），调用方应当用 `if` 降级而不是
+在每个调用点包 `try/catch`。
+
+```java
+McpClient.Result r = c.toolsCall("xiaoai_status", "{}");
+if (r.ok) {
+    System.out.println(r.result.get("content"));
+} else {
+    // r.code 的含义：
+    //   0       连接失败
+    //   正数     HTTP 状态码（401 / 404 / 500 …）
+    //   负数     JSON-RPC 错误码（-32601 方法不存在 …）
+    System.out.println("code=" + r.code + " " + r.error);
+}
+```
+
+### 超时
+
+```java
+HttpTransport http = new HttpTransport("http://127.0.0.1:8771", token,
+        2000,   // 连接超时 ms
+        15000); // 读超时 ms
+McpClient c = new McpClient(http);
+```
+
+`tools/call` 可能要等小爱思考几十秒，读超时不要设太短。
+
+## 协议层
+
+```java
+import plus.xiaoi.module.core.Contract;
+
+int port = Contract.BRIDGE_PORT;      // 8771
+String proto = Contract.MCP_PROTOCOL; // 2025-03-26
+```
+
+配置相关：
+
+```java
+import plus.xiaoi.module.core.config.ModelPreferences;
+
+// 与设置页/服务端共用的键名，避免两边字符串漂移
+String group = ModelPreferences.GROUP;   // "xiaoi_model"
+```
+
+## 兼容性约定
+
+| 项 | 约定 |
+|---|---|
+| 版本号 | 语义化；`0.x` 期间 API 可能变，`1.0.0` 起冻结 |
+| 协议版本 | `McpClient.PROTOCOL`；服务端会回显它支持的版本 |
+| 服务端端口 | 默认 8771，**不要写死**——服务端可能顺延，先 `ping()` 或看 `/health` |
+| JDK | 编译目标 Java 8，Android `minSdk 26` 可用 |
+
+## 不包含什么
+
+- **不包含 Android 依赖**：两个 jar 都能在纯 JVM / 桌面环境跑
+- **不包含 Xposed**：hook 逻辑在模块内，不在 SDK
+- **不包含服务端**：SDK 是客户端 + 契约，服务端由小爱模块提供
+
+## 何时不该用这个 SDK
+
+如果你要的是「在自己的 App 里 hook 小爱」，SDK 帮不上——那必须装 LSPosed
+模块，SDK 只能**连接**一个已经在跑的服务端。
+
+## 本地验证
+
+仓库内 `tests/` 有 57 条 Java 断言，其中 `SdkClientTest` 用真实
+`com.sun.net.httpserver` 起服务端，覆盖正常响应、JSON-RPC 错误、
+鉴权头、连接失败、HTTP 错误码、参数本地校验。
+
+```bash
+bash tests/run.sh
+```
+
+独立消费者验证（临时目录，不入库）：
+
+```bash
+cd tmp/consumer
+../../gradlew run
+# ping ok=false code=0
+# baseUrl=McpClient(http://127.0.0.1:1)
+# port=8771
+# protocol=2025-03-26
+```

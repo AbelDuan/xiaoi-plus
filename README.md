@@ -40,14 +40,19 @@
 ## 模块结构
 
 ```
-sdk-protocol   Java 8    协议契约、ConfigProvider 端口、TargetConfig
-sdk-client     Java 8    客户端（连 /mcp 与 /health），12 KB 无依赖
-core           Java 17   版本映射表（XiaoiVersion）+ 决策逻辑
-hook           Java 17   libxposed 实现，薄层
-app            Kotlin    设置页
+rust/xiaoi-core    Rust      版本映射表 + 改写决策（纯逻辑，进 .so）
+rust/xiaoi-jni     Rust      JNI 桥 → libxiaoi_jni.so（272 KB）
+sdk-protocol       Java 8    协议契约、ConfigProvider 端口、TargetConfig、JSON
+sdk-client         Java 8    MCP 客户端，零依赖，可独立发布
+hook               Java 17   libxposed 实现 + NativeCore（调 Rust）
+app                Kotlin    设置页
 ```
 
-依赖方向固定，`sdk-*` 不依赖任何宿主模块，保证可独立发布。
+**核心逻辑在 Rust**：版本映射与改写决策用 `cargo test` 秒级验证，通过 JNI
+暴露给 Java。Java 只做框架强制要求的部分（`XposedModule` 子类、`hook().intercept()`）。
+
+依赖方向固定，`sdk-*` 不依赖任何宿主模块，保证可独立发布。详见
+[docs/sdk.md](docs/sdk.md)。
 
 ---
 
@@ -61,33 +66,55 @@ Class.forName("sm.a")    // 配置
 Class.forName("qm.i")    // 请求
 ```
 
-现在集中在 `core/version/XiaoiVersion.java`：
+现在集中在 `rust/xiaoi-core/src/version.rs`：
 
-```java
-new Profile("8.2.70.8421", "模型重定向 / 请求头标识 / 调用统计 / 能力桥",
-        "sm.a",     // CONFIG
-        "sm.f",     // VISION
-        "qm.i",     // REQUEST_BUILDER
-        ...)
+```rust
+Profile::new("8.2.81.10409", "模型重定向（getter 已核对）", [
+    "sm.a",     // Config
+    "sm.f",     // Vision
+    "qm.i",     // RequestBuilder
+    ...
+])
 ```
 
-**新增一个版本 = 加一个常量。** 这是「替下游承担版本跟进」的前提。
+**新增一个小爱版本 = 加一条 `Profile`**，不改 Java 代码。
 
-已适配：`8.2.65.4714`、`8.2.70.8421`
+已适配：`8.2.65.4714`、`8.2.70.8421`、`8.2.81.10409`
 
 ---
 
 ## 构建
 
 ```bash
-# 需要 JDK 21 构建（JDK 17 目标）
+# 完整构建（Rust 会由 Gradle 自动交叉编译，需要 NDK）
 ./gradlew :app:assembleDebug
 
-# 只出 SDK
+# 只出 SDK（不需要 NDK）
 ./gradlew :sdk-protocol:jar :sdk-client:jar
+./gradlew :sdk-protocol:publish :sdk-client:publish   # 发到 build/repo
 ```
 
 产物：`app/build/outputs/apk/debug/app-debug.apk`
+
+### 构建依赖
+
+| 依赖 | 用途 | 缺失时 |
+|---|---|---|
+| JDK 21 | 构建（目标字节码 17） | 编不过 |
+| Rust stable + Android targets | 编译内核 | `:hook:buildRust` 报错 |
+| Android NDK 27.2 | 交叉编译链接器 | 同上 |
+| mingw-w64 | Windows 上的 Rust 链接器 | 编不过 |
+
+Gradle 会自动定位 `~/.cargo/bin/cargo.exe` 与 NDK 路径；换机器时改
+`hook/build.gradle.kts` 里的 `ndkDir`。详见
+[docs/rust-integration.md](docs/rust-integration.md)。
+
+### 测试
+
+```bash
+cargo test --manifest-path rust/Cargo.toml   # 21 项（Rust 内核）
+bash tests/run.sh                            # 57 项（Java 侧）
+```
 
 ---
 
@@ -149,11 +176,10 @@ adb shell "am broadcast -a plus.xiaoi.DEBUG_SET_CONFIG -p plus.xiaoi.module --ez
 
 ## 尚未实现
 
-- [ ] `sdk-client`：HTTP 实现与测试
 - [ ] 真实端点端到端验证（当前只验证了「会改写」）
 - [ ] 8.2.81 其余槽位核对（`SYSTEM_PROMPT` / `VISION` / `FACADE` 仍沿用 8.2.70）
-- [ ] `maven-publish` 发布 SDK
 - [ ] 提示词注入、能力桥（v0.2+）
+- [ ] SDK 发布到 Maven Central / GitHub Packages（当前只发本地 `build/repo`）
 
 ---
 
