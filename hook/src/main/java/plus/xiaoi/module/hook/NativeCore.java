@@ -1,0 +1,292 @@
+/* SPDX-License-Identifier: GPL-3.0 */
+package plus.xiaoi.module.hook;
+
+import android.os.Build;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+
+/**
+ * Rust 内核的 JNI 入口。
+ *
+ * <p>版本映射表与改写决策在 {@code rust/xiaoi-core}（Rust），通过
+ * {@code libxiaoi_jni.so} 暴露给这里。Java 侧只做三件事：
+ * 拿类名、{@code Class.forName}、{@code hook()}。</p>
+ *
+ * <h3>为什么不能直接 System.loadLibrary</h3>
+ *
+ * <p>模块代码运行在<b>小爱进程</b>里，`System.loadLibrary` 会按<b>宿主</b>的
+ * native 库搜索路径查找，那里没有我们的 .so，结果就是
+ * {@code UnsatisfiedLinkError: No implementation found}——符号其实都在，
+ * 是库根本没被加载。</p>
+ *
+ * <p>正确做法：从<b>模块自己的 APK</b> 里取出对应 ABI 的 .so，释放到可写目录，
+ * 再用绝对路径 {@code System.load}。</p>
+ *
+ * <h3>失败即降级</h3>
+ *
+ * <p>提取或加载失败时 {@link #available()} 为 false，调用方必须放弃安装 hook
+ * 并保持小爱默认行为——绝不能因为内核加载失败就崩掉宿主。</p>
+ */
+public final class NativeCore {
+
+    private NativeCore() {}
+
+    /** 混淆名槽位，与 Rust 侧 {@code xiaoi_core::Slot} 严格一一对应。 */
+    public static final int SLOT_CONFIG = 0;
+    public static final int SLOT_SYSTEM_PROMPT = 1;
+    public static final int SLOT_VISION = 2;
+    public static final int SLOT_REQUEST_BUILDER = 3;
+    public static final int SLOT_LLM_CLIENT = 4;
+    public static final int SLOT_FACADE = 5;
+    public static final int SLOT_AGENT_DEFINITION = 6;
+    public static final int SLOT_CLI_SERVICE = 7;
+
+    private static final String LIB = "xiaoi_jni";
+    private static final String LIB_FILE = "lib" + LIB + ".so";
+
+    private static volatile boolean sLoaded;
+    private static volatile String sError = "未初始化";
+
+    /**
+     * 从模块 APK 加载 Rust 内核。幂等，可重复调用。
+     *
+     * @param apkPath 模块自己的 APK 路径（{@code ApplicationInfo.sourceDir}）
+     * @param workDir 可写目录（宿主进程的 codeCacheDir 即可）
+     * @return 是否可用
+     */
+    static synchronized boolean load(String apkPath, File workDir) {
+        if (sLoaded) return true;
+
+        // 1) 先试标准加载：某些框架会帮忙把模块库加进搜索路径
+        try {
+            System.loadLibrary(LIB);
+            sLoaded = true;
+            sError = "";
+            return true;
+        } catch (Throwable first) {
+            // 继续尝试从 APK 提取
+        }
+
+        // 2) 从 APK 提取对应 ABI 的 .so，再用绝对路径加载
+        try {
+            if (apkPath == null || apkPath.length() == 0) {
+                sError = "APK 路径为空";
+                return false;
+            }
+            File dir = new File(workDir, "xiaoi_jni");
+            if (!dir.isDirectory() && !dir.mkdirs()) {
+                sError = "无法创建目录 " + dir;
+                return false;
+            }
+
+            File so = extract(apkPath, dir);
+            if (so == null) {
+                sError = "APK 里没有匹配 ABI 的 " + LIB_FILE;
+                return false;
+            }
+            System.load(so.getAbsolutePath());
+            sLoaded = true;
+            sError = "";
+            return true;
+        } catch (Throwable t) {
+            sLoaded = false;
+            sError = t.getClass().getSimpleName() + ": " + t.getMessage();
+            return false;
+        }
+    }
+
+    /**
+     * 从 APK 里取出当前设备 ABI 的 .so。
+     *
+     * <p>按 {@link Build#SUPPORTED_ABIS} 顺序尝试，命中即返回。
+     * 已存在且大小一致时直接复用，避免每次重启都解压。</p>
+     */
+    private static File extract(String apkPath, File dir) throws Exception {
+        String[] abis = Build.SUPPORTED_ABIS != null && Build.SUPPORTED_ABIS.length > 0
+                ? Build.SUPPORTED_ABIS
+                : new String[]{Build.CPU_ABI};
+
+        ZipFile zip = null;
+        try {
+            zip = new ZipFile(apkPath);
+            for (String abi : abis) {
+                String entryName = "lib/" + abi + "/" + LIB_FILE;
+                ZipEntry entry = zip.getEntry(entryName);
+                if (entry == null) continue;
+
+                File out = new File(dir, LIB_FILE);
+                if (out.isFile() && out.length() == entry.getSize()) {
+                    return out;
+                }
+
+                InputStream in = zip.getInputStream(entry);
+                FileOutputStream fos = null;
+                try {
+                    fos = new FileOutputStream(out);
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        fos.write(buf, 0, n);
+                    }
+                } finally {
+                    try {
+                        if (fos != null) fos.close();
+                    } catch (Throwable ignored) {
+                    }
+                    try {
+                        in.close();
+                    } catch (Throwable ignored) {
+                    }
+                }
+                // 可执行位对 System.load 不是必须，但失败也不影响
+                try {
+                    out.setReadable(true, false);
+                    out.setExecutable(true, false);
+                } catch (Throwable ignored) {
+                }
+                return out;
+            }
+            return null;
+        } finally {
+            try {
+                if (zip != null) zip.close();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    /** Rust 内核是否可用。false 时所有方法返回安全默认值。 */
+    public static boolean available() {
+        return sLoaded;
+    }
+
+    /** 加载失败原因，用于日志诊断；成功时为空串。 */
+    public static String loadError() {
+        return sError;
+    }
+
+    // ------------------------------------------------------------- native
+    //
+    // ⚠️ 方法名必须与 Rust 的导出符号严格对应：
+    //   Java  `nativeVersion()` → Rust `Java_plus_xiaoi_module_hook_NativeCore_nativeVersion`
+    // 早前把 Java 方法写成 `version()` 而 Rust 导出 `nativeVersion`，
+    // 结果库能加载但符号找不到，报 "No implementation found"。
+
+    /** Rust 内核版本，用于核对 .so 与 Java 是否配套。 */
+    private static native String nativeVersion();
+
+    /** 逗号分隔的已适配版本。 */
+    private static native String nativeSupportedList();
+
+    /** 精确匹配（含小版本号）。 */
+    private static native boolean nativeIsSupported(String versionName);
+
+    /** 解析版本：精确命中回原值，宽松命中回表中的版本名，都不命中回空串。 */
+    private static native String nativeEnsureVersion(String versionName);
+
+    /** 取某版本下某槽位的混淆名；未知返回空串。 */
+    private static native String nativeClassFor(String versionName, int slot);
+
+    /** 决定是否改写：返回目标值，null 表示不改写。 */
+    private static native String nativeOverride(boolean enabled, String configured);
+
+    /** 整体是否生效。 */
+    private static native boolean nativeIsActive(boolean enabled, String baseUrl, String model);
+
+    /** 槽位总数。 */
+    private static native int nativeSlotCount();
+
+    // ------------------------------------------------------------- 安全包装
+
+    /** 内核版本；不可用时返回空串。 */
+    public static String version() {
+        if (!sLoaded) return "";
+        try {
+            String v = nativeVersion();
+            return v == null ? "" : v;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    public static String safeSupportedList() {
+        if (!sLoaded) return "";
+        try {
+            String v = nativeSupportedList();
+            return v == null ? "" : v;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    public static boolean safeIsSupported(String versionName) {
+        if (!sLoaded || versionName == null) return false;
+        try {
+            return nativeIsSupported(versionName);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    public static String safeEnsureVersion(String versionName) {
+        if (!sLoaded || versionName == null) return "";
+        try {
+            String v = nativeEnsureVersion(versionName);
+            return v == null ? "" : v;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    static String safeClassFor(String versionName, int slot) {
+        if (!sLoaded || versionName == null) return "";
+        try {
+            String v = nativeClassFor(versionName, slot);
+            return v == null ? "" : v;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /**
+     * 决定某个 getter 的改写值。
+     *
+     * @return 需要替换的值；{@code null} = 不改写（含内核不可用）
+     */
+    static String safeOverride(boolean enabled, String configured) {
+        if (!sLoaded) return null;
+        try {
+            return nativeOverride(enabled, configured);
+        } catch (Throwable t) {
+            // 内核异常时保守处理：不改写，避免把小爱指向未知端点
+            return null;
+        }
+    }
+
+    public static boolean safeIsActive(boolean enabled, String baseUrl, String model) {
+        if (!sLoaded) return false;
+        try {
+            return nativeIsActive(enabled, baseUrl, model);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** 已适配版本列表（保持顺序）。 */
+    public static Map<String, String> supportedWithSummary() {
+        Map<String, String> out = new LinkedHashMap<String, String>();
+        String list = safeSupportedList();
+        if (list.length() == 0) return out;
+        for (String v : list.split(",")) {
+            String name = v.trim();
+            if (name.length() > 0) out.put(name, "");
+        }
+        return out;
+    }
+}

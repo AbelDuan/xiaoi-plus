@@ -4,7 +4,8 @@ package plus.xiaoi.test;
 /**
  * 桌面测试入口：javac + java 直接跑，不依赖任何测试框架。
  *
- * <p>任何套件抛异常都算失败，避免「崩溃被当成通过」。</p>
+ * <p>注意：版本映射与改写策略已迁移到 Rust（`rust/xiaoi-core`），
+ * 由 `cargo test` 覆盖。这里只保留仍在 Java 侧的纯 JVM 逻辑。</p>
  */
 public final class TestMain {
 
@@ -15,8 +16,6 @@ public final class TestMain {
         int failed = 0;
 
         failed += run("ConfigPortTest", ConfigPortTest::run);
-        failed += run("OverridePolicyTest", OverridePolicyTest::run);
-        failed += run("XiaoiVersionTest", XiaoiVersionTest::run);
         failed += run("SdkClientTest", () -> {
             try {
                 return SdkClientTest.run();

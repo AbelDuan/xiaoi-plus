@@ -1,0 +1,9 @@
+[package]
+name = "xiaoi-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "小爱版本映射与改写策略（纯逻辑，无 I/O）"
+
+[dependencies]

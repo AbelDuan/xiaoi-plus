@@ -36,7 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import plus.xiaoi.module.core.version.XiaoiVersion
+import plus.xiaoi.module.hook.NativeCore
 
 /**
  * v0.1 设置页：模型重定向的最小闭环。
@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
                                     if (draft.enabled) {
                                         val info = packageManager.getPackageInfo(
                                             ConfigProvider.Scope.DEFAULT_TARGET, 0)
-                                        require(XiaoiVersion.isSupported(info.versionName)) {
+                                        require(NativeCore.safeIsSupported(info.versionName)) {
                                             "小爱版本 ${info.versionName} 未适配"
                                         }
                                         val uri = java.net.URI(draft.baseUrl)
@@ -303,11 +303,18 @@ private fun ConfigScreen(
         Card {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("已适配的小爱版本", style = MaterialTheme.typography.titleSmall)
-                XiaoiVersion.known().forEach { p ->
+                if (!NativeCore.available()) {
                     Text(
-                        "· ${p.versionName}",
+                        "Rust 内核未加载（${NativeCore.loadError()}）",
                         style = MaterialTheme.typography.bodySmall,
                     )
+                } else {
+                    NativeCore.safeSupportedList()
+                        .split(',')
+                        .filter { it.isNotBlank() }
+                        .forEach { v ->
+                            Text("· $v", style = MaterialTheme.typography.bodySmall)
+                        }
                 }
             }
         }

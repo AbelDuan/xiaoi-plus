@@ -10,18 +10,20 @@ import java.util.concurrent.atomic.AtomicInteger;
 import io.github.libxposed.api.XposedInterface.HookHandle;
 import io.github.libxposed.api.XposedModule;
 import plus.xiaoi.module.core.config.TargetConfig;
-import plus.xiaoi.module.core.version.XiaoiVersion;
 
 /**
  * 按版本映射表安装 hook。
+ *
+ * <p>类名与「是否改写」的判断全部来自 Rust 内核（{@link NativeCore}），
+ * 这里只负责反射与 hook 注册。</p>
  *
  * <p>设计原则（每条都对应一次真实故障）：</p>
  * <ul>
  *   <li><b>原子安装</b>：三个 getter 必须全部装上才生效。装一半会让请求
  *       一半走新端点一半走旧的，比完全不装更糟。</li>
- *   <li><b>可观测</b>：每次真实改写都要留下日志。区分「装上了」和「生效了」
- *       是排查这类问题的唯一依据——曾经因为没有这条日志，误判过 hook 无效。</li>
- *   <li><b>可撤销</b>：安装失败要把已装的全部卸掉，不留半成品。</li>
+ *   <li><b>可观测</b>：每次真实改写留下日志。区分「装上了」和「生效了」
+ *       是排查这类问题的唯一依据。</li>
+ *   <li><b>可撤销</b>：安装失败把已装的全部卸掉，不留半成品。</li>
  * </ul>
  */
 final class HookInstaller {
@@ -31,7 +33,7 @@ final class HookInstaller {
     private static final String M_API_KEY = "getApiKey";
     private static final String M_MODEL = "getModel";
 
-    /** 每个成员记录一次「生效」日志，避免高频调用刷屏。 */
+    /** 每个成员只记一次「生效」日志，避免高频调用刷屏。 */
     private static final AtomicInteger sAppliedMask = new AtomicInteger();
 
     private HookInstaller() {}
@@ -42,15 +44,19 @@ final class HookInstaller {
      * @return 成功安装的个数；3 表示完整生效，其余表示已回滚
      */
     static int install(XposedModule module, ClassLoader loader,
-                       XiaoiVersion.Profile profile, TargetConfig config) {
-        if (!config.active()) {
+                       String versionName, TargetConfig config) {
+        if (!NativeCore.available()) {
+            log(module, "Rust 内核不可用（" + NativeCore.loadError() + "），不安装");
+            return 0;
+        }
+        if (!NativeCore.safeIsActive(config.enabled, config.baseUrl, config.model)) {
             log(module, "配置未启用或不完整，不安装（保持小爱默认行为）");
             return 0;
         }
 
-        String className = profile.nameOf(XiaoiVersion.Slot.CONFIG);
-        if (className == null || className.length() == 0) {
-            log(module, "映射表 CONFIG 为空，不安装");
+        String className = NativeCore.safeClassFor(versionName, NativeCore.SLOT_CONFIG);
+        if (className.length() == 0) {
+            log(module, "映射表里没有 " + versionName + " 的 CONFIG，不安装");
             return 0;
         }
 
@@ -73,13 +79,24 @@ final class HookInstaller {
                     throw new IllegalArgumentException(getters[i] + " 返回类型不是 String");
                 }
                 final int slot = i;
-                final String value = values[i];
-                handles.add(module.hook(m).intercept(chain ->
-                        ready.get() ? apply(module, slot, value) : chain.proceed()));
+                final String configured = values[i];
+                handles.add(module.hook(m).intercept(chain -> {
+                    if (!ready.get()) {
+                        return chain.proceed();
+                    }
+                    // 判断交给 Rust：空值 / 暂停态都返回 null，表示「不覆盖」
+                    String applied = NativeCore.safeOverride(true, configured);
+                    if (applied == null) {
+                        return chain.proceed();
+                    }
+                    noteApplied(module, slot, applied);
+                    return applied;
+                }));
             }
             // 三个都装好之后才允许改写，保证原子性。
             ready.set(true);
-            log(module, "hook 已生效 3/3（配置类 " + className + "）");
+            log(module, "hook 已生效 3/3（配置类 " + className + "，内核 "
+                    + NativeCore.version() + "）");
             return 3;
         } catch (Throwable t) {
             for (HookHandle handle : handles) {
@@ -94,26 +111,23 @@ final class HookInstaller {
         }
     }
 
-    /**
-     * 执行一次改写，并按需记录日志。
-     *
-     * <p>密钥只记长度，端点只记 host，避免把凭据写进 logcat。</p>
-     */
-    private static String apply(XposedModule module, int slot, String value) {
+    /** 首次改写时记一行日志；密钥只记长度，端点只记 host。 */
+    private static void noteApplied(XposedModule module, int slot, String value) {
         int bit = 1 << slot;
-        if ((sAppliedMask.get() & bit) == 0 && sAppliedMask.getAndUpdate(v -> v | bit) >= 0) {
-            String name = slot == 0 ? "BASE_URL" : slot == 1 ? "API_KEY" : "MODEL";
-            String shown;
-            if (slot == 1) {
-                shown = "已设置(" + value.length() + " 字符)";
-            } else if (slot == 0) {
-                shown = hostOf(value);
-            } else {
-                shown = value;
-            }
-            log(module, "生效 " + name + " = " + shown);
+        int prev = sAppliedMask.getAndUpdate(v -> v | bit);
+        if ((prev & bit) != 0) {
+            return;
         }
-        return value;
+        String name = slot == 0 ? "BASE_URL" : slot == 1 ? "API_KEY" : "MODEL";
+        String shown;
+        if (slot == 1) {
+            shown = "已设置(" + value.length() + " 字符)";
+        } else if (slot == 0) {
+            shown = hostOf(value);
+        } else {
+            shown = value;
+        }
+        log(module, "生效 " + name + " = " + shown);
     }
 
     /** 只取 scheme://host，不泄露路径与参数。 */
@@ -122,14 +136,13 @@ final class HookInstaller {
         int scheme = url.indexOf("://");
         int start = scheme >= 0 ? scheme + 3 : 0;
         int end = url.indexOf('/', start);
-        return end > 0 ? url.substring(0, end) : url;
+        return end > 0 ? url.substring(0, start + (end - start)) : url;
     }
 
     private static void log(XposedModule module, String msg) {
         try {
             module.log(android.util.Log.INFO, "xiaoi+", msg);
         } catch (Throwable ignored) {
-            // 日志失败绝不能影响宿主
         }
     }
 }

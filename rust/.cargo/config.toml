@@ -1,0 +1,19 @@
+# 项目级 cargo 配置（优先于 ~/.cargo/config.toml）
+#
+# 关键：Android 16+ 强制 16 KB 页对齐。默认链接出来的 .so 是 4 KB 对齐，
+# 装到新系统上会报：
+#   "此应用不符合 16 KB 对齐要求。ELF 文件对齐检查失败。"
+#   并且 System.loadLibrary 抛 UnsatisfiedLinkError（符号其实都在，是加载失败）。
+# 必须在链接期把 max-page-size 提到 16384。
+
+[target.aarch64-linux-android]
+linker = "aarch64-linux-android26-clang.cmd"
+rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]
+
+[target.armv7-linux-androideabi]
+linker = "armv7a-linux-androideabi26-clang.cmd"
+rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]
+
+[target.x86_64-linux-android]
+linker = "x86_64-linux-android26-clang.cmd"
+rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]

@@ -6,7 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import plus.xiaoi.module.core.config.ModelPreferences
-import plus.xiaoi.module.core.version.XiaoiVersion
+import plus.xiaoi.module.hook.NativeCore
 
 /**
  * 仅调试用的配置写入通道。
@@ -39,7 +39,7 @@ class DebugConfigReceiver : BroadcastReceiver() {
                     .getPackageInfo(
                         plus.xiaoi.module.core.config.ConfigProvider.Scope.DEFAULT_TARGET, 0,
                     )
-                require(XiaoiVersion.isSupported(info.versionName)) {
+                require(NativeCore.safeIsSupported(info.versionName)) {
                     "小爱版本 ${info.versionName} 未适配"
                 }
                 edit.putString(ModelPreferences.TARGET_VERSION, info.versionName)

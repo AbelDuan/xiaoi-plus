@@ -1,0 +1,15 @@
+[package]
+name = "xiaoi-jni"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "xiaoi-core 的 JNI 桥（Android .so）"
+
+[lib]
+name = "xiaoi_jni"
+crate-type = ["cdylib"]
+
+[dependencies]
+xiaoi-core = { path = "../xiaoi-core" }
+jni = "0.21"

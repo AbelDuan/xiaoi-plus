@@ -1,0 +1,1 @@
+C:\code\Android\xiaoi-sdk\rust\target\x86_64-linux-android\release\libxiaoi_jni.so: C:\code\Android\xiaoi-sdk\rust\xiaoi-core\src\lib.rs C:\code\Android\xiaoi-sdk\rust\xiaoi-core\src\policy.rs C:\code\Android\xiaoi-sdk\rust\xiaoi-core\src\version.rs C:\code\Android\xiaoi-sdk\rust\xiaoi-jni\src\lib.rs

@@ -1,0 +1,185 @@
+//! xiaoi-core 的 JNI 桥。
+//!
+//! # 为什么存在
+//!
+//! libxposed 要求 hook 入口是 `XposedModule` 的 JVM 子类，所以 hook 本身必须留在
+//! Java。但「版本映射表 + 改写决策」这类纯逻辑不需要 JVM，放这里可以用
+//! `cargo test` 秒级验证。
+//!
+//! Java 侧只做三件事：调 `nativeClassFor` 拿类名、`Class.forName`、`hook()`。
+//! 判断逻辑全在本 crate，改了映射表不需要重新设计 Java 代码。
+//!
+//! # 边界设计
+//!
+//! 所有函数都是**无状态**的：不缓存、不持有 JVM 引用、不做 I/O。
+//! 这样 JNI 调用可以安全地发生在任意线程，也不需要处理 `GlobalRef` 生命周期。
+//!
+//! 字符串一律走 `JString` 进出，避免 Java 侧维护额外的数据结构；
+//! 这些调用频率极低（每个进程启动时几次），跨语言开销可以忽略。
+
+use jni::objects::{JClass, JString};
+use jni::sys::{jboolean, jint, jstring, JNI_FALSE, JNI_TRUE};
+use jni::JNIEnv;
+
+/// 把 Rust 字符串转成 Java String；失败时返回 null（Java 侧需判空）。
+fn to_jstring(env: &mut JNIEnv, value: &str) -> jstring {
+    match env.new_string(value) {
+        Ok(s) => s.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+/// 读 Java String；null 或非法时返回 None。
+fn from_jstring(env: &mut JNIEnv, value: &JString) -> Option<String> {
+    if value.is_null() {
+        return None;
+    }
+    env.get_string(value).ok().map(|s| s.into())
+}
+
+/// `nativeVersion(): String`
+///
+/// 返回 core 的语义版本，供 Java 侧核对 .so 与 Java 代码是否配套。
+#[no_mangle]
+pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeVersion(
+    mut env: JNIEnv,
+    _class: JClass,
+) -> jstring {
+    to_jstring(&mut env, xiaoi_core::VERSION)
+}
+
+/// `nativeSupportedList(): String`
+///
+/// 逗号分隔的已适配版本，用于日志与界面展示。
+#[no_mangle]
+pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeSupportedList(
+    mut env: JNIEnv,
+    _class: JClass,
+) -> jstring {
+    to_jstring(&mut env, &xiaoi_core::supported_list())
+}
+
+/// `nativeIsSupported(versionName: String): boolean`
+///
+/// 精确匹配（含小版本号）。未知版本返回 false，Java 侧应据此放弃安装 hook。
+#[no_mangle]
+pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeIsSupported(
+    mut env: JNIEnv,
+    _class: JClass,
+    version: JString,
+) -> jboolean {
+    match from_jstring(&mut env, &version) {
+        Some(v) if xiaoi_core::is_supported(&v) => JNI_TRUE,
+        _ => JNI_FALSE,
+    }
+}
+
+/// `nativeClassFor(versionName: String, slot: Int): String`
+///
+/// 取某个版本下某个槽位的混淆名；未知版本或越界返回空串。
+///
+/// `slot` 的取值见 `xiaoi_core::Slot`：0=Config, 1=SystemPrompt, 2=Vision,
+/// 3=RequestBuilder, 4=LlmClient, 5=Facade, 6=AgentDefinition, 7=CliService。
+#[no_mangle]
+pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeClassFor(
+    mut env: JNIEnv,
+    _class: JClass,
+    version: JString,
+    slot: jint,
+) -> jstring {
+    let name = from_jstring(&mut env, &version)
+        .and_then(|v| xiaoi_core::match_exact(&v))
+        .map(|p| p.name_by_index(slot as usize))
+        .unwrap_or("");
+    to_jstring(&mut env, name)
+}
+
+/// `nativeEnsureVersion(versionName: String): String`
+///
+/// 返回「用于匹配的版本名」：精确命中则回原值，宽松命中回表中的版本名，
+/// 都不命中返回空串。让 Java 侧能区分「精确适配」与「仅前缀相似」。
+#[no_mangle]
+pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeEnsureVersion(
+    mut env: JNIEnv,
+    _class: JClass,
+    version: JString,
+) -> jstring {
+    let resolved = from_jstring(&mut env, &version)
+        .and_then(|v| {
+            xiaoi_core::match_exact(&v)
+                .or_else(|| xiaoi_core::match_major_minor(&v))
+                .map(|p| p.version_name)
+        })
+        .unwrap_or("");
+    to_jstring(&mut env, resolved)
+}
+
+/// `nativeOverride(enabled: Boolean, configured: String): String`
+///
+/// 决定某个 getter 是否改写：返回目标值，或 null 表示不改写。
+///
+/// 这是「暂停不等于清空」和「空值不覆盖」两条规则的唯一实现点。
+#[no_mangle]
+pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeOverride(
+    mut env: JNIEnv,
+    _class: JClass,
+    enabled: jboolean,
+    configured: JString,
+) -> jstring {
+    let value = from_jstring(&mut env, &configured);
+    match xiaoi_core::override_value(enabled != JNI_FALSE, value.as_deref()) {
+        Some(v) => to_jstring(&mut env, v),
+        None => std::ptr::null_mut(),
+    }
+}
+
+/// `nativeIsActive(enabled: Boolean, baseUrl: String, model: String): Boolean`
+///
+/// 整体是否生效：显式开启且端点、模型齐全。
+#[no_mangle]
+pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeIsActive(
+    mut env: JNIEnv,
+    _class: JClass,
+    enabled: jboolean,
+    base_url: JString,
+    model: JString,
+) -> jboolean {
+    let b = from_jstring(&mut env, &base_url);
+    let m = from_jstring(&mut env, &model);
+    if xiaoi_core::is_active(enabled != JNI_FALSE, b.as_deref(), m.as_deref()) {
+        JNI_TRUE
+    } else {
+        JNI_FALSE
+    }
+}
+
+/// `nativeSlotCount(): Int`
+///
+/// 槽位总数，让 Java 侧不用硬编码 8。
+#[no_mangle]
+pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeSlotCount(
+    _env: JNIEnv,
+    _class: JClass,
+) -> jint {
+    xiaoi_core::Slot::COUNT as jint
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // JNI 函数本身依赖 JVM 环境，桌面单测只验证 core 的行为一致。
+    // 真正的 JNI 往返在 Android 真机上验证（见 docs/）。
+
+    #[test]
+    fn override_matches_core_semantics() {
+        assert_eq!(xiaoi_core::override_value(false, Some("x")), None);
+        assert_eq!(xiaoi_core::override_value(true, Some("")), None);
+        assert_eq!(xiaoi_core::override_value(true, Some("x")), Some("x"));
+    }
+
+    #[test]
+    fn slot_count_is_stable() {
+        assert_eq!(xiaoi_core::Slot::COUNT, 8);
+    }
+}

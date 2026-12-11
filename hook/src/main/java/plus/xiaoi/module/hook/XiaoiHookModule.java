@@ -2,35 +2,120 @@
 package plus.xiaoi.module.hook;
 
 import android.util.Log;
+
+import java.io.File;
 import java.util.Map;
+
 import io.github.libxposed.api.XposedModule;
+import io.github.libxposed.api.XposedModuleInterface;
+
 import plus.xiaoi.module.core.config.ModelPreferences;
 import plus.xiaoi.module.core.config.TargetConfig;
-import plus.xiaoi.module.core.version.XiaoiVersion;
 
+/**
+ * 模块入口（libxposed modern API 102）。
+ *
+ * <p>生命周期：</p>
+ * <ol>
+ *   <li>{@code onModuleLoaded} —— 框架已注入，记录 API 版本与内核状态</li>
+ *   <li>{@code onPackageReady} —— 目标包（小爱）类加载完成，识别版本并安装 hook</li>
+ * </ol>
+ *
+ * <p>版本匹配与改写决策都在 Rust 内核（{@link NativeCore}）；这里只做编排与日志。</p>
+ */
 public final class XiaoiHookModule extends XposedModule {
+
+    private static final String TAG = "xiaoi+";
+
     @Override
-    public void onPackageReady(PackageReadyParam param) {
-        if (!ConfigScope.DEFAULT_TARGET.equals(param.getPackageName())) return;
+    public void onModuleLoaded(XposedModuleInterface.ModuleLoadedParam param) {
+        // 模块代码运行在小爱进程里，System.loadLibrary 找不到我们的 .so，
+        // 必须从模块 APK 里提出来再按绝对路径加载。
+        String apk = moduleApkPath();
+        File work = workDir();
+        boolean ok = NativeCore.load(apk, work);
+
+        String core = ok ? ("ok v" + safeVersion()) : ("unavailable（" + NativeCore.loadError() + "）");
+        log(Log.INFO, "模块已加载 api=" + getApiVersion()
+                + " framework=" + getFrameworkName() + " " + getFrameworkVersion()
+                + " 内核=" + core
+                + " 已适配=" + NativeCore.safeSupportedList());
+    }
+
+    /** 模块自己的 APK 路径。 */
+    private String moduleApkPath() {
         try {
+            android.content.pm.ApplicationInfo info = getModuleApplicationInfo();
+            return info == null ? "" : info.sourceDir;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /** 宿主的可写目录（我们是跑在它的进程里，用它自己的缓存目录最省事）。 */
+    private File workDir() {
+        try {
+            Class<?> at = Class.forName("android.app.ActivityThread");
+            Object app = at.getMethod("currentApplication").invoke(null);
+            if (app instanceof android.content.Context) {
+                return ((android.content.Context) app).getCodeCacheDir();
+            }
+        } catch (Throwable ignored) {
+        }
+        return new File("/data/local/tmp");
+    }
+
+    private String safeVersion() {
+        try {
+            return NativeCore.version();
+        } catch (Throwable t) {
+            return "?";
+        }
+    }
+
+    @Override
+    public void onPackageReady(XposedModuleInterface.PackageReadyParam param) {
+        if (!ConfigScope.DEFAULT_TARGET.equals(param.getPackageName())) return;
+
+        try {
+            if (!NativeCore.available()) {
+                log(Log.WARN, "Rust 内核不可用，保持小爱默认行为");
+                return;
+            }
+
             Map<String, ?> fields = getRemotePreferences(ModelPreferences.GROUP).getAll();
             TargetConfig config = ModelPreferences.decode(fields);
-            if (!config.active()) {
-                log(Log.INFO, "xiaoi+", "配置未启用或不完整，保持默认行为");
+            if (!NativeCore.safeIsActive(config.enabled, config.baseUrl, config.model)) {
+                log(Log.INFO, "配置未启用或不完整，保持默认行为");
                 return;
             }
-            // The settings app resolved PackageInfo when saving. Never reuse that version after an APK update.
+
+            // 配置里记录的是保存时的版本与 APK 路径。小爱升级后这两项对不上，
+            // 说明映射可能已过期，必须拒绝而不是拿旧映射硬套。
             String apk = param.getApplicationInfo().sourceDir;
-            Object version = fields.get(ModelPreferences.TARGET_VERSION);
-            XiaoiVersion.Profile profile = version instanceof String ? XiaoiVersion.match((String) version) : null;
-            if (profile == null || apk == null || !apk.equals(fields.get(ModelPreferences.TARGET_APK))) {
-                log(Log.WARN, "xiaoi+", "目标版本未知或已更新，请检查版本并重新保存配置");
+            Object savedVersion = fields.get(ModelPreferences.TARGET_VERSION);
+            String version = savedVersion instanceof String
+                    ? NativeCore.safeEnsureVersion((String) savedVersion) : "";
+            if (version.length() == 0
+                    || apk == null
+                    || !apk.equals(fields.get(ModelPreferences.TARGET_APK))) {
+                log(Log.WARN, "目标版本未知或已更新（期望 "
+                        + savedVersion + "），请重开设置页确认版本后重新保存");
                 return;
             }
-            // install 内部已记录安装/回滚细节，这里不再重复打日志。
-            HookInstaller.install(this, param.getClassLoader(), profile, config);
-        } catch (RuntimeException | LinkageError failure) {
-            log(Log.WARN, "xiaoi+", "框架或配置不可用，保持默认行为");
+
+            log(Log.INFO, "目标版本 " + version + "，开始安装");
+            HookInstaller.install(this, param.getClassLoader(), version, config);
+        } catch (Throwable t) {
+            // 任何异常都不能抛回小爱
+            log(Log.WARN, "hook 流程异常，保持默认行为：" + t);
+        }
+    }
+
+    private void log(int priority, String msg) {
+        try {
+            log(priority, TAG, msg);
+        } catch (Throwable ignored) {
         }
     }
 }
