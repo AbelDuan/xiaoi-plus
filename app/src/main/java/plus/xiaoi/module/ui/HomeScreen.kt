@@ -9,6 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -19,7 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import plus.xiaoi.module.core.config.ModelPreferences
@@ -27,8 +31,8 @@ import plus.xiaoi.module.core.config.ModelPreferences
 /**
  * 主页：只回答一个问题——现在什么状态。
  *
- * 这里刻意不放任何写操作：要改东西去「增强」。看和改分开，避免误触，
- * 也让这一页可以随便点开、不会改坏任何东西。
+ * 这里不放任何写操作：要改东西去「增强」。看和改分开，主页可以随便点开。
+ * 桥不可达时用整块空态（不是一张红色小卡片），因为那时候页面里没有任何可信数据。
  */
 @Composable
 fun HomeScreen(
@@ -48,41 +52,29 @@ fun HomeScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val s = snapshot
         when {
-            s == null -> LoadingBlock("正在连接能力桥…")
-            !s.reachable -> DownBlock(s.error, onOpenEnhance)
+            s == null -> LoadingCard()
+            !s.reachable -> EmptyState(
+                icon = Icons.Filled.Warning,
+                title = "能力桥不可达",
+                body = s.error.ifEmpty { "桥没开、令牌不对，或小爱进程还没启动。" },
+                action = {
+                    Button(onClick = onOpenEnhance) { Text("去增强页检查") }
+                },
+            )
             else -> ReadyBlock(s, onOpenEnhance)
         }
     }
 }
 
 @Composable
-private fun LoadingBlock(text: String) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+private fun LoadingCard() {
+    SectionCard(title = "正在读取", subtitle = "连接能力桥 127.0.0.1:8771…") {
         CircularProgressIndicator()
-        Text(text, style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-@Composable
-private fun DownBlock(error: String, onOpenEnhance: () -> Unit) {
-    SectionCard(title = "能力桥不可达", subtitle = error, tone = CardTone.Warn) {
-        Text(
-            "桥没开、令牌不对，或小爱进程还没启动。到「增强 → MCP」确认开关与令牌，" +
-                "保存后重启小爱生效。",
-            style = MaterialTheme.typography.bodySmall,
-        )
-        Button(onClick = onOpenEnhance, modifier = Modifier.fillMaxWidth()) {
-            Text("去增强页")
-        }
     }
 }
 
@@ -99,8 +91,8 @@ private fun ReadyBlock(s: BridgeRepo.Snapshot, onOpenEnhance: () -> Unit) {
             "配置只读（hook 侧代理）",
             warnOnFalse = false,
         )
-        KeyValueRow("只读档工具", "${s.toolsReadonly.size} 个")
-        KeyValueRow("完整档工具", "${s.toolsFull.size} 个")
+        IconInfoRow(Icons.Filled.List, "只读档工具", "${s.toolsReadonly.size} 个")
+        IconInfoRow(Icons.Filled.Build, "完整档工具", "${s.toolsFull.size} 个")
     }
 
     val cfg = s.config
@@ -135,21 +127,17 @@ private fun ReadyBlock(s: BridgeRepo.Snapshot, onOpenEnhance: () -> Unit) {
             KeyValueRow("占位符", if (ph.isNullOrEmpty()) "未使用" else ph, mono = true)
             val note = prompt["note"] as? String
             if (!note.isNullOrEmpty()) {
-                Text(
-                    note,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                InfoBanner(note, Icons.Filled.Info)
             }
         }
     }
 
     SectionCard(title = "工具清单", subtitle = "只读档 = 小爱自己看到的；完整档 = 本地客户端可用") {
-        Text("只读档", style = MaterialTheme.typography.labelMedium)
+        Text("只读档", style = MaterialTheme.typography.titleSmall)
         MonoText(s.toolsReadonly.joinToString("\n").ifEmpty { "（无）" })
         val extra = s.toolsFull.filterNot { s.toolsReadonly.contains(it) }
         if (extra.isNotEmpty()) {
-            Text("完整档额外", style = MaterialTheme.typography.labelMedium)
+            Text("完整档额外", style = MaterialTheme.typography.titleSmall)
             MonoText(extra.joinToString("\n"))
         }
     }

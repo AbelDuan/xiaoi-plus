@@ -11,6 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -79,15 +84,16 @@ fun AboutScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         SectionCard(title = "小爱plus", subtitle = "给小爱换个模型，并补上图片理解、提示词注入与能力桥") {
-            KeyValueRow("APK", apkVersion, mono = true)
-            KeyValueRow(
+            IconInfoRow(Icons.Filled.Info, "APK 版本", apkVersion, mono = true)
+            IconInfoRow(
+                Icons.Filled.Build,
                 "Rust 内核",
                 NativeCore.version().ifEmpty { "未加载（${NativeCore.loadError()}）" },
                 mono = true,
             )
-            KeyValueRow("能力桥端口", "${Contract.BRIDGE_PORT}")
-            KeyValueRow("写 relay 端口", "${Contract.RELAY_PORT}")
-            KeyValueRow("MCP 协议", Contract.MCP_PROTOCOL, mono = true)
+            IconInfoRow(Icons.Filled.Settings, "能力桥端口", "${Contract.BRIDGE_PORT}", mono = true)
+            IconInfoRow(Icons.Filled.Settings, "写 relay 端口", "${Contract.RELAY_PORT}", mono = true)
+            IconInfoRow(Icons.Filled.List, "MCP 协议", Contract.MCP_PROTOCOL, mono = true)
         }
 
         SectionCard(title = "已适配的小爱版本", subtitle = "小爱每次升级都会重新混淆，版本对不上会拒绝安装（安全，但功能停摆）") {

@@ -66,16 +66,30 @@
 
 三处对不上就说明有一处错了。这不是顺带的好处，是刻意设计的互相验证。
 
-## Material 3 约束
+## Material 3 约束（按参考稿对齐）
 
-- **只用语义色**（`surfaceContainer` / `errorContainer` / `primary`…），
-  动态取色与深浅模式自动跟随，不写死 hex
-- **Expressive 动效**：`MaterialExpressiveTheme` + `MotionScheme.expressive()`
-- **边缘到边**：`enableEdgeToEdge()`，insets 交给 Scaffold/TopAppBar
-- **图标只拉 core 集**（约 1 MB），不用 `-extended`（几十 MB）来换几个图标
-- **`ListItem` 必须改透明底**：M3 默认给不透明 `surface`，放进卡片会画出
-  一块突兀的深色方块（实测踩过，已在 `SwitchRow` 里统一处理）
-- 导航用 `NavigationBar` 三项，不引入 navigation-compose
+| 元素 | 用法 |
+|---|---|
+| 顶栏 | `LargeTopAppBar`：**左对齐大标题**，页面名直接当标题，右侧放动作 |
+| 底栏 | `ShortNavigationBar`（Expressive）：选中项有胶囊指示器 |
+| 卡片 | `MaterialTheme.shapes.extraLarge`（28dp），内边距 20/18dp，行距 16dp |
+| 信息行 | `IconInfoRow`：24dp 图标 + 标题（titleMedium）+ 值（bodyMedium 次要色） |
+| 提示 | `InfoBanner`：tonal 圆角横幅 + 前置图标，不用裸文字 |
+| 空态 | `EmptyState`：96dp 圆形底 + 40dp 图标 + headline + 说明 + 可选按钮 |
+| 颜色 | 只用语义角色（`surfaceContainerLow` / `errorContainer` / `primary`…），不写 hex |
+| 动效 | `MaterialExpressiveTheme` + `MotionScheme.expressive()` |
+| 边到边 | `enableEdgeToEdge()`，insets 交给 Scaffold / TopAppBar |
+| 图标 | 只拉 `material-icons-core`（约 1 MB），不用 `-extended`（几十 MB） |
+
+两个踩过的坑：
+
+- **`ListItem` 默认不透明**：M3 给它 `surface` 底色，放进卡片会画出一块深色方块。
+  统一走 `SwitchRow`（透明底）。
+- **选中指示器的范围由框架决定**：`ShortNavigationBarItem` 的胶囊包住图标，
+  文字在胶囊外；部分系统应用会把文字也包进去，那是厂商定制，不是 Compose 默认行为。
+
+导航三项用 `ShortNavigationBar` 直接切换，不引入 navigation-compose——三个页面
+没有返回栈需求，引一个导航库只会多一套配置。
 
 ## 还没做的（1.0 之后）
 

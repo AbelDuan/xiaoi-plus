@@ -12,14 +12,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -85,7 +86,7 @@ private fun WaitingForService() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun XiaoiApp(prefs: SharedPreferences) {
     var dest by remember { mutableStateOf(Dest.Home) }
@@ -96,31 +97,25 @@ private fun XiaoiApp(prefs: SharedPreferences) {
 
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("小爱plus", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            dest.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
+            // M3 大标题：左对齐、随内容滚动，页面名直接当标题（不再用居中顶栏）
+            LargeTopAppBar(
+                title = { Text(dest.label) },
                 actions = {
                     IconButton(onClick = { reload++ }) {
                         Icon(Icons.Filled.Refresh, contentDescription = "刷新")
                     }
                 },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                 ),
             )
         },
         bottomBar = {
-            NavigationBar {
+            // M3 Expressive 短导航栏：选中项的胶囊包住图标与文字
+            ShortNavigationBar {
                 Dest.entries.forEach { d ->
-                    NavigationBarItem(
+                    ShortNavigationBarItem(
                         selected = d == dest,
                         onClick = { dest = d },
                         icon = { Icon(d.icon, contentDescription = d.label) },

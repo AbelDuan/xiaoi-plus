@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0 */
 package plus.xiaoi.module.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -20,18 +23,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 /**
- * 界面通用积木。
+ * 界面通用积木，严格按 Material 3 的形态走：
  *
- * 全部基于 M3 语义色（surfaceContainer / errorContainer / outline…），
- * 深浅色与动态取色自动跟随，不写死任何 hex。
+ * - 卡片圆角用 `extraLarge`（28dp），卡片内边距 20dp、行间距 20dp
+ * - 信息行是「图标 + 标题 + 值」，不是左标签右数值的表格
+ * - 提示用带图标的圆角横幅（tonal 底），不用纯文本
+ * - 空态是「大圆 + 图标 + 标题 + 说明」，整块居中
  */
 
-/** 分组卡片：标题 + 可选说明 + 内容。 */
+/** 分组卡片。 */
 @Composable
 fun SectionCard(
     title: String,
@@ -42,7 +49,7 @@ fun SectionCard(
 ) {
     val colors = when (tone) {
         CardTone.Neutral -> CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         )
         CardTone.Warn -> CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -53,18 +60,28 @@ fun SectionCard(
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         )
     }
-    Card(modifier = modifier.fillMaxWidth(), colors = colors) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = colors,
+    ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            if (subtitle != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
                 )
+                if (subtitle != null) {
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             content()
         }
@@ -76,8 +93,8 @@ enum class CardTone { Neutral, Warn, Ok }
 /**
  * 带开关的一行。
  *
- * <p>为什么包一层：M3 的 {@code ListItem} 默认给不透明 {@code surface} 底色，
- * 放进卡片里会画出一块突兀的深色方块（实测）。这里统一改成透明，由卡片决定背景。</p>
+ * M3 的 `ListItem` 默认给不透明 `surface` 底色，放进卡片会画出一块突兀的深色方块
+ * （实测），这里统一改透明。
  */
 @Composable
 fun SwitchRow(
@@ -88,17 +105,155 @@ fun SwitchRow(
     enabled: Boolean = true,
 ) {
     ListItem(
-        headlineContent = { Text(headline) },
-        supportingContent = { Text(supporting) },
+        headlineContent = {
+            Text(headline, style = MaterialTheme.typography.bodyLarge)
+        },
+        supportingContent = {
+            Text(supporting, style = MaterialTheme.typography.bodyMedium)
+        },
         trailingContent = {
             Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
         },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        tonalElevation = 0.dp,
+        colors = ListItemDefaults.colors(
+            containerColor = Color.Transparent,
+            headlineColor = MaterialTheme.colorScheme.onSurface,
+            supportingColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
     )
 }
 
-/** 一行键值。 */
+/** 图标 + 标题 + 值。信息卡的主要形态。 */
+@Composable
+fun IconInfoRow(icon: ImageVector, title: String, value: String, mono: Boolean = false) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(24.dp),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
+            )
+            Text(
+                value,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default,
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** 圆角提示横幅（tonal 底 + 前置图标）。 */
+@Composable
+fun InfoBanner(text: String, icon: ImageVector, warn: Boolean = false) {
+    val container = if (warn) MaterialTheme.colorScheme.errorContainer
+    else MaterialTheme.colorScheme.surfaceContainerHighest
+    val content = if (warn) MaterialTheme.colorScheme.onErrorContainer
+    else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(container, MaterialTheme.shapes.large)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = content)
+    }
+}
+
+/** 整块空态：大圆 + 图标 + 标题 + 说明（可带动作按钮）。 */
+@Composable
+fun EmptyState(
+    icon: ImageVector,
+    title: String,
+    body: String,
+    action: (@Composable () -> Unit)? = null,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(96.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(40.dp),
+            )
+        }
+        Text(
+            title,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            body,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        if (action != null) action()
+    }
+}
+
+/** 状态圆点 + 文案。 */
+@Composable
+fun StatusPill(on: Boolean, onText: String, offText: String, warnOnFalse: Boolean = true) {
+    val color = when {
+        on -> MaterialTheme.colorScheme.primary
+        warnOnFalse -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Surface(color = color, shape = CircleShape, modifier = Modifier.size(10.dp)) {}
+        Text(if (on) onText else offText, style = MaterialTheme.typography.titleSmall, color = color)
+    }
+}
+
+/** 等宽小字，用于原始 JSON / 日志正文 / 命令。 */
+@Composable
+fun MonoText(text: String, modifier: Modifier = Modifier, color: Color? = null) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+        color = color ?: MaterialTheme.colorScheme.onSurface,
+        modifier = modifier,
+    )
+}
+
+/** 次要说明文字。 */
+@Composable
+fun MutedText(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** 紧凑的一行键值（用于工具数、字符数这类密集信息）。 */
 @Composable
 fun KeyValueRow(label: String, value: String, mono: Boolean = false) {
     Row(
@@ -121,41 +276,12 @@ fun KeyValueRow(label: String, value: String, mono: Boolean = false) {
     }
 }
 
-/** 状态圆点 + 文案。 */
-@Composable
-fun StatusPill(on: Boolean, onText: String, offText: String, warnOnFalse: Boolean = true) {
-    val color = when {
-        on -> MaterialTheme.colorScheme.primary
-        warnOnFalse -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.outline
-    }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Surface(color = color, shape = CircleShape, modifier = Modifier.size(10.dp)) {}
-        Text(if (on) onText else offText, style = MaterialTheme.typography.bodyMedium, color = color)
-    }
-}
-
-/** 空态。 */
+/** 行内空态说明。 */
 @Composable
 fun EmptyHint(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(vertical = 8.dp),
-    )
-}
-
-/** 等宽小字，用于展示原始 JSON / 日志正文 / 命令。 */
-@Composable
-fun MonoText(text: String, modifier: Modifier = Modifier, color: Color? = null) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-        color = color ?: MaterialTheme.colorScheme.onSurface,
-        modifier = modifier,
     )
 }
