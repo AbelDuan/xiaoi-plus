@@ -3,8 +3,8 @@
 > 给小爱换个模型 —— 用 **libxposed modern API (102)** 重写的版本。
 > 旧版（legacy API）见 [xiaoi-plus](https://github.com/xuanyuanluoxue/xiaoi-plus)。
 
-**当前状态：骨架（skeleton）。** 能编译、能安装、能被框架识别；
-hook 实际安装与设置页功能尚未实现。
+**当前状态：v0.1（模型重定向）。** 真机已验证 hook 安装与实际改写；
+验收细节见 [docs/v0.1-verification.md](docs/v0.1-verification.md)。
 
 ---
 
@@ -93,7 +93,7 @@ new Profile("8.2.70.8421", "模型重定向 / 请求头标识 / 调用统计 / �
 
 ## 安装与启用（重要）
 
-骨架已在 **Vector v2.2** 上验证到「可安装、可被识别」，但**还需手动启用**：
+已在 **Vector v2.2** 上真机验证，但**还需在管理器里手动启用**：
 
 1. 安装 APK
 2. 打开 **Vector 管理器** → 模块列表 → 找到「小爱 SDK」
@@ -104,37 +104,60 @@ new Profile("8.2.70.8421", "模型重定向 / 请求头标识 / 调用统计 / �
 > `META-INF/xposed/module.prop` 里已声明 `staticScope=true`，
 > 但仍需管理器授予模块权限——这是框架的安全设计，不能用脚本绕过。
 
-启用后在小爱启动时用 logcat 查看：
+用 logcat 查看：
 
 ```bash
-adb logcat -s "LSPosed" | grep "xiaoi+"
+adb -s <设备> logcat -d | grep "xiaoi+"
 ```
 
 预期输出：
 
 ```
-[xiaoi+] 模块已加载 api=102 framework=Vector v2.2
-[xiaoi+] 目标包已加载: com.miui.voiceassist
-[xiaoi+] 小爱版本: 8.2.70.8421 已适配=true
-[xiaoi+] 命中映射表: 8.2.70.8421 → 模型重定向 / ...
-[xiaoi+]   CONFIG = sm.a
+xiaoi+ : hook 已生效 3/3（配置类 sm.a）
+xiaoi+ : 生效 BASE_URL = https://你的端点        ← 小爱真正发起对话时出现
+xiaoi+ : 生效 API_KEY = 已设置(nn 字符)
+xiaoi+ : 生效 MODEL = 你的模型名
 ```
+
+**没有「生效」那三行，说明 hook 装上了但没被调用**——小爱只在构建模型请求时读这些 getter，
+单纯启动 App 不会触发。
+
+### 出问题了怎么办
+
+设置页底部有「**立即停用并恢复官方模型**」，只关开关、保留已填内容。
+
+如果连设置页都进不去：
+
+```bash
+adb shell "am broadcast -a plus.xiaoi.DEBUG_SET_CONFIG -p plus.xiaoi.module --ez enabled false"
+```
+
+该广播只在 debug 包存在（`app/src/debug/` 的 manifest overlay）。
+
+---
+
+## 安全设计
+
+| 机制 | 作用 |
+|---|---|
+| 端点预检 | 保存前 `GET /models` 探测，连不上直接拒绝——避免填错端点让小爱全程无法对话 |
+| 原子安装 | 三个 getter 必须全部装上才生效，否则回滚，避免请求一半走新端点 |
+| 版本+APK 绑定 | 配置里记录目标 versionName 与 APK 路径；小爱升级后自动失效，不拿旧映射硬套 |
+| 明文传输限制 | 端点必须是 HTTPS |
 
 ---
 
 ## 尚未实现
 
-- [ ] `hook`：按映射表解析 Class 并安装 hook（当前只打印映射表）
-- [ ] `hook`：`RemotePreferences` 读配置
-- [ ] `app`：设置页（模型 / 端点 / 密钥 / 令牌 / 日志）
-- [ ] `core`：改写决策、幂等、降级策略
-- [ ] `sdk-client`：搬运 + 测试
-- [ ] 测试：JVM 单测 + 真机契约测试
+- [ ] `sdk-client`：HTTP 实现与测试
+- [ ] 真实端点端到端验证（当前只验证了「会改写」）
+- [ ] 8.2.81 其余槽位核对（`SYSTEM_PROMPT` / `VISION` / `FACADE` 仍沿用 8.2.70）
 - [ ] `maven-publish` 发布 SDK
+- [ ] 提示词注入、能力桥（v0.2+）
 
 ---
 
 ## 版本策略
 
-`versionName` 目前是 `1.0.0-skeleton`，表示骨架阶段。
-正式版会从 `1.0.0` 开始，与旧仓库的 `0.x` 分开。
+当前 `versionName = 0.1.0-dev`。
+`1.0.0` 留给 SDK 正式发布（含 `maven-publish` 与稳定 API），与旧仓库的 `0.x` 区分开。
