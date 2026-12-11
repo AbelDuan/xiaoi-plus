@@ -39,9 +39,9 @@ import androidx.compose.ui.unit.dp
 import plus.xiaoi.module.hook.NativeCore
 
 /**
- * v0.1 设置页：模型重定向的最小闭环。
+ * 设置页：模型重定向 + v0.2 增强能力。
  *
- * 布局刻意保持简单（单页、无导航），v0.1 的目标是「能改、能生效、能验证」，
+ * 布局刻意保持简单（单页、无导航），目标是「能改、能生效、能验证」，
  * 不是完整的信息架构。
  */
 class MainActivity : ComponentActivity() {
@@ -60,7 +60,9 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.padding(padding),
                         initial = ConfigDraft(
                             enabled = initial.enabled, baseUrl = initial.baseUrl, apiKey = initial.apiKey,
-                            model = initial.model, rev = initial.cfgRev,
+                            model = initial.model, marker = initial.marker,
+                            promptText = initial.promptText, promptMode = initial.promptMode,
+                            rev = initial.cfgRev,
                         ),
                         onSave = { draft ->
                             // 校验与写入必须真执行；早期版本这里只返回了 lambda，导致永远「保存成功」。
@@ -98,11 +100,17 @@ class MainActivity : ComponentActivity() {
                                             requireNotNull(info.applicationInfo).sourceDir,
                                         )
                                     }
+                                    require(draft.promptText.length <= PROMPT_MAX) {
+                                        "提示词最多 $PROMPT_MAX 字符"
+                                    }
                                     check(
                                         edit.putBoolean(ModelPreferences.ENABLED, draft.enabled)
                                             .putString(ModelPreferences.BASE_URL, draft.baseUrl)
                                             .putString(ModelPreferences.MODEL, draft.model)
                                             .putString(ModelPreferences.API_KEY, draft.apiKey)
+                                            .putBoolean(ModelPreferences.MARKER, draft.marker)
+                                            .putString(ModelPreferences.PROMPT_TEXT, draft.promptText)
+                                            .putString(ModelPreferences.PROMPT_MODE, draft.promptMode)
                                             .putLong(ModelPreferences.REV, draft.rev)
                                             .commit()
                                     ) { "配置服务写入失败" }
@@ -140,12 +148,18 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** 提示词长度上限，避免把请求体撑爆。 */
+private const val PROMPT_MAX = 8000
+
 /** 一次编辑的草稿。 */
 private data class ConfigDraft(
     val enabled: Boolean,
     val baseUrl: String,
     val apiKey: String,
     val model: String,
+    val marker: Boolean,
+    val promptText: String,
+    val promptMode: String,
     val rev: Long,
 )
 
@@ -160,12 +174,18 @@ private fun ConfigScreen(
     var baseUrl by remember { mutableStateOf(initial.baseUrl) }
     var apiKey by remember { mutableStateOf(initial.apiKey) }
     var model by remember { mutableStateOf(initial.model) }
+    var marker by remember { mutableStateOf(initial.marker) }
+    var promptText by remember { mutableStateOf(initial.promptText) }
+    var promptMode by remember { mutableStateOf(initial.promptMode) }
     var saved by remember { mutableStateOf(initial) }
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf("") }
 
-    val draft = ConfigDraft(enabled, baseUrl.trim(), apiKey.trim(), model.trim(), saved.rev)
+    val draft = ConfigDraft(
+        enabled, baseUrl.trim(), apiKey.trim(), model.trim(), marker,
+        promptText.trim(), promptMode, saved.rev,
+    )
     val dirty = draft != saved
 
     Column(
@@ -176,7 +196,7 @@ private fun ConfigScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text("小爱 SDK", style = MaterialTheme.typography.headlineSmall)
-        Text("v0.1 · 模型重定向", style = MaterialTheme.typography.bodyMedium)
+        Text("v0.2 · 模型重定向 · 图片理解 · 提示词注入", style = MaterialTheme.typography.bodyMedium)
 
         HorizontalDivider()
 
@@ -229,6 +249,63 @@ private fun ConfigScreen(
             label = { Text("模型名") },
             placeholder = { Text("例如 deepseek-chat") },
             singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        HorizontalDivider()
+
+        // ---------------------------------------------------------- v0.2 增强能力
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("请求头标识", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "在 X-Model-Provider-Id 里标记为第三方模型，便于上游排查。",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Switch(
+                checked = marker,
+                onCheckedChange = {
+                    marker = it
+                    message = "尚未保存"
+                },
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("替换原生提示词", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "关闭时追加到系统提示词末尾；开启后整段覆盖（风险更高）。",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Switch(
+                checked = promptMode == "replace",
+                onCheckedChange = {
+                    promptMode = if (it) "replace" else "append"
+                    message = "尚未保存"
+                },
+                enabled = promptText.isNotBlank(),
+            )
+        }
+
+        OutlinedTextField(
+            value = promptText,
+            onValueChange = { promptText = it.take(PROMPT_MAX) },
+            label = { Text("追加的系统提示词（可选）") },
+            placeholder = { Text("例如：回答尽量简洁，先给结论。") },
+            minLines = 3,
+            maxLines = 8,
+            supportingText = { Text("${promptText.length} / $PROMPT_MAX") },
             modifier = Modifier.fillMaxWidth(),
         )
 

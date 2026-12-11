@@ -22,7 +22,9 @@ dependencyResolutionManagement {
 
 rootProject.name = "xiaoi-sdk"
 
-// ---- 可发布 SDK（Apache-2.0，纯 JVM，无 Android / 无 Xposed） ----
+// ---- SDK（Apache-2.0，纯 JVM，可被第三方按坐标引用） ----
+// 源码在本仓库，但仍是独立可发布的模块：别人可以只依赖
+// plus.xiaoi:xiaoi-sdk-protocol / :xiaoi-sdk-client，不必拉整个模块。
 include(":sdk-protocol")
 include(":sdk-client")
 

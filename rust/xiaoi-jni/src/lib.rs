@@ -164,10 +164,126 @@ pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeSlotCount(
     xiaoi_core::Slot::COUNT as jint
 }
 
+/// `nativeSupportsVision(enabled: Boolean): Boolean`
+///
+/// 第三方模型是否支持看图。暂停态返回 false，让小爱保留它自己的判断。
+#[no_mangle]
+pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeSupportsVision(
+    _env: JNIEnv,
+    _class: JClass,
+    enabled: jboolean,
+) -> jboolean {
+    if xiaoi_core::supports_vision(enabled != JNI_FALSE) {
+        JNI_TRUE
+    } else {
+        JNI_FALSE
+    }
+}
+
+/// `nativeProviderId(enabled: Boolean, marker: Boolean, id: String): String`
+///
+/// 请求头 `X-Model-Provider-Id` 的取值；null 表示不改写。
+#[no_mangle]
+pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeProviderId(
+    mut env: JNIEnv,
+    _class: JClass,
+    enabled: jboolean,
+    marker: jboolean,
+    id: JString,
+) -> jstring {
+    let id = from_jstring(&mut env, &id);
+    match xiaoi_core::provider_id(
+        enabled != JNI_FALSE,
+        marker != JNI_FALSE,
+        id.as_deref(),
+    ) {
+        Some(v) => to_jstring(&mut env, v),
+        None => std::ptr::null_mut(),
+    }
+}
+
+/// `nativePromptMerge(current: String, addition: String, mode: String): String`
+///
+/// 幂等合并系统提示词；原样返回时 Java 侧可直接跳过 setResult。
+#[no_mangle]
+pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativePromptMerge(
+    mut env: JNIEnv,
+    _class: JClass,
+    current: JString,
+    addition: JString,
+    mode: JString,
+) -> jstring {
+    let current = from_jstring(&mut env, &current).unwrap_or_default();
+    let addition = from_jstring(&mut env, &addition).unwrap_or_default();
+    let mode = from_jstring(&mut env, &mode).unwrap_or_default();
+    let merged = xiaoi_core::prompt_merge(&current, &addition, &mode);
+    to_jstring(&mut env, &merged)
+}
+
+/// `nativePromptExitCount(versionName: String): Int`
+///
+/// 该版本的系统提示词注入出口数量；未知版本返回 0。
+#[no_mangle]
+pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativePromptExitCount(
+    mut env: JNIEnv,
+    _class: JClass,
+    version: JString,
+) -> jint {
+    profile(&mut env, &version)
+        .map(|p| p.prompt_exits().len() as jint)
+        .unwrap_or(0)
+}
+
+/// `nativePromptExitClass(versionName: String, index: Int): String`
+///
+/// 第 `index` 个出口的类名；越界或未知版本返回空串。
+#[no_mangle]
+pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativePromptExitClass(
+    mut env: JNIEnv,
+    _class: JClass,
+    version: JString,
+    index: jint,
+) -> jstring {
+    let name = prompt_exit(&mut env, &version, index)
+        .map(|(class, _)| class)
+        .unwrap_or("");
+    to_jstring(&mut env, name)
+}
+
+/// `nativePromptExitMethod(versionName: String, index: Int): String`
+///
+/// 第 `index` 个出口的方法名；越界或未知版本返回空串。
+#[no_mangle]
+pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativePromptExitMethod(
+    mut env: JNIEnv,
+    _class: JClass,
+    version: JString,
+    index: jint,
+) -> jstring {
+    let name = prompt_exit(&mut env, &version, index)
+        .map(|(_, method)| method)
+        .unwrap_or("");
+    to_jstring(&mut env, name)
+}
+
+fn profile(env: &mut JNIEnv, version: &JString) -> Option<&'static xiaoi_core::Profile> {
+    from_jstring(env, version).and_then(|v| xiaoi_core::match_exact(&v))
+}
+
+fn prompt_exit(
+    env: &mut JNIEnv,
+    version: &JString,
+    index: jint,
+) -> Option<(&'static str, &'static str)> {
+    if index < 0 {
+        return None;
+    }
+    profile(env, version)
+        .and_then(|p| p.prompt_exits().get(index as usize).copied())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     // JNI 函数本身依赖 JVM 环境，桌面单测只验证 core 的行为一致。
     // 真正的 JNI 往返在 Android 真机上验证（见 docs/）。
 
@@ -181,5 +297,19 @@ mod tests {
     #[test]
     fn slot_count_is_stable() {
         assert_eq!(xiaoi_core::Slot::COUNT, 8);
+    }
+
+    #[test]
+    fn prompt_merge_matches_core() {
+        let once = xiaoi_core::prompt_merge("原生", "补充", "append");
+        let twice = xiaoi_core::prompt_merge(&once, "补充", "append");
+        assert_eq!(once, twice);
+        assert_eq!(xiaoi_core::prompt_merge("原生", "", "append"), "原生");
+    }
+
+    #[test]
+    fn prompt_exits_are_reachable() {
+        let p = xiaoi_core::match_exact("8.2.81.10409").unwrap();
+        assert_eq!(p.prompt_exits().len(), 4);
     }
 }

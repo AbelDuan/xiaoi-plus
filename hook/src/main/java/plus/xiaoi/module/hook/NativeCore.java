@@ -60,7 +60,7 @@ public final class NativeCore {
      * @param workDir 可写目录（宿主进程的 codeCacheDir 即可）
      * @return 是否可用
      */
-    static synchronized boolean load(String apkPath, File workDir) {
+    public static synchronized boolean load(String apkPath, File workDir) {
         if (sLoaded) return true;
 
         // 1) 先试标准加载：某些框架会帮忙把模块库加进搜索路径
@@ -202,6 +202,24 @@ public final class NativeCore {
     /** 槽位总数。 */
     private static native int nativeSlotCount();
 
+    /** 第三方模型是否支持看图。 */
+    private static native boolean nativeSupportsVision(boolean enabled);
+
+    /** 请求头 provider 标识；null 表示不改写。 */
+    private static native String nativeProviderId(boolean enabled, boolean marker, String id);
+
+    /** 幂等合并系统提示词。 */
+    private static native String nativePromptMerge(String current, String addition, String mode);
+
+    /** 该版本的提示词注入出口数量。 */
+    private static native int nativePromptExitCount(String versionName);
+
+    /** 第 index 个提示词出口的类名。 */
+    private static native String nativePromptExitClass(String versionName, int index);
+
+    /** 第 index 个提示词出口的方法名。 */
+    private static native String nativePromptExitMethod(String versionName, int index);
+
     // ------------------------------------------------------------- 安全包装
 
     /** 内核版本；不可用时返回空串。 */
@@ -275,6 +293,65 @@ public final class NativeCore {
             return nativeIsActive(enabled, baseUrl, model);
         } catch (Throwable t) {
             return false;
+        }
+    }
+
+    /** 是否声明支持看图；内核不可用时 false（不覆盖小爱判断）。 */
+    static boolean safeSupportsVision(boolean enabled) {
+        if (!sLoaded) return false;
+        try {
+            return nativeSupportsVision(enabled);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** provider 标识；null = 不改写。 */
+    static String safeProviderId(boolean enabled, boolean marker, String id) {
+        if (!sLoaded) return null;
+        try {
+            return nativeProviderId(enabled, marker, id);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** 合并系统提示词；null = 内核不可用，调用方保持原值。 */
+    static String safePromptMerge(String current, String addition, String mode) {
+        if (!sLoaded) return null;
+        try {
+            return nativePromptMerge(current, addition, mode);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    static int safePromptExitCount(String versionName) {
+        if (!sLoaded || versionName == null) return 0;
+        try {
+            return nativePromptExitCount(versionName);
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    static String safePromptExitClass(String versionName, int index) {
+        if (!sLoaded || versionName == null) return "";
+        try {
+            String v = nativePromptExitClass(versionName, index);
+            return v == null ? "" : v;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    static String safePromptExitMethod(String versionName, int index) {
+        if (!sLoaded || versionName == null) return "";
+        try {
+            String v = nativePromptExitMethod(versionName, index);
+            return v == null ? "" : v;
+        } catch (Throwable t) {
+            return "";
         }
     }
 

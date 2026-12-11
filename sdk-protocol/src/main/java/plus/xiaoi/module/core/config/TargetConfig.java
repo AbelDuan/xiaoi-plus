@@ -11,24 +11,43 @@ package plus.xiaoi.module.core.config;
  */
 public final class TargetConfig {
 
+    /** 提示词注入模式：追加（默认）。 */
+    public static final String MODE_APPEND = "append";
+    /** 提示词注入模式：替换原生系统提示词。 */
+    public static final String MODE_REPLACE = "replace";
+
     /** 什么都没读到时使用：全部为空/关闭。 */
     public static final TargetConfig EMPTY = new TargetConfig(
-            "", "", "", false, false, false, "", 0L);
+            "", "", "", false, false, false, "", "", MODE_APPEND, 0L);
 
     public final String baseUrl;
     public final String apiKey;
     public final String model;
     /** 显式启用位原值。 */
     public final boolean enabled;
-    /** 输出前缀标记开关。 */
+    /** 请求头 provider 标识开关。 */
     public final boolean marker;
     /** 能力桥开关。 */
     public final boolean bridge;
     public final String token;
+    /** 追加/替换的自定义系统提示词；空串表示不注入。 */
+    public final String promptText;
+    /** 注入模式：{@link #MODE_APPEND} 或 {@link #MODE_REPLACE}。 */
+    public final String promptMode;
     public final long cfgRev;
 
+    /**
+     * 兼容旧调用方（v0.1 的 8 参数构造）。
+     * 提示词默认不注入，模式为追加。
+     */
     public TargetConfig(String baseUrl, String apiKey, String model, boolean enabled,
                         boolean marker, boolean bridge, String token, long cfgRev) {
+        this(baseUrl, apiKey, model, enabled, marker, bridge, token, "", MODE_APPEND, cfgRev);
+    }
+
+    public TargetConfig(String baseUrl, String apiKey, String model, boolean enabled,
+                        boolean marker, boolean bridge, String token,
+                        String promptText, String promptMode, long cfgRev) {
         this.baseUrl = nz(baseUrl);
         this.apiKey = nz(apiKey);
         this.model = nz(model);
@@ -36,7 +55,14 @@ public final class TargetConfig {
         this.marker = marker;
         this.bridge = bridge;
         this.token = nz(token);
+        this.promptText = nz(promptText);
+        this.promptMode = mode(promptMode);
         this.cfgRev = cfgRev < 0 ? 0L : cfgRev;
+    }
+
+    /** 是否有可注入的自定义提示词。 */
+    public boolean promptEnabled() {
+        return promptText.length() > 0;
     }
 
     /** 是否存在任何有效配置（区分「没配」与「配了但关闭」）。 */
@@ -51,5 +77,11 @@ public final class TargetConfig {
 
     private static String nz(String s) {
         return s == null ? "" : s;
+    }
+
+    /** 只接受已知模式；未知值一律回落追加，避免一个拼写错误就覆盖原生提示词。 */
+    private static String mode(String s) {
+        String v = nz(s).trim();
+        return MODE_REPLACE.equalsIgnoreCase(v) ? MODE_REPLACE : MODE_APPEND;
     }
 }

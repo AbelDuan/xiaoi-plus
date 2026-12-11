@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
 import plus.xiaoi.module.core.config.ModelPreferences
+import plus.xiaoi.module.hook.NativeCore
 
 class ModuleApplication : Application(), XposedServiceHelper.OnServiceListener {
     var preferences by mutableStateOf<SharedPreferences?>(null)
@@ -20,6 +21,9 @@ class ModuleApplication : Application(), XposedServiceHelper.OnServiceListener {
 
     override fun onCreate() {
         super.onCreate()
+        // 设置页 / debug 广播运行在模块自己的进程里，也要读版本表做校验。
+        // 不加载内核时 safeIsSupported 恒为 false，会导致连保存都被拒绝。
+        NativeCore.load(applicationInfo.sourceDir, codeCacheDir)
         XposedServiceHelper.registerListener(this)
     }
 

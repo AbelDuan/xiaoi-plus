@@ -10,7 +10,7 @@ Xposed 模块入口必须是 `XposedModule` 的 JVM 子类（框架用 `Class.fo
 
 | 层 | 语言 | 理由 |
 |---|---|---|
-| 版本映射表、改写决策 | **Rust** | 纯逻辑，可 `cargo test` 秒级验证，是项目的知识资产 |
+| 版本映射表、改写决策、提示词合并 | **Rust** | 纯逻辑，可 `cargo test` 秒级验证，是项目的知识资产 |
 | hook 入口、`hook().intercept()` | Java | 框架协议，参数是 Java 对象 |
 | 设置界面 | Kotlin | Compose |
 
@@ -115,10 +115,10 @@ llvm-readelf.exe -l libxiaoi_jni.so | Select-String LOAD
 ## 验证结果（真机）
 
 ```
-xiaoi+ : 模块已加载 api=102 framework=Vector 2.2 内核=ok v0.1.0
+xiaoi+ : 模块已加载 api=102 framework=Vector 2.2 内核=ok v0.2.0
          已适配=8.2.65.4714,8.2.70.8421,8.2.81.10409
 xiaoi+ : 目标版本 8.2.81.10409，开始安装
-xiaoi+ : hook 已生效 3/3（配置类 sm.a，内核 0.1.0）
+xiaoi+ : hook 已生效 3/3（配置类 sm.a，内核 0.2.0）+ 视觉=on 标识=on 提示词=5 处
 ```
 
 停用后：
@@ -132,12 +132,13 @@ xiaoi+ : 配置未启用或不完整，保持默认行为
 ## 测试
 
 ```
-cargo test          → 21 项（xiaoi-core 19 + xiaoi-jni 2）
+cargo test          → 33 项（xiaoi-core 29 + xiaoi-jni 4）
 bash tests/run.sh   → 57 项（ConfigPortTest 26 + SdkClientTest 31）
 ```
 
-Rust 侧覆盖版本映射、宽松匹配、槽位越界、策略的每条边界；
-Java 侧只剩配置解码与 SDK 客户端。
+Rust 侧覆盖版本映射、宽松匹配、槽位越界、策略的每条边界、提示词幂等合并；
+Java 侧只剩配置解码与 SDK 客户端。SDK 自身另有 72 项断言，在
+`../xiaoi-mcp-sdk` 里跑。
 
 ## Gradle 集成
 

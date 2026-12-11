@@ -64,7 +64,19 @@ pub struct Profile {
     pub verified: &'static str,
     /// 按 `Slot` 下标排列的混淆名
     names: [&'static str; Slot::COUNT],
+    /// 系统提示词的注入出口（类名, 方法名）。按顺序尝试，缺失的跳过。
+    prompt_exits: &'static [(&'static str, &'static str)],
 }
+
+/// 系统提示词出口：配置对象 getter / AgentDefinition getter / facade 解析值 / 短名实现。
+///
+/// 旧项目实测这四处都要挂才稳（其中 AgentDefinition 的 `systemPrompt` 还被直接读字段）。
+const PROMPT_EXITS: &[(&str, &str)] = &[
+    ("sm.a", "getSystemPrompt"),
+    ("com.aios.osbot.agent.unified.AgentDefinition", "getSystemPrompt"),
+    ("com.aios.osbot.facade.b$a", "getResolvedSystemPrompt"),
+    ("rj.d0", "getResolvedSystemPrompt"),
+];
 
 impl Profile {
     const fn new(
@@ -72,7 +84,17 @@ impl Profile {
         verified: &'static str,
         names: [&'static str; Slot::COUNT],
     ) -> Self {
-        Profile { version_name, verified, names }
+        Profile {
+            version_name,
+            verified,
+            names,
+            prompt_exits: PROMPT_EXITS,
+        }
+    }
+
+    /// 系统提示词注入出口列表。
+    pub fn prompt_exits(&self) -> &'static [(&'static str, &'static str)] {
+        self.prompt_exits
     }
 
     /// 取某个槽位在此版本里的混淆名；未知返回空串。
@@ -124,12 +146,14 @@ const KNOWN: &[Profile] = &[
             "com.aios.osbot.external.CliCommandService",
         ],
     ),
-    // 2026-12-11 实机核对：8.2.81.10409 的 apk 已拆成 32 个 dex，
-    // 扫描方法表确认 Config 仍是 sm.a，且三个 getter 都在。
-    // 其余槽位尚未逐项核对，故 verified 只声明已确认的能力。
+    // 2026-12-11 实机核对：8.2.81.10409 的 apk 已拆成 32 个 dex。
+    // 扫描方法表逐槽位确认：Config=sm.a（含三个 getter 与 getModelProviderId /
+    // getSystemPrompt）、Vision=sm.f（getSupportsVision）、RequestBuilder/LlmClient=
+    // qm.i/qm.j（buildOpenAIRequest / buildResponsesRequest / streamCompletion）、
+    // Facade / AgentDefinition / CliService 类名都在，提示词四个出口也都在。
     Profile::new(
         "8.2.81.10409",
-        "模型重定向（getter 已核对）",
+        "模型重定向 / 视觉开关 / 请求头标识 / 系统提示词（全槽位已核对）",
         [
             "sm.a",
             "sm.a#getSystemPrompt",
@@ -210,6 +234,26 @@ mod tests {
     fn config_slot_is_sm_a_across_versions() {
         for p in known() {
             assert_eq!(p.name_of(Slot::Config), "sm.a", "{}", p.version_name);
+        }
+    }
+
+    #[test]
+    fn vision_slot_is_sm_f_for_881() {
+        let p = match_exact("8.2.81.10409").unwrap();
+        assert_eq!(p.name_of(Slot::Vision), "sm.f");
+        assert_eq!(p.name_of(Slot::RequestBuilder), "qm.i");
+        assert_eq!(p.name_of(Slot::LlmClient), "qm.j");
+    }
+
+    #[test]
+    fn every_profile_has_prompt_exits() {
+        for p in known() {
+            let exits = p.prompt_exits();
+            assert!(!exits.is_empty(), "{} 没有提示词出口", p.version_name);
+            for (class, method) in exits {
+                assert!(!class.is_empty());
+                assert!(!method.is_empty());
+            }
         }
     }
 

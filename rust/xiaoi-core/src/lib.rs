@@ -4,8 +4,9 @@
 //!
 //! - [`version`]：版本映射表——哪个小爱版本对应哪些混淆类名
 //! - [`policy`]：改写决策——什么时候该覆盖、什么时候该放手
+//! - [`prompt`]：系统提示词合并——幂等追加/替换
 //!
-//! 两者都是纯函数/纯数据，可以在任何平台（Windows / Linux / Android）
+//! 三者都是纯函数/纯数据，可以在任何平台（Windows / Linux / Android）
 //! 上编译和测试，也不需要 Android SDK 或 NDK。
 //!
 //! # 为什么这部分值得用 Rust
@@ -21,9 +22,11 @@
 //! Java 拿到类名和布尔判断，自己完成 `Class.forName` 与 `hook().intercept()`。
 
 pub mod policy;
+pub mod prompt;
 pub mod version;
 
 pub use policy::{is_active, override_value, provider_id, supports_vision};
+pub use prompt::{is_replace, merge as prompt_merge, MODE_APPEND, MODE_REPLACE};
 pub use version::{
     is_supported, known, major_minor, match_exact, match_major_minor, supported_list, Profile, Slot,
 };

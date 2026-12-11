@@ -2,10 +2,11 @@
 
 | 文档 | 内容 |
 |---|---|
-| [ROADMAP.md](ROADMAP.md) | 路线图：v0.1 现状、v0.2 能力补齐、v0.3 能力桥、已知风险 |
+| [ROADMAP.md](ROADMAP.md) | 路线图：v0.2 现状、v0.3 能力桥、已知风险 |
 | [sdk.md](sdk.md) | SDK 使用手册：坐标、API、错误码、兼容约定 |
-| [rust-integration.md](rust-integration.md) | Rust 内核集成：结构、三个 JNI 坑、工具链安装 |
+| [rust-integration.md](rust-integration.md) | Rust 内核集成：结构、JNI 坑、工具链安装 |
 | [v0.1-verification.md](v0.1-verification.md) | v0.1 真机验收记录与复现步骤 |
+| [v0.2-verification.md](v0.2-verification.md) | v0.2 能力、槽位核对、构建与测试证据 |
 
 ## 写作约定
 

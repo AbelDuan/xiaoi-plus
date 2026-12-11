@@ -1,9 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0 */
 package plus.xiaoi.module.hook;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -19,11 +23,13 @@ import plus.xiaoi.module.core.config.TargetConfig;
  *
  * <p>设计原则（每条都对应一次真实故障）：</p>
  * <ul>
- *   <li><b>原子安装</b>：三个 getter 必须全部装上才生效。装一半会让请求
+ *   <li><b>核心原子安装</b>：三个配置 getter 必须全部装上才生效。装一半会让请求
  *       一半走新端点一半走旧的，比完全不装更糟。</li>
+ *   <li><b>附加能力独立降级</b>：视觉、请求头标识、提示词注入任一失败只关闭该能力，
+ *       不能把已经可用的模型重定向一起拖下水。</li>
  *   <li><b>可观测</b>：每次真实改写留下日志。区分「装上了」和「生效了」
  *       是排查这类问题的唯一依据。</li>
- *   <li><b>可撤销</b>：安装失败把已装的全部卸掉，不留半成品。</li>
+ *   <li><b>可撤销</b>：核心安装失败把已装的全部卸掉，不留半成品。</li>
  * </ul>
  */
 final class HookInstaller {
@@ -32,16 +38,23 @@ final class HookInstaller {
     private static final String M_BASE_URL = "getBaseUrl";
     private static final String M_API_KEY = "getApiKey";
     private static final String M_MODEL = "getModel";
+    private static final String M_VISION = "getSupportsVision";
+    private static final String M_PROVIDER_ID = "getModelProviderId";
+
+    /** 请求头标识值。小爱本来就会把 getModelProviderId 写进请求头。 */
+    private static final String PROVIDER_ID = "xiaoi-plus";
 
     /** 每个成员只记一次「生效」日志，避免高频调用刷屏。 */
     private static final AtomicInteger sAppliedMask = new AtomicInteger();
+    /** 附加能力的日志也只记一次。 */
+    private static final Set<String> sNoted = ConcurrentHashMap.newKeySet();
 
     private HookInstaller() {}
 
     /**
-     * 安装全部三个 hook。
+     * 安装全部 hook。
      *
-     * @return 成功安装的个数；3 表示完整生效，其余表示已回滚
+     * @return 核心 getter 成功安装的个数；3 表示模型重定向完整生效，其余表示已回滚
      */
     static int install(XposedModule module, ClassLoader loader,
                        String versionName, TargetConfig config) {
@@ -95,9 +108,6 @@ final class HookInstaller {
             }
             // 三个都装好之后才允许改写，保证原子性。
             ready.set(true);
-            log(module, "hook 已生效 3/3（配置类 " + className + "，内核 "
-                    + NativeCore.version() + "）");
-            return 3;
         } catch (Throwable t) {
             for (HookHandle handle : handles) {
                 try {
@@ -106,9 +116,230 @@ final class HookInstaller {
                     // 卸不掉也不影响：ready 一直是 false，hook 不会改写任何东西
                 }
             }
-            log(module, "安装失败已回滚（" + handles.size() + " 个已卸载）：" + t);
+            log(module, "核心 hook 安装失败已回滚（" + handles.size() + " 个已卸载）：" + t);
             return 0;
         }
+
+        // 附加能力：各自独立，失败只降级该能力。
+        boolean vision = installVision(module, loader, versionName, ready);
+        boolean provider = installProvider(module, type, ready, config);
+        int prompt = installPrompt(module, loader, versionName, ready, config);
+
+        log(module, "hook 已生效 3/3（配置类 " + className + "，内核 " + NativeCore.version()
+                + "）+ 视觉=" + (vision ? "on" : "off")
+                + " 标识=" + (provider ? "on" : "off")
+                + " 提示词=" + (prompt > 0 ? prompt + " 处" : "off"));
+        return 3;
+    }
+
+    /**
+     * 视觉开关：让第三方模型拿得到图片。
+     *
+     * <p>不挂这个，小爱会把图片换成占位文本，多模态能力等于被砍掉。
+     * 暂停态由 Rust 返回 false，保持小爱自身判断。</p>
+     */
+    private static boolean installVision(XposedModule module, ClassLoader loader,
+                                         String versionName, AtomicBoolean ready) {
+        String className = NativeCore.safeClassFor(versionName, NativeCore.SLOT_VISION);
+        if (className.length() == 0) {
+            log(module, "映射表里没有 " + versionName + " 的 VISION，视觉开关跳过");
+            return false;
+        }
+        try {
+            Class<?> type = Class.forName(className, false, loader);
+            Method m = type.getMethod(M_VISION);
+            Class<?> rt = m.getReturnType();
+            if (rt != boolean.class && rt != Boolean.class) {
+                throw new IllegalArgumentException(M_VISION + " 返回类型不是 boolean");
+            }
+            module.hook(m).intercept(chain -> {
+                if (!ready.get() || !NativeCore.safeSupportsVision(true)) {
+                    return chain.proceed();
+                }
+                noteOnce(module, "vision", "视觉开关已改写 " + M_VISION + "=true");
+                return Boolean.TRUE;
+            });
+            return true;
+        } catch (Throwable t) {
+            log(module, "视觉 hook 跳过（" + className + "）：" + t);
+            return false;
+        }
+    }
+
+    /**
+     * 请求头标识：`X-Model-Provider-Id`。
+     *
+     * <p>小爱本来就会把 {@code getModelProviderId()} 写进请求头，所以用它声明
+     * 「这条请求来自第三方 provider」是最原生的非文本渠道：模型看不到，
+     * 上游与日志能看到。默认关闭，由配置里的 marker 开关控制。</p>
+     */
+    private static boolean installProvider(XposedModule module, Class<?> configType,
+                                           AtomicBoolean ready, TargetConfig config) {
+        try {
+            Method m = configType.getMethod(M_PROVIDER_ID);
+            if (m.getReturnType() != String.class) {
+                throw new IllegalArgumentException(M_PROVIDER_ID + " 返回类型不是 String");
+            }
+            module.hook(m).intercept(chain -> {
+                if (!ready.get()) {
+                    return chain.proceed();
+                }
+                String id = NativeCore.safeProviderId(true, config.marker, PROVIDER_ID);
+                if (id == null) {
+                    return chain.proceed();
+                }
+                noteOnce(module, "provider",
+                        "模型标识已改走请求头 X-Model-Provider-Id=" + id);
+                return id;
+            });
+            return true;
+        } catch (Throwable t) {
+            log(module, "请求头标识 hook 跳过：" + t);
+            return false;
+        }
+    }
+
+    /**
+     * 系统提示词注入。
+     *
+     * <p>注入出口来自 Rust 版本表：不同版本混淆名不同，Java 不硬编码。
+     * AgentDefinition 的 {@code systemPrompt} 还可能被直接读字段，
+     * 所以额外挂构造器，在对象建好后补写。</p>
+     */
+    private static int installPrompt(XposedModule module, ClassLoader loader, String versionName,
+                                     AtomicBoolean ready, TargetConfig config) {
+        if (!config.promptEnabled()) {
+            return 0;
+        }
+        int installed = 0;
+        int count = NativeCore.safePromptExitCount(versionName);
+        for (int i = 0; i < count; i++) {
+            String className = NativeCore.safePromptExitClass(versionName, i);
+            String method = NativeCore.safePromptExitMethod(versionName, i);
+            if (className.length() == 0 || method.length() == 0) {
+                continue;
+            }
+            if (hookPromptGetter(module, loader, className, method, ready, config)) {
+                installed++;
+            }
+        }
+        if (hookAgentDefinitionField(module, loader, versionName, config)) {
+            installed++;
+        }
+        if (installed == 0) {
+            log(module, "提示词注入未挂上任何出口（版本 " + versionName + "）");
+        }
+        return installed;
+    }
+
+    /** 挂一个返回 String 的系统提示词出口。 */
+    private static boolean hookPromptGetter(XposedModule module, ClassLoader loader,
+                                            String className, String method,
+                                            AtomicBoolean ready, TargetConfig config) {
+        try {
+            Class<?> type = Class.forName(className, false, loader);
+            Method target = null;
+            for (Method m : type.getDeclaredMethods()) {
+                if (method.equals(m.getName()) && m.getReturnType() == String.class) {
+                    target = m;
+                    break;
+                }
+            }
+            if (target == null) {
+                return false;
+            }
+            module.hook(target).intercept(chain -> {
+                Object original = chain.proceed();
+                if (!ready.get() || !(original instanceof String)) {
+                    return original;
+                }
+                String merged = NativeCore.safePromptMerge(
+                        (String) original, config.promptText, config.promptMode);
+                if (merged == null || merged.equals(original)) {
+                    return original;
+                }
+                notePrompt(module, className + "#" + method, ((String) original).length(), merged.length());
+                return merged;
+            });
+            return true;
+        } catch (Throwable t) {
+            log(module, "提示词出口跳过（" + className + "#" + method + "）：" + t);
+            return false;
+        }
+    }
+
+    /**
+     * AgentDefinition 的 systemPrompt 是字段，请求组装时可能直接 GETFIELD 读取。
+     * 构造完成后写入合并结果，覆盖「getter 从不被调用」的那条路径。
+     */
+    private static boolean hookAgentDefinitionField(XposedModule module, ClassLoader loader,
+                                                    String versionName, TargetConfig config) {
+        String className = NativeCore.safeClassFor(versionName, NativeCore.SLOT_AGENT_DEFINITION);
+        if (className.length() == 0) {
+            return false;
+        }
+        try {
+            Class<?> type = Class.forName(className, false, loader);
+            final Field field = stringField(type, "systemPrompt");
+            if (field == null) {
+                return false;
+            }
+            field.setAccessible(true);
+            int hooked = 0;
+            for (final Constructor<?> ctor : type.getDeclaredConstructors()) {
+                try {
+                    module.hook(ctor).intercept(chain -> {
+                        Object result = chain.proceed();
+                        applyAgentDefinition(module, chain.getThisObject(), field, config);
+                        return result;
+                    });
+                    hooked++;
+                } catch (Throwable ignored) {
+                }
+            }
+            return hooked > 0;
+        } catch (Throwable t) {
+            log(module, "AgentDefinition 字段 hook 跳过：" + t);
+            return false;
+        }
+    }
+
+    private static void applyAgentDefinition(XposedModule module, Object target,
+                                             Field field, TargetConfig config) {
+        try {
+            if (target == null) {
+                return;
+            }
+            Object value = field.get(target);
+            if (!(value instanceof String)) {
+                return;
+            }
+            String original = (String) value;
+            String merged = NativeCore.safePromptMerge(original, config.promptText, config.promptMode);
+            if (merged == null || merged.equals(original)) {
+                return;
+            }
+            field.set(target, merged);
+            notePrompt(module, "AgentDefinition.systemPrompt", original.length(), merged.length());
+        } catch (Throwable t) {
+            noteOnce(module, "agent-field-fail",
+                    "AgentDefinition 字段注入失败（已忽略）：" + t.getClass().getSimpleName());
+        }
+    }
+
+    /** 按名字找 String 字段；找不到返回 null。 */
+    private static Field stringField(Class<?> type, String name) {
+        try {
+            Field f = type.getDeclaredField(name);
+            return f.getType() == String.class ? f : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static void notePrompt(XposedModule module, String source, int before, int after) {
+        noteOnce(module, "prompt:" + source,
+                "system 注入源 " + source + "：原始=" + before + " 注入后=" + after);
     }
 
     /** 首次改写时记一行日志；密钥只记长度，端点只记 host。 */
@@ -128,6 +359,13 @@ final class HookInstaller {
             shown = value;
         }
         log(module, "生效 " + name + " = " + shown);
+    }
+
+    /** 同一 key 只记一次，避免每次模型请求刷屏。 */
+    private static void noteOnce(XposedModule module, String key, String message) {
+        if (sNoted.add(key)) {
+            log(module, message);
+        }
     }
 
     /** 只取 scheme://host，不泄露路径与参数。 */

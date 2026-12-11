@@ -1,7 +1,10 @@
 # AGENTS.md
 
-本仓库是小爱 SDK：一个基于 **libxposed modern API 102** 的 Xposed 模块
-（`plus.xiaoi.module`）+ 设置 App，并把核心逻辑抽成可发布的 SDK。
+本仓库是小爱模块：一个基于 **libxposed modern API 102** 的 Xposed 模块
+（`plus.xiaoi.module`）+ 设置 App，核心逻辑用 Rust 实现。
+
+协议与客户端（`sdk-protocol` / `sdk-client`）也在本仓库，但保持**独立可发布**：
+第三方可以只依赖这两个模块的产物，不必拉整个模块。
 
 ## 构建与测试
 
@@ -9,14 +12,23 @@
 # 完整构建（会调 cargo 交叉编译 Rust 内核，需要 NDK）
 ./gradlew :app:assembleDebug      # → app/build/outputs/apk/debug/app-debug.apk
 
-# SDK（不需要 NDK）
+# 只出 SDK（不需要 NDK，第三方引用的就是这两个）
 ./gradlew :sdk-protocol:jar :sdk-client:jar
-./gradlew :sdk-protocol:publish :sdk-client:publish   # → build/repo
+./gradlew :sdk-protocol:publish :sdk-client:publish      # → build/repo
+./gradlew :sdk-protocol:publishToMavenLocal              # → ~/.m2
 
 # 测试
-cargo test --manifest-path rust/Cargo.toml   # 21 项，Rust 内核
-bash tests/run.sh                            # 57 项，Java 侧
+cargo test --manifest-path rust/Cargo.toml   # 33 项，Rust 内核
+bash tests/run.sh                            # 72 项，Java 侧
 ```
+
+### SDK 模块的定位
+
+`sdk-protocol` / `sdk-client` 是**跨项目通用**的 MCP 管道（Apache-2.0），
+与宿主无关；`hook` / `app` / `rust` 是小爱专有实现（GPL-3.0）。
+
+版本号只改 `gradle.properties` 的 `sdkVersion`（SDK）与
+`app/build.gradle.kts` 的 `versionName`（APK），两者独立演进。
 
 ### 环境要求
 
@@ -33,10 +45,10 @@ Rust 不在默认 PATH，用 `$env:USERPROFILE\.cargo\bin\cargo.exe`。
 ## 模块
 
 ```
-rust/xiaoi-core   版本映射表 + 改写决策（纯逻辑，零依赖，cargo test）
+sdk-protocol     协议契约 / ConfigProvider / TargetConfig / ModelPreferences / Json（Apache-2.0）
+sdk-client       McpClient / HttpTransport / ClientConfig（Apache-2.0，零第三方依赖）
+rust/xiaoi-core   版本映射表 + 改写决策 + 提示词合并（纯逻辑，零依赖，cargo test）
 rust/xiaoi-jni    JNI 桥 → libxiaoi_jni.so（cdylib）
-sdk-protocol     协议契约 / ConfigProvider / ModelPreferences / Json（Apache-2.0）
-sdk-client       McpClient + HttpTransport（Apache-2.0，零依赖）
 hook             libxposed 实现 + NativeCore（调 Rust）
 app              Compose 设置页
 tests            纯 JVM 断言（无 JUnit）
@@ -47,13 +59,28 @@ tests            纯 JVM 断言（无 JUnit）
 
 ## 改动约定
 
+### SDK 模块（sdk-protocol / sdk-client）
+
+它们是**对外契约**，改动比业务代码更保守：
+
+- **Java 8 字节码**：`options.release.set(8)` 不要动。SDK 要同时跑 Android
+  `minSdk 26` 与桌面 JVM
+- **零第三方依赖**：只用 `java.net.HttpURLConnection` 与自写 JSON。
+  不要引入 OkHttp / Gson / Jackson / kotlinx-serialization——体积会从
+  10 KB 涨到几百 KB，并给 Android 消费者带来类冲突
+- **公开 API 不抛异常**：客户端方法返回 `Result`（`ok`/`code`/`error`/`result`）。
+  `code` 语义固定：`0` 连接失败 / 正数 HTTP 状态码 / 负数 JSON-RPC 错误码
+- **不依赖 Android**：加 Android 依赖会让桌面端与第三方无法使用
+- **版本只改 `gradle.properties` 的 `sdkVersion`**
+
 ### 版本映射表
 
 只改 `rust/xiaoi-core/src/version.rs`。新增小爱版本 = 加一条 `Profile`，
 不改 Java。改完必须 `cargo test`。
 
-**只声明已验证的能力**：`Profile.verified` 里写「模型重定向（getter 已核对）」
-这类精确描述，不要写没有证据的功能。
+**只声明已验证的能力**：`Profile.verified` 里写「模型重定向 / 视觉开关 /
+请求头标识 / 系统提示词（全槽位已核对）」这类精确描述，不要写没有证据的功能。
+提示词出口列表也在 `Profile.prompt_exits`，新版本必须重新扫描核对。
 
 ### JNI
 
@@ -65,7 +92,8 @@ tests            纯 JVM 断言（无 JUnit）
 
 ### 安全
 
-- hook 安装必须**原子**：装不全就全部卸掉
+- 核心 hook（三个配置 getter）必须**原子**：装不全就全部卸掉；
+  视觉 / 标识 / 提示词是附加能力，失败只关闭该能力，不能拖累重定向
 - 必须留「生效」日志，否则无法区分「装上了」和「生效了」
 - 输出用户凭据前脱敏（API Key 只记长度，端点只记 host）
 - 新功能必须有失效保护（参考端点预检 / 一键停用）
@@ -83,7 +111,7 @@ tests            纯 JVM 断言（无 JUnit）
 | 内容 | 位置 |
 |---|---|
 | 构建产物、APK | `app/build/`、`artifacts/` |
-| Maven 发布产物 | `build/repo/` |
+| Maven 发布产物 | SDK 仓库的 `build/repo/` 或 `~/.m2` |
 | Rust 构建 | `rust/target/`（已 gitignore） |
 | 一次性脚本、截图 | `tmp/`（已 gitignore） |
 | 凭据 | `.secrets/`（绝不入库） |
@@ -94,9 +122,9 @@ tests            纯 JVM 断言（无 JUnit）
 
 - `README.md` — 面向使用者
 - `docs/ROADMAP.md` — 现状与计划，**每个「已验证」必须附证据**
-- `docs/sdk.md` — 改动 SDK API 时
 - `docs/rust-integration.md` — 改动 JNI / 工具链时
-- `docs/v0.1-verification.md` — 真机验收结论
+- `docs/v0.1-verification.md` — v0.1 真机验收结论
+- `docs/v0.2-verification.md` — v0.2 能力、静态核对与构建证据
 
 ## 已知边界
 

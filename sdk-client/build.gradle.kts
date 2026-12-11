@@ -3,6 +3,9 @@ plugins {
     `maven-publish`
 }
 
+group = providers.gradleProperty("sdkGroup").get()
+version = providers.gradleProperty("sdkVersion").get()
+
 java {
     sourceCompatibility = JavaVersion.VERSION_1_8
     targetCompatibility = JavaVersion.VERSION_1_8
@@ -10,11 +13,8 @@ java {
     withJavadocJar()
 }
 
-group = property("sdkGroup") as String
-version = property("sdkVersion") as String
-
 dependencies {
-    // 只依赖协议层：不依赖 core / hook / app，保证 SDK 自包含。
+    // 只依赖协议层，保证客户端自包含。
     api(project(":sdk-protocol"))
 }
 
@@ -30,7 +30,7 @@ publishing {
             artifactId = "xiaoi-sdk-client"
             pom {
                 name.set("xiaoi SDK client")
-                description.set("小爱 SDK 客户端：MCP JSON-RPC 2.0 over HTTP，零依赖")
+                description.set("MCP JSON-RPC 2.0 over HTTP 客户端，零第三方依赖")
                 url.set("https://github.com/xuanyuanluoxue/xiaoi-sdk")
                 licenses {
                     license {

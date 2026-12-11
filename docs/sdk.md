@@ -1,13 +1,13 @@
 # SDK 使用手册
 
-> 2026-12-11 · 对应 `0.1.0`
+> 2026-12-11 · 对应 `0.2.0`
 
 两个可发布模块，都走 **Apache-2.0**、纯 JVM、零第三方依赖：
 
 | 坐标 | 内容 | 体积 |
 |---|---|---|
-| `plus.xiaoi:xiaoi-sdk-protocol:0.1.0` | 契约常量、配置端口、JSON、MCP 报文类型 | ~30 KB |
-| `plus.xiaoi:xiaoi-sdk-client:0.1.0` | MCP JSON-RPC 客户端（含协议层） | ~10 KB |
+| `plus.xiaoi:xiaoi-sdk-protocol:0.2.0` | 契约常量、配置端口、JSON、MCP 报文类型 | ~30 KB |
+| `plus.xiaoi:xiaoi-sdk-client:0.2.0` | MCP JSON-RPC 客户端（含协议层） | ~10 KB |
 
 `xiaoi-sdk-client` 传递依赖 `xiaoi-sdk-protocol`，所以只用客户端时引一个就够。
 
@@ -16,12 +16,12 @@
 ```kotlin
 repositories {
     // 本地验证用
-    maven { url = uri("file:///C:/code/Android/xiaoi-sdk/build/repo") }
+    maven { url = uri("<本项目>/build/repo") }
     // 将来接 Maven Central / GitHub Packages 时换成对应地址
 }
 
 dependencies {
-    implementation("plus.xiaoi:xiaoi-sdk-client:0.1.0")
+    implementation("plus.xiaoi:xiaoi-sdk-client:0.2.0")
 }
 ```
 
@@ -128,7 +128,7 @@ String group = ModelPreferences.GROUP;   // "xiaoi_model"
 
 ## 本地验证
 
-仓库内 `tests/` 有 57 条 Java 断言，其中 `SdkClientTest` 用真实
+仓库内 `tests/` 有 72 条 Java 断言，其中 `SdkClientTest` 用真实
 `com.sun.net.httpserver` 起服务端，覆盖正常响应、JSON-RPC 错误、
 鉴权头、连接失败、HTTP 错误码、参数本地校验。
 

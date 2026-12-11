@@ -1,103 +1,78 @@
 # 路线图
 
-> 2026-12-11 更新 · 对应 `0.1.0-dev`
+> 2026-12-11 更新 · 对应 `0.2.0-dev`
 
-## 当前状态：v0.1 已可用
+## 当前状态：v0.2 真机运行验证通过，待真实端点端到端
 
-模型重定向在真机上跑通，链路是：
+v0.1 的模型重定向链路保持不变，v0.2 在同一条安装流程上追加三个能力：
 
 ```
 设置页写入 RemotePreferences
   → 小爱进程 onPackageReady
     → Rust 内核匹配版本（xiaoi-core）
-      → 原子安装 3 个 getter hook
-        → 每次取值问 Rust 要不要改写（OverridePolicy）
+      → 原子安装 3 个配置 getter hook
+        → 附加值：视觉开关 / 请求头标识 / 提示词出口
+          → 每次取值问 Rust 要不要改写（policy / prompt）
 ```
 
 ### 已验证
 
 | 项 | 证据 |
 |---|---|
-| libxposed API 102 加载 | 三进程日志 `模块已加载 api=102` |
-| Rust 内核加载与调用 | `内核=ok v0.1.0 已适配=8.2.65.4714,...` |
-| 版本匹配 | `目标版本 8.2.81.10409，开始安装` |
-| hook 安装 | `hook 已生效 3/3（配置类 sm.a，内核 0.1.0）` |
-| 改写实际生效 | 填假端点后小爱完全无法对话；关闭后恢复 |
-| 安全保护 | 端点预检拒绝不可达端点、一键停用可用 |
-| SDK 可被引用 | 独立消费者项目从 `build/repo` 拉取并运行 |
+| libxposed API 102 加载 | v0.1 三进程日志 `模块已加载 api=102` |
+| Rust 内核加载与调用 | v0.1 日志 `内核=ok ... 已适配=...` |
+| 版本匹配与 hook 安装 | v0.1 日志 `目标版本 8.2.81.10409，开始安装` / `hook 已生效 3/3` |
+| 模型改写实际生效 | v0.1 填假端点后小爱无法对话；关闭后恢复 |
+| **8.2.81 全槽位核对** | 32 个 dex 方法表扫描：Config=`sm.a`（含 getBaseUrl / getApiKey / getModel / getModelProviderId / getSystemPrompt）、Vision=`sm.f#getSupportsVision`、RequestBuilder/LlmClient=`qm.i` / `qm.j`（buildOpenAIRequest / buildResponsesRequest / streamCompletion）、Facade / AgentDefinition / CliService 类名均在；提示词四个出口均在 |
+| **v0.2 可构建** | `./gradlew :app:assembleDebug` → `BUILD SUCCESSFUL`，APK 内含新 `.so` 符号（`nativeSupportsVision` 等 6 个） |
+| **Rust 单元测试** | `cargo test` → 33 项通过（xiaoi-core 29 + xiaoi-jni 4） |
+| **Java 侧断言** | 本仓库 `bash tests/run.sh` → 57 项通过；SDK 仓库 → 72 项通过 |
+| **SDK 可被引用** | 0.2.0 已发布到 `mavenLocal`，`assembleDebug` 通过 |
+| **v0.2 真机安装** | 3 个小爱进程日志 `内核=ok v0.2.0`、`hook 已生效 3/3 + 视觉=on 标识=on 提示词=5 处` |
+| **视觉 hook 实际触发** | `视觉开关已改写 getSupportsVision=true` |
+| **请求头标识实际触发** | `模型标识已改走请求头 X-Model-Provider-Id=xiaoi-plus` |
+| **提示词注入实际触发** | `AgentDefinition.systemPrompt：原始=0 注入后=65`、`sm.a#getSystemPrompt：原始=31311 注入后=31378` |
+| **配置 getter 实际读取** | `生效 BASE_URL / API_KEY / MODEL` 三行同时出现 |
+| **停用恢复** | 关闭后日志变为 `配置未启用或不完整，保持默认行为` |
 
-### 未验证
+### 待真机验证
 
 | 项 | 缺什么 |
 |---|---|
-| `生效 BASE_URL` 三行日志 | 需要一个真实端点 + 一次真实对话 |
-| 真实端点端到端 | 同上 |
-| 8.2.81 其余槽位 | 只核对了 `Config`；其余沿用 8.2.70 的推断 |
+| 真实端点端到端 | 一个可用的 OpenAI 兼容端点 + 一次真实对话 |
+| 图片真正送达 | 发图后第三方模型收到图片而非占位文本 |
+| 请求头到达上游 | 抓包或上游日志看到 `X-Model-Provider-Id: xiaoi-plus` |
 
 ---
 
-## 一个必须说清的现状
+## v0.2 实现清单
 
-Rust 版本表声明了 **8 个槽位**，但 hook 目前**只用了 1 个**：
+### 2.1 图片理解（`Vision`）✅
 
-| 槽位 | 用途 | v0.1 是否使用 |
-|---|---|---|
-| `Config` | baseUrl / apiKey / model | ✅ 已用 |
-| `Vision` | 视觉能力开关 | ❌ 未用 |
-| `SystemPrompt` | 系统提示词注入点 | ❌ 未用 |
-| `RequestBuilder` | 请求构建器 | ❌ 未用 |
-| `LlmClient` | LLM 客户端 | ❌ 未用 |
-| `Facade` | 能力桥 | ❌ 未用 |
-| `AgentDefinition` | Agent 定义 | ❌ 未用 |
-| `CliService` | CLI 服务 | ❌ 未用 |
+- `HookInstaller` 按 `SLOT_VISION` 取类名，hook `getSupportsVision`
+- 是否改写由 Rust `policy::supports_vision(enabled)` 决定
+- 8.2.81 已核对 `sm.f#getSupportsVision`
+- 失败只关闭视觉，不影响模型重定向
 
-也就是说：**v0.1 只实现了「换端点/密钥/模型」，还没做「图片理解」和「提示词注入」**。
-这两个是旧项目已有的能力，属于 v0.2 的核心内容。
+### 2.2 请求头标识（`marker`）✅
 
----
+- hook `sm.a#getModelProviderId`，值改为 `xiaoi-plus`
+- 小爱本来就把这个 getter 写进 `X-Model-Provider-Id` 请求头，非文本渠道
+- 默认关闭，由配置里的 `marker` 开关控制
 
-## v0.2 计划：补齐能力
+### 2.3 系统提示词注入（`SystemPrompt`）✅
 
-按价值排序，每项都能独立验收。
+- Rust 新增 `prompt::merge`：幂等追加 / 替换，带 `<!-- xiaoi-sdk:prompt v1 -->` 标记
+- 出口列表进版本表（`Profile.prompt_exits`），8.2.81 四处：
+  `sm.a#getSystemPrompt`、`AgentDefinition#getSystemPrompt`、
+  `com.aios.osbot.facade.b$a#getResolvedSystemPrompt`、`rj.d0#getResolvedSystemPrompt`
+- 额外 hook `AgentDefinition` 构造器，补写 `systemPrompt` 字段
+- 配置项 `prompt_text` / `prompt_mode`（`append` 默认 / `replace`）
 
-### 2.1 图片理解（`Vision`）
+### 2.4 补齐 8.2.81 映射 ✅
 
-**为什么优先**：现在用第三方模型时，小爱会把截图/图片换成占位文本，
-等于多模态能力被砍掉。旧项目通过 hook `getSupportsVision` 解决。
-
-**做法**：
-1. `HookInstaller` 增加第二个安装点，读 `SLOT_VISION`
-2. Rust 侧 `policy::supports_vision(enabled)` 已实现，直接接上
-3. 验收：发一张图给小爱，第三方模型能收到图片而不是占位符
-
-**风险**：`sm.f` 在 8.2.81 未核对，需要先反编译确认方法名。
-
-### 2.2 输出标记（`marker`）
-
-**为什么**：区分「这条回复来自第三方模型」，便于排查与统计。
-
-**做法**：请求头加 `X-Model-Provider-Id: xiaoi-plus`。
-`OverridePolicy::provider_id()` 已在 Rust 里，缺的是找到设置请求头的位置。
-
-### 2.3 系统提示词注入（`SystemPrompt`）
-
-**为什么**：允许用户追加自己的提示词（如「回答要简洁」）。
-
-**做法**：
-1. Rust 侧新增 `prompt::merge(existing, addition, marker)` —— 幂等拼接
-2. hook 挂 `SystemPrompt` 槽位的多个出口
-3. 配置里加 `prompt_text` / `prompt_mode`
-
-**风险**：出口有 4 处（`sm.a#getSystemPrompt`、facade、`rj.d0`、`AgentDefinition`），
-旧项目验证过要全挂上才稳。8.2.81 需要重新核对。
-
-### 2.4 补齐 8.2.81 映射
-
-**做法**：反编译 8.2.81 的 32 个 dex，逐槽位核对，把 `verified` 从
-「getter 已核对」升级成完整能力描述。
-
-**工具**：`rust/` 里可以加一个 `dexscan` 小工具复用这次的扫描脚本
-（当前脚本是临时的，在 `tmp/` 里）。
+- 8.2.81 `Profile.verified` 升级为「模型重定向 / 视觉开关 / 请求头标识 / 系统提示词（全槽位已核对）」
+- 扫描脚本仍在 `tmp/`，未产品化
 
 ---
 
@@ -120,10 +95,10 @@ Rust 版本表声明了 **8 个槽位**，但 hook 目前**只用了 1 个**：
 
 | 项 | 状态 |
 |---|---|
-| 本地 Maven 发布 | ✅ `build/repo` |
+| 本地 Maven 发布 | ✅ SDK 仓库 `build/repo` / `mavenLocal` |
 | Maven Central / GitHub Packages | ❌ 需要签名密钥与 groupId 验证 |
 | API 稳定性承诺 | `1.0.0` 起冻结 |
-| 集成文档 | ✅ `docs/sdk.md` |
+| 集成文档 | ✅ SDK 仓库 `README.md` |
 
 ---
 
@@ -142,13 +117,19 @@ Rust 版本表声明了 **8 个槽位**，但 hook 目前**只用了 1 个**：
 
 ### 小爱升级会打断一切
 
-`sm.a` / `sm.f` 这类名字每个版本都变。8.2.81 → 8.3 时，v0.1 会：
+`sm.a` / `sm.f` / `qm.i` 这类名字每个版本都变。升级后：
 
 1. 配置里记录的 `TARGET_VERSION` 不匹配 → 拒绝安装
-2. 日志明确提示「请重开设置页确认版本后重新保存」
-3. 用户重开设置页 → `isSupported` 为 false → 保存被拒绝并说明原因
+2. 日志提示「请重开设置页确认版本后重新保存」
+3. 重开设置页 → `isSupported` 为 false → 保存被拒绝并说明原因
 
 **行为是安全的（不会乱 hook），但功能会停摆，直到补上新版本映射。**
+
+### 提示词出口依赖混淆名
+
+`Profile.prompt_exits` 里有两处硬编码自 8.2.81 的混淆名
+（`com.aios.osbot.facade.b$a`、`rj.d0`）。新版本必须重新核对，
+否则只能命中 `sm.a#getSystemPrompt` 与 AgentDefinition 字段两条路径。
 
 ### 只有一台测试设备
 
@@ -163,5 +144,5 @@ Vector v2.2 已验证；**LSPosed 官方版未验证**。虽然两者都实现 l
 ```
 
 一旦声明 102，`XSharedPreferences` 不可用。当前用的 `RemotePreferences`
-在 hook 侧是**只读**的——v0.1 不受影响（只读配置），但将来若要做
-「远程改配置」就必须经 `XposedService` 回写。
+在 hook 侧是**只读**的——v0.2 仍只读配置，将来若要做「远程改配置」必须经
+`XposedService` 回写。
