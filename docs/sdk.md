@@ -36,19 +36,39 @@ dependencies {
 
 ## 客户端 API
 
+两个类，按「通用 / 宿主专属」分开：
+
+| 类 | 用途 |
+|---|---|
+| `McpClient` | **通用 MCP**（JSON-RPC 2.0），任何兼容端点都能用 |
+| `BridgeClient` | 在通用之上加**本项目的宿主端点**：`/health`、`/logs`、`/stats`，以及「工具名列表」「设备动作是否可用」 |
+
 ### 最小用法
 
 ```java
+// 通用：只做 MCP
 McpClient c = McpClient.of("127.0.0.1", 8771, token);
-
 McpClient.Result r = c.ping();
 if (!r.ok) {
     // code == 0 表示连不上（服务没起 / 端口不对）
     System.out.println("不可达：" + r.error);
 }
+
+// 宿主专属：探活 + 查工具 + 调工具
+BridgeClient b = BridgeClient.loopback(token);
+BridgeClient.Health h = b.health();
+if (!h.reachable) {
+    System.out.println("不可达：" + h.error);
+} else {
+    System.out.println("端口 " + h.port + "，工具 " + h.tools + " 个"
+            + "，设备动作 " + (h.deviceActionsAvailable() ? "可用" : "不可用"));
+}
+
+java.util.List<String> names = b.toolNames();
+McpClient.Result call = b.mcp().toolsCall("xiaoai_status", "{}");
 ```
 
-### 方法一览
+### `McpClient`（通用）
 
 | 方法 | 对应 MCP 方法 | 说明 |
 |---|---|---|
@@ -56,7 +76,23 @@ if (!r.ok) {
 | `ping()` | `ping` | 探活 |
 | `toolsList()` | `tools/list` | 返回 `tools` 数组 |
 | `toolsCall(name, Map)` / `toolsCall(name, json)` | `tools/call` | 执行工具 |
-| `call(method, params)` | 任意 | 原始调用 |
+| `call(method, params)` | 任意 | 原始调用，返回含 `raw` 的 `Result` |
+
+### `BridgeClient`（宿主专属）
+
+| 方法 | 端点 | 失败时 |
+|---|---|---|
+| `health()` | `GET /health` | 返回 `Health{reachable=false}` |
+| `logs(limit, since)` | `GET /logs?limit=&since=` | `null` |
+| `logFile(limit)` | `GET /logs?source=file` | `null` |
+| `stats(days)` | `GET /stats?days=` | `null` |
+| `toolNames()` | `tools/list` | 空列表 |
+| `deviceActionsAvailable()` | 读 `health().agent == "ipc"` | `false` |
+| `mcp()` | — | 取出底层 `McpClient` |
+
+`Health` 字段：`reachable` / `code` / `error` / `facade` / `cli` / `port` /
+`auth` / `tools` / `agent` / `version` / `raw`。
+`/health` 返回的是纯文本 `k=v` 串，用 `Health.parseKeyValue()` 可单独解析。
 
 ### 不抛异常
 
@@ -128,7 +164,7 @@ String group = ModelPreferences.GROUP;   // "xiaoi_model"
 
 ## 本地验证
 
-仓库内 `tests/` 有 72 条 Java 断言，其中 `SdkClientTest` 用真实
+仓库内 `tests/` 有 134 条 Java 断言，其中 `SdkClientTest` 用真实
 `com.sun.net.httpserver` 起服务端，覆盖正常响应、JSON-RPC 错误、
 鉴权头、连接失败、HTTP 错误码、参数本地校验。
 

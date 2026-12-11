@@ -144,10 +144,11 @@ Gradle 会自动定位 `~/.cargo/bin/cargo.exe` 与 NDK 路径；换机器时改
 
 ```bash
 cargo test --manifest-path rust/Cargo.toml   # 33 项（Rust 内核）
-bash tests/run.sh                            # 57 项（Java 侧，需要 SDK 已构建）
+bash tests/run.sh                            # 134 项（Java 侧）
 ```
 
-`tests/run.sh` 用 SDK 的 jar 而不是源码；缺 jar 时会明确报错并提示先构建 SDK。
+`tests/run.sh` 直接按源码编译 `sdk-protocol` + `sdk-client` + 测试，
+零依赖、无需 Gradle。
 
 ---
 
@@ -216,7 +217,7 @@ adb shell "am broadcast -a plus.xiaoi.DEBUG_SET_CONFIG -p plus.xiaoi.module --ez
 
 - [ ] 真实端点端到端验证（v0.1 只验证了「会改写」；v0.2 附加能力的真实请求日志待补）
 - [ ] 能力桥（8771 端点，v0.3）
-- [ ] SDK 发布到 Maven Central / GitHub Packages（见 SDK 仓库）
+- [ ] SDK 发布到 Maven Central / GitHub Packages（当前只发本地 `build/repo`）
 - [ ] LSPosed 官方版验证（当前只有 Vector v2.2）
 
 完整规划与依赖关系见 **[docs/ROADMAP.md](docs/ROADMAP.md)**。
@@ -238,4 +239,4 @@ adb shell "am broadcast -a plus.xiaoi.DEBUG_SET_CONFIG -p plus.xiaoi.module --ez
 ## 版本策略
 
 当前 `versionName = 0.2.0-dev`。
-`1.0.0` 留给正式发布，与旧仓库 `xiaoi-plus` 的 `0.x` 区分开。SDK 版本独立演进，见 SDK 仓库。
+`1.0.0` 留给正式发布，与旧仓库 `xiaoi-plus` 的 `0.x` 区分开。SDK 版本（`gradle.properties` 的 `sdkVersion`）与 APK 版本独立演进。

@@ -15,6 +15,7 @@ public final class TestMain {
         System.out.println("==> xiaoi-sdk 纯 JVM 层单元测试");
         int failed = 0;
 
+        failed += run("ContractTest", ContractTest::run);
         failed += run("ConfigPortTest", ConfigPortTest::run);
         failed += run("SdkClientTest", () -> {
             try {

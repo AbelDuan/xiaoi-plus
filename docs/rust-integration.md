@@ -133,12 +133,11 @@ xiaoi+ : 配置未启用或不完整，保持默认行为
 
 ```
 cargo test          → 33 项（xiaoi-core 29 + xiaoi-jni 4）
-bash tests/run.sh   → 57 项（ConfigPortTest 26 + SdkClientTest 31）
+bash tests/run.sh   → 134 项（Contract 33 + ConfigPort 41 + SdkClient 60）
 ```
 
 Rust 侧覆盖版本映射、宽松匹配、槽位越界、策略的每条边界、提示词幂等合并；
-Java 侧只剩配置解码与 SDK 客户端。SDK 自身另有 72 项断言，在
-`../xiaoi-mcp-sdk` 里跑。
+Java 侧只剩配置解码与 SDK 客户端，SDK 断言与它们同处一个 `tests/run.sh`。
 
 ## Gradle 集成
 

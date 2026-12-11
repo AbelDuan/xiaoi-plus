@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import plus.xiaoi.module.Json;
+import plus.xiaoi.sdk.BridgeClient;
 import plus.xiaoi.sdk.HttpTransport;
 import plus.xiaoi.sdk.McpClient;
 
@@ -82,6 +83,32 @@ public final class SdkClientTest {
         srv.createContext("/boom", new HttpHandler() {
             public void handle(HttpExchange e) {
                 send(e, 500, "server exploded");
+            }
+        });
+
+        // /health：正常返回 k=v 串；带错误 token 时 401
+        srv.createContext("/health", new HttpHandler() {
+            public void handle(HttpExchange e) {
+                String auth = e.getRequestHeaders().getFirst("Authorization");
+                if (!"Bearer good-token".equals(auth)) {
+                    send(e, 401, "unauthorized");
+                    return;
+                }
+                send(e, 200, "ok facade=true port=8771 auth=token tools=24 agent=ipc version=0.2.0");
+            }
+        });
+
+        // /logs：回显 limit / since，便于断言查询串拼装
+        srv.createContext("/logs", new HttpHandler() {
+            public void handle(HttpExchange e) {
+                send(e, 200, "{\"count\":1,\"query\":\"" + e.getRequestURI().getQuery() + "\"}");
+            }
+        });
+
+        // /stats：回显 days
+        srv.createContext("/stats", new HttpHandler() {
+            public void handle(HttpExchange e) {
+                send(e, 200, "{\"days\":\"" + e.getRequestURI().getQuery() + "\"}");
             }
         });
 
@@ -172,6 +199,61 @@ public final class SdkClientTest {
             lastAuth.set("sentinel");
             new McpClient(new HttpTransport(base, "")).ping();
             T.eq("空 token 不带 Authorization", null, lastAuth.get());
+
+            // ------------------------------------------------------ BridgeClient：health
+            BridgeClient b = BridgeClient.of("127.0.0.1", port, "good-token");
+            BridgeClient.Health h = b.health();
+            T.eq("health reachable", Boolean.TRUE, h.reachable);
+            T.eq("health code", Integer.valueOf(200), h.code);
+            T.eq("health facade", Boolean.TRUE, h.facade);
+            T.eq("health port", Integer.valueOf(8771), h.port);
+            T.eq("health tools", Integer.valueOf(24), h.tools);
+            T.eq("health agent", "ipc", h.agent);
+            T.eq("health version", "0.2.0", h.version);
+            T.eq("health auth", "token", h.auth);
+            T.eq("health device actions", Boolean.TRUE, h.deviceActionsAvailable());
+            T.eq("deviceActionsAvailable 复用 health", Boolean.TRUE, b.deviceActionsAvailable());
+
+            // token 不对 → 401，不算 reachable
+            BridgeClient.Health h401 = BridgeClient.of("127.0.0.1", port, "bad").health();
+            T.eq("health 401 不算 reachable", Boolean.FALSE, h401.reachable);
+            T.eq("health 401 保留状态码", Integer.valueOf(401), h401.code);
+            T.eq("health 401 error 带响应体", "unauthorized", h401.error);
+            T.eq("health 401 device actions false", Boolean.FALSE, h401.deviceActionsAvailable());
+
+            // 连不上
+            BridgeClient.Health hDead = BridgeClient.of("127.0.0.1", 1, "t").health();
+            T.eq("health 连不上 reachable=false", Boolean.FALSE, hDead.reachable);
+            T.eq("health 连不上 code=0", Integer.valueOf(0), hDead.code);
+            T.ok("health 连不上 error 非空", hDead.error.length() > 0);
+
+            // health 键值解析边界
+            Map<String, String> kv = BridgeClient.Health.parseKeyValue(
+                    "ok facade=false port=0 auth=none tools=0 agent=down version=?");
+            T.eq("解析 agent=down", "down", kv.get("agent"));
+            T.eq("解析 tools=0", "0", kv.get("tools"));
+            T.eq("裸标记记成 true", "true", kv.get("ok"));
+            T.eq("空串解析为空表", Integer.valueOf(0),
+                    BridgeClient.Health.parseKeyValue("").size());
+            T.eq("null 解析为空表", Integer.valueOf(0),
+                    BridgeClient.Health.parseKeyValue(null).size());
+
+            // ------------------------------------------------------ BridgeClient：logs / stats
+            String logs = b.logs(50, 123);
+            T.ok("logs 带上 limit 与 since", logs != null
+                    && logs.contains("limit=50") && logs.contains("since=123"));
+            T.ok("logs since=0 时不拼 since",
+                    b.logs(10, 0).contains("limit=10") && !b.logs(10, 0).contains("since"));
+            T.ok("logFile 走 source=file", b.logFile(20).contains("source=file"));
+            T.ok("stats 带上 days", b.stats(7).contains("days=7"));
+
+            // ------------------------------------------------------ BridgeClient：toolNames
+            java.util.List<String> names = b.toolNames();
+            T.eq("toolNames 取自 tools/list", Integer.valueOf(2), names.size());
+            T.eq("toolNames 首个", "xiaoai_status", names.get(0));
+            T.eq("连不上时 toolNames 为空",
+                    Integer.valueOf(0),
+                    BridgeClient.of("127.0.0.1", 1, "t").toolNames().size());
         } finally {
             srv.stop(0);
         }

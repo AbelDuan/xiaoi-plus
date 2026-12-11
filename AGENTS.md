@@ -19,7 +19,7 @@
 
 # 测试
 cargo test --manifest-path rust/Cargo.toml   # 33 项，Rust 内核
-bash tests/run.sh                            # 72 项，Java 侧
+bash tests/run.sh                            # 134 项，Java 侧
 ```
 
 ### SDK 模块的定位
@@ -111,7 +111,7 @@ tests            纯 JVM 断言（无 JUnit）
 | 内容 | 位置 |
 |---|---|
 | 构建产物、APK | `app/build/`、`artifacts/` |
-| Maven 发布产物 | SDK 仓库的 `build/repo/` 或 `~/.m2` |
+| Maven 发布产物 | `build/repo/` 或 `~/.m2` |
 | Rust 构建 | `rust/target/`（已 gitignore） |
 | 一次性脚本、截图 | `tmp/`（已 gitignore） |
 | 凭据 | `.secrets/`（绝不入库） |

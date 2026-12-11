@@ -26,8 +26,8 @@ v0.1 的模型重定向链路保持不变，v0.2 在同一条安装流程上追�
 | **8.2.81 全槽位核对** | 32 个 dex 方法表扫描：Config=`sm.a`（含 getBaseUrl / getApiKey / getModel / getModelProviderId / getSystemPrompt）、Vision=`sm.f#getSupportsVision`、RequestBuilder/LlmClient=`qm.i` / `qm.j`（buildOpenAIRequest / buildResponsesRequest / streamCompletion）、Facade / AgentDefinition / CliService 类名均在；提示词四个出口均在 |
 | **v0.2 可构建** | `./gradlew :app:assembleDebug` → `BUILD SUCCESSFUL`，APK 内含新 `.so` 符号（`nativeSupportsVision` 等 6 个） |
 | **Rust 单元测试** | `cargo test` → 33 项通过（xiaoi-core 29 + xiaoi-jni 4） |
-| **Java 侧断言** | 本仓库 `bash tests/run.sh` → 57 项通过；SDK 仓库 → 72 项通过 |
-| **SDK 可被引用** | 0.2.0 已发布到 `mavenLocal`，`assembleDebug` 通过 |
+| **Java 侧断言** | `bash tests/run.sh` → 134 项通过（Contract 33 + ConfigPort 41 + SdkClient 60） |
+| **SDK 可被引用** | 本仓库 `:sdk-protocol:publish` → `build/repo`，独立消费者项目解析通过 |
 | **v0.2 真机安装** | 3 个小爱进程日志 `内核=ok v0.2.0`、`hook 已生效 3/3 + 视觉=on 标识=on 提示词=5 处` |
 | **视觉 hook 实际触发** | `视觉开关已改写 getSupportsVision=true` |
 | **请求头标识实际触发** | `模型标识已改走请求头 X-Model-Provider-Id=xiaoi-plus` |
@@ -95,10 +95,10 @@ v0.1 的模型重定向链路保持不变，v0.2 在同一条安装流程上追�
 
 | 项 | 状态 |
 |---|---|
-| 本地 Maven 发布 | ✅ SDK 仓库 `build/repo` / `mavenLocal` |
+| 本地 Maven 发布 | ✅ 本仓库 `build/repo` / `mavenLocal` |
 | Maven Central / GitHub Packages | ❌ 需要签名密钥与 groupId 验证 |
 | API 稳定性承诺 | `1.0.0` 起冻结 |
-| 集成文档 | ✅ SDK 仓库 `README.md` |
+| 集成文档 | ✅ `docs/sdk.md` |
 
 ---
 
