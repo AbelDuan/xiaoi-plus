@@ -35,6 +35,14 @@ public final class Contract {
     /** 能力桥的首选端口；被占用时顺延。 */
     public static final int BRIDGE_PORT = 8771;
 
+    /**
+     * 写 relay 的首选端口；被占用时顺延。
+     *
+     * <p>跑在 App 进程——hook 侧拿到的 {@code RemotePreferences} 是只读代理，
+     * 只有 App 进程能真正写配置。</p>
+     */
+    public static final int RELAY_PORT = 8772;
+
     // ------------------------------------------------------------- MCP 协议
 
     /** MCP Streamable HTTP 的最小协议版本。 */

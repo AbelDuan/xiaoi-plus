@@ -86,6 +86,7 @@
 | `xiaoai_stats` | 只读 | `days`(1–90) | `summary` + `days[{date,total,tools{}}]` |
 | `xiaoai_prompt` | 只读 | — | 模式、正文、长度、占位符、出口数、**注入命中次数**、最近命中时间 |
 | `xiaoai_memory` | 完整 | `file` / `op` / `section` / `text` / `limit` / `confirmToken` | 按 `##` 小节读写 `MEMORY.md`、`outline.md` |
+| `xiaoai_switch_model` | 完整 | `model` / `marker` / `promptText` / `promptMode` / `confirmToken` | 热切换并立即生效（`hotReloaded`） |
 
 **口径注意**：`xiaoai_stats` 统计的是**能力桥工具被调用次数**，不是小爱的模型请求次数。
 两者含义不同，别混着讲（旧项目统计的是后者）。
@@ -107,15 +108,49 @@
 
 | 机制 | 作用 |
 |---|---|
-| 参数指纹 | 令牌绑定 `file/section/text`，参数一变令牌作废，防「确认 A 执行 B」 |
+| 参数指纹 | 令牌绑定参数（记忆是 `file/section/text`，配置是整组键值），参数一变令牌作废 |
 | 一次性 | 用完即删，重放报「令牌无效」 |
 | TTL 60s | 过期自动清理 |
 | 审计 | 签发 / 执行 / 拒绝都留痕（动作 + 结果 + 摘要，不记正文） |
-| 幂等 | 同段文字不重复追加——记忆被 AI 反复「补充」是最容易膨胀的地方 |
+| 幂等 | 记忆追加同段文字不重复写 |
 
-之所以现在没有「幂等键」：当前唯一的写操作是记忆追加/替换，追加本身有内容去重、
-替换天然幂等，重放不会二次伤害。**真正需要幂等键的是非幂等动作**（通知、开应用、
-打电话），那批上线时必须先补。
+之所以现在没有「幂等键」：当前写操作要么幂等（记忆替换/去重追加），要么本来就是
+「设成这个值」（配置写）。**真正需要幂等键的是非幂等动作**（通知、开应用、打电话），
+那批上线时必须先补。
+
+## 配置写为什么要有第二个端口（8772）
+
+hook 侧运行在小爱进程里，拿到的 `RemotePreferences` 是**只读代理**：
+
+```
+prefs=ro   UnsupportedOperationException: Read only implementation
+```
+
+只有 App 进程能通过 `XposedService` 真正写配置。所以：
+
+```
+外部/小爱 → 8771（小爱进程）→ 需要写配置 → 8772（App 进程）→ SharedPreferences
+```
+
+8772 的白名单是刻意收窄的：
+
+| 键 | 允许 | 理由 |
+|---|---|---|
+| `model` / `marker` | ✅ | 换模型最坏是回答变差 |
+| `prompt_text` / `prompt_mode` | ✅ | 可解释、可回退 |
+| `base_url` / `api_key` | ❌ | 远程改端点 = 让所有对话发到别人的服务器，不可逆的信任破坏 |
+| `enabled` / `bridge` / `token` | ❌ | 开关和令牌是撤回通道本身，远程能关就等于能锁死你 |
+
+App 进程没起来时，8772 不存在，工具会如实返回
+`APP_NOT_RUNNING：设置页进程未运行，请先打开一次小爱 SDK 设置页`——不假装写成功。
+
+写成功后会**热更新**：hook 的 getter 每次读当前配置（不是启动快照），所以下一条
+请求就用新模型，不用重启小爱。真机日志：
+
+```
+配置已写入并热更新：[model]（hook 已生效）
+生效 MODEL = model-B
+```
 
 ## 注册机制
 
@@ -183,7 +218,7 @@ List<String> names = b.toolNames();   // 连上就是这 4 个
 
 | 限制 | 影响 | 备注 |
 |---|---|---|
-| 配置写不可用 | `switch_model` / 改提示词暂不可用 | hook 侧 `RemotePreferences` 是只读代理（实测 `UnsupportedOperationException`），要等 App 侧 relay |
+| 配置写依赖 App 进程 | App 被回收后写类工具报 `APP_NOT_RUNNING` | 打开一次设置页即可恢复；保活方案（前台服务 / bindService）未做 |
 | 记忆写无文件锁 | 两个客户端同时写会 last-write-wins | 低频场景可接受；要并发得加锁 |
 | 绑定回环 | 局域网直连不可用 | 需要时 `adb forward` |
 | 小爱退出即消失 | 无常驻 | 想要常驻得放 App 进程 |

@@ -1,7 +1,7 @@
 # 分层架构
 
 > 2026-12-11 · 对应 `0.4.0-dev`
-> 代码总量：Java/Kotlin 5152 行 + Rust 986 行
+> 代码总量：Java/Kotlin 5859 行 + Rust 986 行
 
 分层的目的不是「看起来整齐」，而是**让变化落在该落的地方**：小爱升级改的是混淆名，
 改 `L1` 的映射表；协议演进改的是 `L0`；换 UI 只动 `L6`。任何一层出问题，不该牵连别的层。
@@ -60,9 +60,10 @@
 | hook 安装 | 映射表 → 真实 `hook()` 调用 | `HookInstaller`（438 行） | ✅ 3 getter 原子安装 + 视觉/标识/提示词独立降级 |
 | JNI 边界 | Java 调用 → Rust 决策 | `NativeCore`（344 行） | ✅ .so 从 APK 提取、安全降级 |
 | 数据整理 | 配置/日志/统计 → 工具 JSON | `HostTools`（222 行） | ✅ 含脱敏（host / 长度） |
-| 配置写入 | SharedPreferences | `PrefsPort`（119 行） | ⚠️ **只能探测，不能写**（`prefs=ro`） |
+| 配置写入 | SharedPreferences | `PrefsPort`（探测）+ `PrefsRelay` + App 侧 `ConfigRelay` | ✅ 经 8772 relay 落盘，写后热更新 |
 | 记忆文件 | `files/memory/*.md` | `MemoryFiles`（110 行） | ✅ 原子写 |
 | 服务注册 | 我们的端口 → 小爱 `mcp_servers.json` | `McpServerConfig`（147 行） | ✅ 只动自己那一条 |
+| 配置写转发 | 8771 的写工具 → App 进程 8772 | `PrefsRelay` + `ConfigRelay` | ✅ 白名单 + 失败如实上报 |
 | 指令通道 | `CliCommandService` AIDL | — | ⏳ 未做（`submit` / `cli` / `nlp` / `todo`） |
 | 设备动作 | facade / island / AppTool | — | ⏳ 未做（`notify` / `ask` / `action`） |
 
@@ -75,7 +76,7 @@
 | 项 | 内容 |
 |---|---|
 | 职责 | 收字节、验令牌、路由、分发 JSON-RPC、回字节 |
-| 关键类 | `BridgeServer`（358 行：TCP/HTTP/鉴权/线程/超时）· `McpBridge`（467 行：方法分发/工具表/参数校验）· `LogRing` + `BridgeLog`（观测） |
+| 关键类 | `HttpServer`（监听/线程/超时，两个端口共用）· `HttpIo`（HTTP 解析与回包）· `BridgeServer`（8771 路由）· `RelayServer`（8772）· `McpBridge`（方法分发/工具表/参数校验）· `LogRing` + `BridgeLog` |
 | 输入 → 输出 | `String body + profile` → `String response`；HTTP 层：`Socket` → `Socket` |
 | 状态 | ✅ 只绑 `127.0.0.1`，`Connection: close`，无 SSE/keep-alive |
 | 能单测吗 | ✅ **含真实 socket**（`BridgeTest` 跑 `ServerSocket` + `HttpURLConnection`） |
@@ -85,8 +86,8 @@
 | 项 | 内容 |
 |---|---|
 | 职责 | 谁能调什么、写操作怎么确认、写了留什么痕、数值上限 |
-| 关键类 | `ToolProfile`（档位）· `WriteGate`（参数指纹 + 一次性令牌 + 60s TTL + 审计）· `StatsCounter` · `MemoryDoc`（写规则 + 幂等）· `InboundRegistration`（坏 JSON 不动原文件） |
-| 状态 | ✅ 只读档 5 工具 / 完整档 6 工具；写操作两步确认 |
+| 关键类 | `ToolProfile`（档位）· `WriteGate`（参数指纹 + 一次性令牌 + 60s TTL + 审计）· `ConfigWrite`（可写键白名单与取值校验）· `StatsCounter` · `MemoryDoc` · `InboundRegistration` |
+| 状态 | ✅ 只读档 5 工具 / 完整档 7 工具；写操作两步确认 |
 | 能单测吗 | ✅ 全部（`BridgeTest` 113 + `MemoryDocTest` 32） |
 | 已知缺口 | 幂等键未实现（当前无幂等动作）；记忆写无文件锁（last-write-wins） |
 
@@ -129,7 +130,7 @@
 | `xiaoai_stats` | L4 计量 | ✅ |
 | `xiaoai_prompt` | L2 数据整理 | ✅ 读 / ❌ 写（prefs 只读） |
 | `xiaoai_memory` | L2 文件 + L4 写闸门 | ✅ 本地读写 / ❌ 官方记忆库 |
-| `xiaoai_switch_model` | L2 配置写 | ❌ **阻塞**：需 App 侧 relay |
+| `xiaoai_switch_model` | L2 配置写 + relay | ✅ 热切换，无需重启 |
 | `xiaoai_island` | L2 设备动作翻译 | ⏳ 未做 |
 | `xiaoai_nlp` | L2 指令翻译 | ⏳ 未做 |
 | `xiaoai_submit` | L2 指令翻译（CLI） | ⏳ 未做 |
@@ -138,7 +139,7 @@
 | `xiaoai_apptools` / `xiaoai_apptool` | L2 AppTool 翻译 | ⏳ 未做 |
 | 设备动作 6 个（capabilities/action/confirm/audit/notify/ask） | L2 动作翻译 + L4 幂等 | ⏳ 未做 |
 
-**6 / 20 已通，1 个被架构卡住（等 App relay），13 个在翻译层待补。**
+**7 / 20 已通，12 个在翻译层待补（CLI 与动作通道）。**
 
 ---
 
@@ -158,8 +159,9 @@ L3 McpBridge ── JSON-RPC 分发、参数校验 ─┘
       │
       ├── 只读工具 ──────────────────► L2 HostTools ─► 配置 / 日志 / 统计 / 提示词
       │
-      └── 写工具 ─► L4 WriteGate ──► L2 MemoryFiles ─► 小爱 files/memory/*.md
-                     （令牌 + 审计）      （原子写）
+      └── 写工具 ─► L4 WriteGate ──┬──► L2 MemoryFiles ─► 小爱 files/memory/*.md
+                     （令牌 + 审计）  │        （原子写）
+                                      └──► L2 PrefsRelay ──HTTP──► 8772（App 进程）─► SharedPreferences
 ```
 
 ---
@@ -171,6 +173,7 @@ L3 McpBridge ── JSON-RPC 分发、参数校验 ─┘
 | 新增一个小爱版本 | L1 `version.rs` | `cargo test`、`docs/ROADMAP.md` |
 | 换一个工具的参数 | L3 `McpBridge` schema | `BridgeTest` 断言 |
 | 新增一个工具 | L2（取数据）+ L3（声明）+ L4（若可写） | 三处一起，缺一处就是半成品 |
+| 新增一个可写键 | L4 `ConfigWrite` 白名单 + App `ConfigRelay` | 两处一起，否则工具放行但 relay 拒绝 |
 | 小爱的 MCP 配置格式变了 | L3 `InboundRegistration` | 只动这一处，别碰 L2 |
 | 协议版本升级 | L0 `Contract` | 测试里钉住的常量 |
 | 界面改版 | L6 | 不碰 L2 以下 |

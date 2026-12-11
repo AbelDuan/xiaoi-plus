@@ -11,10 +11,13 @@ import java.util.List;
 import java.util.Map;
 
 import plus.xiaoi.module.Json;
+import plus.xiaoi.module.core.Contract;
 import plus.xiaoi.module.hook.bridge.BridgeServer;
 import plus.xiaoi.module.hook.bridge.InboundRegistration;
 import plus.xiaoi.module.hook.bridge.LogRing;
+import plus.xiaoi.module.hook.bridge.ConfigWrite;
 import plus.xiaoi.module.hook.bridge.McpBridge;
+import plus.xiaoi.module.hook.bridge.RelayServer;
 import plus.xiaoi.module.hook.bridge.MemoryDoc;
 import plus.xiaoi.module.hook.bridge.ToolProfile;
 import plus.xiaoi.module.hook.bridge.WriteGate;
@@ -39,6 +42,7 @@ public final class BridgeTest {
         inbound();
         protocol();
         profileAndMemory();
+        configWrite();
         transport();
         return T.report("BridgeTest");
     }
@@ -240,13 +244,13 @@ public final class BridgeTest {
         McpBridge ro = new McpBridge(fake, new StatsCounter(), gate, TOKEN, "0.3.0-test");
 
         T.eq("只读档工具数", 5, ro.toolCount(ToolProfile.READONLY_PROFILE));
-        T.eq("完整档工具数", 6, full.toolCount(ToolProfile.FULL_PROFILE));
+        T.eq("完整档工具数", 7, full.toolCount(ToolProfile.FULL_PROFILE));
 
         Map<?, ?> list = (Map<?, ?>) Json.read(full.handle(
                 "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
                 ToolProfile.FULL_PROFILE));
         List<?> tools = (List<?>) ((Map<?, ?>) list.get("result")).get("tools");
-        T.eq("完整档末尾是 xiaoai_memory", "xiaoai_memory",
+        T.eq("完整档末尾是 xiaoai_switch_model", "xiaoai_switch_model",
                 ((Map<?, ?>) tools.get(tools.size() - 1)).get("name"));
 
         // 只读档调记忆 → 拒绝
@@ -345,6 +349,123 @@ public final class BridgeTest {
         List<?> content = (List<?>) result.get("content");
         String text = (String) ((Map<?, ?>) content.get(0)).get("text");
         return (Map<?, ?>) Json.read(text);
+    }
+
+    // ------------------------------------------------------------- 配置写
+
+    private static void configWrite() {
+        // 白名单与取值校验
+        T.ok("允许 model", ConfigWrite.parse("{\"key\":\"model\",\"value\":\"m\"}").ok);
+        T.ok("允许 marker", ConfigWrite.parse("{\"key\":\"marker\",\"value\":true}").ok);
+        T.ok("拒绝 base_url",
+                !ConfigWrite.parse("{\"key\":\"base_url\",\"value\":\"https://evil\"}").ok);
+        T.ok("拒绝 api_key", !ConfigWrite.parse("{\"key\":\"api_key\",\"value\":\"sk\"}").ok);
+        T.ok("拒绝 enabled", !ConfigWrite.parse("{\"key\":\"enabled\",\"value\":false}").ok);
+        T.ok("拒绝 token", !ConfigWrite.parse("{\"key\":\"token\",\"value\":\"x\"}").ok);
+        T.ok("拒绝未知键", !ConfigWrite.parse("{\"key\":\"whatever\",\"value\":1}").ok);
+        T.ok("拒绝空 model", !ConfigWrite.parse("{\"key\":\"model\",\"value\":\"  \"}").ok);
+        T.ok("拒绝坏 prompt_mode",
+                !ConfigWrite.parse("{\"key\":\"prompt_mode\",\"value\":\"x\"}").ok);
+        T.ok("拒绝超长 model", !ConfigWrite.parse("{\"key\":\"model\",\"value\":\""
+                + repeat('x', Contract.MODEL_MAX + 1) + "\"}").ok);
+        T.ok("拒绝坏 JSON", !ConfigWrite.parse("{oops").ok);
+        T.ok("拒绝空请求", !ConfigWrite.parse("{}").ok);
+
+        ConfigWrite.Plan batch = ConfigWrite.parse(
+                "{\"ops\":[{\"key\":\"model\",\"value\":\"a\"},{\"key\":\"model\",\"value\":\"b\"}]}");
+        T.eq("同批重复键后者生效", "b", batch.ops.get(0).stringValue);
+        T.eq("同批去重后一条", 1, batch.ops.size());
+
+        // 工具路径：两步确认
+        WriteGate gate = new WriteGate(8);
+        FakeTools fake = new FakeTools();
+        McpBridge full = new McpBridge(fake, new StatsCounter(), gate, TOKEN, "0.3.0-test");
+
+        Map<String, Object> args = Json.obj();
+        args.put("model", "deepseek-chat");
+        args.put("marker", true);
+        Map<?, ?> need = ok(full, call("xiaoai_switch_model", args));
+        T.eq("配置写要求确认", Boolean.TRUE, need.get("needsConfirmation"));
+        T.eq("确认动作名", "config.write", need.get("action"));
+        T.eq("确认前没有写", null, FakeTools.LAST_CONFIG.get());
+
+        args.put("confirmToken", need.get("confirmToken"));
+        Map<?, ?> done = ok(full, call("xiaoai_switch_model", args));
+        T.eq("配置写 ok", Boolean.TRUE, done.get("ok"));
+        T.ok("写到达宿主", FakeTools.LAST_CONFIG.get() != null
+                && FakeTools.LAST_CONFIG.get().size() == 2);
+        T.eq("第一个键是 model", "model", FakeTools.LAST_CONFIG.get().get(0).key);
+
+        // 参数变了 → 令牌失效
+        Map<String, Object> changed = Json.obj();
+        changed.put("model", "m1");
+        Map<?, ?> n2 = ok(full, call("xiaoai_switch_model", changed));
+        changed.put("confirmToken", n2.get("confirmToken"));
+        changed.put("model", "m2");
+        T.ok("改了 model 令牌失效", err(full, call("xiaoai_switch_model", changed)));
+
+        T.ok("什么都不提供被拒", err(full, call("xiaoai_switch_model", Json.obj())));
+
+        // 只读档：看不到也调不了
+        McpBridge ro = new McpBridge(fake, new StatsCounter(), gate, TOKEN, "0.3.0-test");
+        Map<?, ?> denied = (Map<?, ?>) Json.read(ro.handle(
+                call("xiaoai_switch_model", Json.obj()), ToolProfile.READONLY_PROFILE));
+        T.ok("只读档拒绝配置写", denied.get("error") != null);
+
+        relay();
+    }
+
+    /** relay 端到端：真实 socket + 假 writer。 */
+    private static void relay() {
+        final java.util.concurrent.atomic.AtomicReference<String> applied =
+                new java.util.concurrent.atomic.AtomicReference<String>();
+        RelayServer relay = new RelayServer(
+                ops -> {
+                    StringBuilder sb = new StringBuilder();
+                    for (ConfigWrite.Op op : ops) sb.append(op.key).append(';');
+                    applied.set(sb.toString());
+                    return null;
+                },
+                () -> TOKEN, 18772);
+        int port = relay.start();
+        T.ok("relay 起来了", port > 0);
+        if (port <= 0) return;
+        try {
+            Resp ping = get(port, "/ping", "Bearer " + TOKEN);
+            T.eq("relay ping 200", Integer.valueOf(200), ping.code);
+            T.ok("relay ping 正文", ping.body.contains("relay=ready"));
+
+            Resp noAuth = post(port, "/config", null, "{\"key\":\"model\",\"value\":\"m\"}");
+            T.eq("relay 缺令牌 401", Integer.valueOf(401), noAuth.code);
+
+            Resp written = post(port, "/config", "Bearer " + TOKEN,
+                    "{\"key\":\"model\",\"value\":\"m\"}");
+            T.eq("relay 写 200", Integer.valueOf(200), written.code);
+            T.eq("relay 调到 writer", "model;", applied.get());
+
+            Resp deniedKey = post(port, "/config", "Bearer " + TOKEN,
+                    "{\"key\":\"base_url\",\"value\":\"https://evil\"}");
+            T.eq("relay 拒 base_url 400", Integer.valueOf(400), deniedKey.code);
+            T.ok("relay 报错提到端点", deniedKey.body.contains("端点"));
+
+            Resp badValue = post(port, "/config", "Bearer " + TOKEN,
+                    "{\"key\":\"model\",\"value\":\"\"}");
+            T.eq("relay 拒空 model 400", Integer.valueOf(400), badValue.code);
+
+            T.eq("relay GET /config 405", Integer.valueOf(405),
+                    get(port, "/config", "Bearer " + TOKEN).code);
+            T.eq("relay 未知路径 404", Integer.valueOf(404),
+                    get(port, "/nope", "Bearer " + TOKEN).code);
+        } finally {
+            relay.stop();
+        }
+        T.eq("relay 停止后不再监听", false, relay.running());
+    }
+
+    private static String repeat(char c, int n) {
+        StringBuilder sb = new StringBuilder(n);
+        for (int i = 0; i < n; i++) sb.append(c);
+        return sb.toString();
     }
 
     // ------------------------------------------------------------- HTTP
@@ -454,6 +575,22 @@ public final class BridgeTest {
             m.put("changed", Boolean.TRUE);
             m.put("file", file);
             m.put("section", section);
+            return m;
+        }
+
+        static final java.util.concurrent.atomic.AtomicReference<java.util.List<ConfigWrite.Op>>
+                LAST_CONFIG = new java.util.concurrent.atomic.AtomicReference<java.util.List<ConfigWrite.Op>>();
+
+        @Override
+        public Map<String, Object> configWrite(java.util.List<ConfigWrite.Op> ops) {
+            LAST_CONFIG.set(ops);
+            Map<String, Object> m = Json.obj();
+            m.put("ok", Boolean.TRUE);
+            List<Object> applied = Json.arr();
+            for (ConfigWrite.Op op : ops) {
+                applied.add(op.key);
+            }
+            m.put("applied", applied);
             return m;
         }
 

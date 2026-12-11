@@ -19,7 +19,7 @@
 
 # 测试
 cargo test --manifest-path rust/Cargo.toml   # 39 项，Rust 内核
-bash tests/run.sh                            # 279 项，Java 侧（含能力桥与记忆）
+bash tests/run.sh                            # 314 项，Java 侧（含能力桥、记忆与写 relay）
 ```
 
 ### SDK 模块的定位

@@ -131,6 +131,7 @@ Profile::new("8.2.81.10409", "模型重定向 / 视觉开关 / 请求头标识 /
 | `xiaoai_stats` | 只读 | 桥的工具调用统计（按天、按工具） |
 | `xiaoai_prompt` | 只读 | 系统提示词：模式 / 正文 / 占位符 / 出口数 / 注入命中次数 |
 | `xiaoai_memory` | 完整 | 按 `##` 小节读写 `MEMORY.md` 与 `outline.md`（写需两步确认） |
+| `xiaoai_switch_model` | 完整 | 热切换模型 / 标识 / 提示词，**无需重启小爱**（经 App 侧 relay 落盘） |
 
 **档位**由 URL 的 `?profile=` 决定，默认只读；只有明确写 `full` 才给完整档。
 小爱注册时用显式只读档——语音助手不该能改自己的配置。
@@ -179,7 +180,7 @@ Gradle 会自动定位 `~/.cargo/bin/cargo.exe` 与 NDK 路径；换机器时改
 
 ```bash
 cargo test --manifest-path rust/Cargo.toml   # 39 项（Rust 内核）
-bash tests/run.sh                            # 279 项（Java 侧，含能力桥与记忆）
+bash tests/run.sh                            # 314 项（Java 侧，含能力桥、记忆与写 relay）
 ```
 
 `tests/run.sh` 直接按源码编译 `sdk-protocol` + `sdk-client` + 能力桥纯逻辑 + 测试，

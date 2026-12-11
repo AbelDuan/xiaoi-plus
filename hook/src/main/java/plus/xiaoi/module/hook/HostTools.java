@@ -10,6 +10,7 @@ import plus.xiaoi.module.core.Contract;
 import plus.xiaoi.module.core.config.ModelPreferences;
 import plus.xiaoi.module.core.config.TargetConfig;
 import plus.xiaoi.module.hook.bridge.BridgeLog;
+import plus.xiaoi.module.hook.bridge.ConfigWrite;
 import plus.xiaoi.module.hook.bridge.LogRing;
 import plus.xiaoi.module.hook.bridge.McpBridge;
 import plus.xiaoi.module.hook.bridge.MemoryDoc;
@@ -205,9 +206,58 @@ final class HostTools implements McpBridge.Tools {
         return writeMemory(file, section, text, false);
     }
 
+    // ------------------------------------------------------------- 配置写
+
+    @Override
+    public Map<String, Object> configWrite(List<ConfigWrite.Op> ops) {
+        TargetConfig c = live();
+        Map<String, Object> m = Json.obj();
+
+        String error = PrefsRelay.apply(c.token, ops);
+        if (error != null) {
+            m.put("ok", Boolean.FALSE);
+            m.put("error", error);
+            return m;
+        }
+
+        // 热更新：即便 hook 侧对 prefs 的视图有缓存，也保证拦截器立刻用上新值。
+        // 用「本次写入的参数」合并，而不是重新读 prefs——读到的可能是旧快照。
+        String model = c.model;
+        boolean marker = c.marker;
+        String promptText = c.promptText;
+        String promptMode = c.promptMode;
+        List<Object> applied = Json.arr();
+        for (ConfigWrite.Op op : ops) {
+            applied.add(op.key);
+            if (ConfigWrite.K_MODEL.equals(op.key)) {
+                model = op.stringValue;
+            } else if (ConfigWrite.K_MARKER.equals(op.key)) {
+                marker = op.boolValue;
+            } else if (ConfigWrite.K_PROMPT_TEXT.equals(op.key)) {
+                promptText = op.stringValue;
+            } else if (ConfigWrite.K_PROMPT_MODE.equals(op.key)) {
+                promptMode = op.stringValue;
+            }
+        }
+        TargetConfig after = new TargetConfig(c.baseUrl, c.apiKey, model, c.enabled, marker,
+                c.bridge, c.token, promptText, promptMode, System.currentTimeMillis());
+        HookInstaller.setConfig(after);
+
+        m.put("ok", Boolean.TRUE);
+        m.put("applied", applied);
+        m.put("model", model);
+        m.put("marker", marker);
+        m.put("hotReloaded", HookInstaller.coreActive());
+        m.put("note", HookInstaller.coreActive()
+                ? "已生效，无需重启小爱"
+                : "已写入；重定向当前未安装（下次启动时生效）");
+        Bridge.log("配置已写入并热更新：" + applied + "（hook " +
+                (HookInstaller.coreActive() ? "已生效" : "未安装") + "）");
+        return m;
+    }
+
     private Map<String, Object> writeMemory(String file, String section, String text,
-                                            boolean append) {
-        String md = MemoryFiles.read(file);
+                                            boolean append) {        String md = MemoryFiles.read(file);
         String next = append
                 ? MemoryDoc.append(md, section, text)
                 : MemoryDoc.replace(md, section, text);

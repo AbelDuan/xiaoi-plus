@@ -59,6 +59,56 @@ final class HookInstaller {
 
     private HookInstaller() {}
 
+    /**
+     * 当前生效配置。
+     *
+     * <p>getter 拦截器每次都读它，而不是捕获启动时的快照——这样
+     * {@code xiaoai_switch_model} 写成功后更新它，新模型立刻生效，不用重启小爱。
+     * （设置页改配置仍然要重启：那条路径没有通知到进程内。）</p>
+     */
+    private static final java.util.concurrent.atomic.AtomicReference<TargetConfig> sConfig =
+            new java.util.concurrent.atomic.AtomicReference<TargetConfig>();
+
+    /** 更新生效配置。 */
+    static void setConfig(TargetConfig config) {
+        if (config == null) return;
+        sConfig.set(config);
+        // 重置「已生效」日志掩码：配置变了，下一次取值应该重新留一行证据，
+        // 否则热切换在日志里看不出来（会以为没生效）。
+        sAppliedMask.set(0);
+    }
+
+    /** 某个槽位对外的当前值（0=BASE_URL 1=API_KEY 2=MODEL）。 */
+    private static String valueFor(int slot) {
+        TargetConfig c = sConfig.get();
+        if (c == null) return "";
+        return slot == 0 ? c.baseUrl : slot == 1 ? c.apiKey : c.model;
+    }
+
+    private static boolean marker() {
+        TargetConfig c = sConfig.get();
+        return c != null && c.marker;
+    }
+
+    private static boolean promptEnabled() {
+        return promptText().length() > 0;
+    }
+
+    private static String promptText() {
+        TargetConfig c = sConfig.get();
+        return c == null || c.promptText == null ? "" : c.promptText;
+    }
+
+    private static String promptMode() {
+        TargetConfig c = sConfig.get();
+        return c == null ? TargetConfig.MODE_APPEND : c.promptMode;
+    }
+
+    private static String modelName() {
+        TargetConfig c = sConfig.get();
+        return c == null ? "" : c.model;
+    }
+
     /** 核心 hook 是否完整生效；能力桥据此区分「装上了」和「配置没开」。 */
     static boolean coreActive() {
         return sCore.get() >= 3;
@@ -93,6 +143,7 @@ final class HookInstaller {
     static int install(XposedModule module, ClassLoader loader,
                        String versionName, TargetConfig config) {
         sCore.set(0);
+        sConfig.set(config);
         if (!NativeCore.available()) {
             log(module, "Rust 内核不可用（" + NativeCore.loadError() + "），不安装");
             return 0;
@@ -120,20 +171,20 @@ final class HookInstaller {
         List<HookHandle> handles = new ArrayList<HookHandle>();
         try {
             String[] getters = {M_BASE_URL, M_API_KEY, M_MODEL};
-            String[] values = {config.baseUrl, config.apiKey, config.model};
             for (int i = 0; i < getters.length; i++) {
                 Method m = type.getMethod(getters[i]);
                 if (m.getReturnType() != String.class) {
                     throw new IllegalArgumentException(getters[i] + " 返回类型不是 String");
                 }
                 final int slot = i;
-                final String configured = values[i];
+
                 handles.add(module.hook(m).intercept(chain -> {
                     if (!ready.get()) {
                         return chain.proceed();
                     }
                     // 判断交给 Rust：空值 / 暂停态都返回 null，表示「不覆盖」
-                    String applied = NativeCore.safeOverride(true, configured);
+                    // 每次取值都读当前配置：switch_model 热切换后无需重启小爱
+                    String applied = NativeCore.safeOverride(true, valueFor(slot));
                     if (applied == null) {
                         return chain.proceed();
                     }
@@ -220,7 +271,7 @@ final class HookInstaller {
                 if (!ready.get()) {
                     return chain.proceed();
                 }
-                String id = NativeCore.safeProviderId(true, config.marker, PROVIDER_ID);
+                String id = NativeCore.safeProviderId(true, marker(), PROVIDER_ID);
                 if (id == null) {
                     return chain.proceed();
                 }
@@ -244,7 +295,7 @@ final class HookInstaller {
      */
     private static int installPrompt(XposedModule module, ClassLoader loader, String versionName,
                                      AtomicBoolean ready, TargetConfig config) {
-        if (!config.promptEnabled()) {
+        if (!promptEnabled()) {
             return 0;
         }
         int installed = 0;
@@ -291,7 +342,7 @@ final class HookInstaller {
                     return original;
                 }
                 String merged = NativeCore.safePromptMerge(
-                        (String) original, renderPrompt(module, config), config.promptMode);
+                        (String) original, renderPrompt(module), promptMode());
                 if (merged == null || merged.equals(original)) {
                     return original;
                 }
@@ -353,7 +404,7 @@ final class HookInstaller {
                 return;
             }
             String original = (String) value;
-            String merged = NativeCore.safePromptMerge(original, renderPrompt(module, config), config.promptMode);
+            String merged = NativeCore.safePromptMerge(original, renderPrompt(module), promptMode());
             if (merged == null || merged.equals(original)) {
                 return;
             }
@@ -382,8 +433,8 @@ final class HookInstaller {
      * <p>只在注入那一刻渲染一次——日期、时间、模型名都是「当时」的，
      * 这正是用户期望的语义（写 {@code {{date}}} 就是想要当天的日期）。</p>
      */
-    private static String renderPrompt(XposedModule module, TargetConfig config) {
-        String text = config.promptText == null ? "" : config.promptText;
+    private static String renderPrompt(XposedModule module) {
+        String text = promptText();
         if (text.length() == 0 || text.indexOf('{') < 0) {
             return text;
         }
@@ -393,7 +444,7 @@ final class HookInstaller {
         java.text.SimpleDateFormat clock =
                 new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT);
         String rendered = NativeCore.safePromptRender(text, day.format(now), clock.format(now),
-                config.model, deviceName());
+                modelName(), deviceName());
         if (rendered != null && !rendered.equals(text)) {
             // 留证据：占位符确实被替换了（只记长度，不记正文）
             noteOnce(module, "prompt-render", "提示词占位符已渲染（配置 "

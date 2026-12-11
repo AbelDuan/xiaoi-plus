@@ -26,7 +26,7 @@ v0.1 的模型重定向链路保持不变，v0.2 在同一条安装流程上追�
 | **8.2.81 全槽位核对** | 32 个 dex 方法表扫描：Config=`sm.a`（含 getBaseUrl / getApiKey / getModel / getModelProviderId / getSystemPrompt）、Vision=`sm.f#getSupportsVision`、RequestBuilder/LlmClient=`qm.i` / `qm.j`（buildOpenAIRequest / buildResponsesRequest / streamCompletion）、Facade / AgentDefinition / CliService 类名均在；提示词四个出口均在 |
 | **v0.2 可构建** | `./gradlew :app:assembleDebug` → `BUILD SUCCESSFUL`，APK 内含新 `.so` 符号（`nativeSupportsVision` 等 6 个） |
 | **Rust 单元测试** | `cargo test` → 39 项通过（xiaoi-core 35 + xiaoi-jni 4） |
-| **Java 侧断言** | `bash tests/run.sh` → 279 项通过（Contract 33 + ConfigPort 41 + Bridge 113 + MemoryDoc 32 + SdkClient 60） |
+| **Java 侧断言** | `bash tests/run.sh` → 314 项通过（Contract 33 + ConfigPort 41 + Bridge 148 + MemoryDoc 32 + SdkClient 60） |
 | **SDK 可被引用** | 本仓库 `:sdk-protocol:publish` → `build/repo`，独立消费者项目解析通过 |
 | **v0.2 真机安装** | 3 个小爱进程日志 `内核=ok v0.2.0`、`hook 已生效 3/3 + 视觉=on 标识=on 提示词=5 处` |
 | **视觉 hook 实际触发** | `视觉开关已改写 getSupportsVision=true` |
@@ -121,15 +121,15 @@ v0.1 的模型重定向链路保持不变，v0.2 在同一条安装流程上追�
 | `xiaoai_memory` 读 | ✅ | 15 个小节、概览 + 单节读取 |
 | `xiaoai_memory` 写 | ✅ | 两步确认 + 审计 + 幂等；真机写入后已按备份还原（md5 一致） |
 | 写闸门 `WriteGate` | ✅ | 参数指纹 / 一次性 / 60s TTL / 审计 |
-| `xiaoai_switch_model` | ❌ 阻塞 | hook 侧 prefs 只读，需 App 侧 relay（见下） |
+| `xiaoai_switch_model` | ✅ | App 侧 relay（8772）落盘 + 热更新；真机日志 `生效 MODEL = model-B` |
 | App 界面 | ⏳ 下一步 | SDK 先稳定，UI 跟着工具面走 |
 
 ### v0.4 剩余（按依赖排序）
 
 | 项 | 说明 |
 |---|---|
-| App 侧写 relay（8772） | App 进程接受「写配置」请求，hook 侧的写类工具转调它。App 没起就报 `APP_NOT_RUNNING`（先不保活） |
-| `xiaoai_switch_model` / 提示词写 | 依赖上面的 relay |
+| ~~App 侧写 relay（8772）~~ | ✅ 已做：白名单（模型/标识/提示词），端点/密钥/开关/令牌一律拒绝 |
+| 提示词写 | relay 已支持 `prompt_text` / `prompt_mode`，工具参数已通 |
 | App 界面（日志 / 诊断 / 令牌 / 记忆浏览） | 跟着已稳定的工具面做，先只读面板再写操作 |
 | CLI 通道（`submit` / `cli` / `nlp` / `todo_create`） | 需同进程 bind `com.aios.osbot.external.CliCommandService`；这是「让小爱真的做事」的核心 |
 | 设备动作面（notify / ask / action / confirm / audit） | 上线前必须先补幂等键 |

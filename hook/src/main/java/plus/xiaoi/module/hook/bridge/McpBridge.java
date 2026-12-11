@@ -42,6 +42,7 @@ public final class McpBridge {
     public static final String T_STATS = "xiaoai_stats";
     public static final String T_PROMPT = "xiaoai_prompt";
     public static final String T_MEMORY = "xiaoai_memory";
+    public static final String T_SWITCH_MODEL = "xiaoai_switch_model";
 
     /** 工具的数据来源。 */
     public interface Tools {
@@ -70,6 +71,8 @@ public final class McpBridge {
 
         /** 整体替换记忆小节。 */
         Map<String, Object> memoryReplace(String file, String section, String text);
+        /** 写配置（经 App 进程 relay）；返回 {ok, applied[], note} 或 {ok:false, error}。 */
+        Map<String, Object> configWrite(List<ConfigWrite.Op> ops);
     }
 
     /** 一个工具的静态定义。 */
@@ -281,6 +284,8 @@ public final class McpBridge {
             response = toolOk(id, tools.prompt());
         } else if (T_MEMORY.equals(name)) {
             response = memory(id, args);
+        } else if (T_SWITCH_MODEL.equals(name)) {
+            response = switchModel(id, args);
         } else {
             return error(id, -32602, "工具未实现 " + name);
         }
@@ -356,8 +361,90 @@ public final class McpBridge {
         return toolOk(id, data);
     }
 
-    private static Map<String, Object> confirmation(WriteGate.Ticket t, Map<String, Object> preview) {
-        Map<String, Object> m = Json.obj();
+    // ------------------------------------------------------------- 配置写
+
+    /**
+     * 热切换模型 / 标识 / 提示词。
+     *
+     * <p>参数结构与 relay 的请求体是同一套语义，走 {@link ConfigWrite} 校验——
+     * 这样「工具放行但 relay 拒绝」的不一致不可能发生。</p>
+     */
+    private String switchModel(Object id, Map<?, ?> args) {
+        Map<String, Object> req = Json.obj();
+        List<Object> ops = Json.arr();
+
+        if (args != null) {
+            if (Json.has(args, "model")) {
+                ops.add(op(ConfigWrite.K_MODEL, Json.optString(args, "model", "")));
+            }
+            if (Json.has(args, "marker")) {
+                Map<String, Object> row = Json.obj();
+                row.put("key", ConfigWrite.K_MARKER);
+                row.put("value", Json.optBoolean(args, "marker", false));
+                ops.add(row);
+            }
+            if (Json.has(args, "promptText")) {
+                ops.add(op(ConfigWrite.K_PROMPT_TEXT, Json.optString(args, "promptText", "")));
+            }
+            if (Json.has(args, "promptMode")) {
+                ops.add(op(ConfigWrite.K_PROMPT_MODE, Json.optString(args, "promptMode", "")));
+            }
+        }
+        if (ops.isEmpty()) {
+            return error(id, -32602,
+                    "至少提供 model / marker / promptText / promptMode 之一");
+        }
+
+        req.put("ops", ops);
+        ConfigWrite.Plan plan = ConfigWrite.parseObject(req);
+        if (!plan.ok) {
+            return error(id, -32602, plan.error);
+        }
+
+        String action = "config.write";
+        String payload = fingerprint(plan.ops);
+        long now = System.currentTimeMillis();
+
+        String given = Json.optString(args, "confirmToken", "");
+        if (given.length() == 0) {
+            Map<String, Object> preview = Json.obj();
+            List<Object> keys = Json.arr();
+            for (ConfigWrite.Op op : plan.ops) {
+                keys.add(op.key);
+            }
+            preview.put("keys", keys);
+            preview.put("payload", payload);
+            preview.put("note", "端点与 API Key 不允许远程修改；只能改模型/标识/提示词");
+            return toolOk(id, confirmation(gate.issue(action, payload, now), preview));
+        }
+        if (gate.redeem(given, action, payload, now) == null) {
+            return error(id, -32602, "确认令牌无效、已过期或参数已改变；请重新调用获取新令牌");
+        }
+
+        Map<String, Object> data = tools.configWrite(plan.ops);
+        boolean ok = !Boolean.FALSE.equals(data.get("ok"));
+        gate.audit(action, ok ? "executed" : "failed", payload);
+        return toolOk(id, data);
+    }
+
+    private static Map<String, Object> op(String key, String value) {
+        Map<String, Object> row = Json.obj();
+        row.put("key", key);
+        row.put("value", value);
+        return row;
+    }
+
+    /** 参数指纹：确认令牌绑定的一组键值，参数一变就作废。 */
+    private static String fingerprint(List<ConfigWrite.Op> ops) {
+        StringBuilder sb = new StringBuilder();
+        for (ConfigWrite.Op op : ops) {
+            if (sb.length() > 0) sb.append(';');
+            sb.append(op.fingerprint());
+        }
+        return sb.toString();
+    }
+
+    private static Map<String, Object> confirmation(WriteGate.Ticket t, Map<String, Object> preview) {        Map<String, Object> m = Json.obj();
         m.put("needsConfirmation", Boolean.TRUE);
         m.put("confirmToken", t.token);
         m.put("expiresInMs", Contract.CONFIRM_TTL_MS);
@@ -401,6 +488,11 @@ public final class McpBridge {
                         + "op=get 读、op=append 追加（同文字不重复写）、op=replace 整段替换。"
                         + "写操作需要两步：先不带 confirmToken 调用拿令牌，再带令牌执行。",
                 false, memorySchema()));
+        list.add(new Spec(T_SWITCH_MODEL,
+                "热切换模型 / 请求头标识 / 系统提示词，写完立即生效（getter 每次读当前配置，不用重启小爱）。"
+                        + "端点与 API Key 一律不允许远程修改。"
+                        + "写操作需要两步：先不带 confirmToken 调用拿令牌，再带令牌执行。",
+                false, switchSchema()));
         return list;
     }
 
@@ -481,6 +573,27 @@ public final class McpBridge {
         return s;
     }
 
+    private static Map<String, Object> switchSchema() {
+        Map<String, Object> s = emptySchema();
+        Map<String, Object> props = Json.obj();
+        props.put("model", strProp("新模型名（上限 " + Contract.MODEL_MAX + " 字）"));
+        props.put("marker", boolProp("是否在请求头标记第三方模型"));
+        props.put("promptText", strProp("新的系统提示词（上限 "
+                + Contract.PROMPT_TEXT_MAX + " 字，空串表示清空）"));
+        props.put("promptMode", enumProp("append=追加到原生提示词末尾，replace=整段覆盖",
+                "append", "replace"));
+        props.put("confirmToken", strProp("写操作的确认令牌（第一次调用返回，第二次带回）"));
+        s.put("properties", props);
+        return s;
+    }
+
+    private static Map<String, Object> boolProp(String desc) {
+        Map<String, Object> p = Json.obj();
+        p.put("type", "boolean");
+        p.put("description", desc);
+        return p;
+    }
+
     private static Map<String, Object> intProp(long min, long max, String desc) {
         Map<String, Object> p = Json.obj();
         p.put("type", "integer");
@@ -497,8 +610,7 @@ public final class McpBridge {
         return p;
     }
 
-    private static Map<String, Object> enumProp(String desc, String... values) {
-        Map<String, Object> p = strProp(desc);
+    private static Map<String, Object> enumProp(String desc, String... values) {        Map<String, Object> p = strProp(desc);
         List<Object> list = Json.arr();
         if (values != null) {
             for (String v : values) list.add(v);
@@ -523,6 +635,8 @@ public final class McpBridge {
     static final String INSTRUCTIONS_FULL =
             "这是本机小米超级小爱（XiaoAI）的模块接口，完整档（含写操作）。"
             + "只读工具：xiaoai_status / xiaoai_config / xiaoai_logs / xiaoai_stats / xiaoai_prompt。"
-            + "记忆工具：xiaoai_memory 按小节读写 MEMORY.md 与 outline.md；写操作必须先拿确认令牌。"
+            + "记忆工具：xiaoai_memory 按小节读写 MEMORY.md 与 outline.md。"
+            + "配置工具：xiaoai_switch_model 热切换模型/标识/提示词，写完立即生效。"
+            + "所有写操作都必须先拿确认令牌（两步调用）。"
             + "端点与 API Key 只能在手机 App 内修改，本接口不提供。";
 }
