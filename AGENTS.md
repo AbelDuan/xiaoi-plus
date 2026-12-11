@@ -131,7 +131,8 @@ tests            纯 JVM 断言（无 JUnit）
 - `docs/v0.2-verification.md` — v0.2 能力、静态核对与构建证据
 - `docs/architecture.md` — 分层（L0–L7）、依赖方向、能力矩阵；改代码前先看它
 - `docs/ui.md` — 界面三页、数据来源、设计约束
-- `.opencode/skills/md3e/` — **改 UI 必读**：M3 Expressive 规范（行卡片=一行一卡+8dp 间隔、titleLarge 行标题）、组件规格、检查表
+- `docs/release-1.0.0.md` — 1.0.0 发布说明（校验和、签名密钥位置、升级注意）
+- `.opencode/skills/md3e/` — **改 UI 必读**：M3 Expressive 规范（行卡片=一行一卡、首尾 28dp/相接 6dp、缝隙 2dp、标题 titleMedium）、组件规格、检查表
 - `docs/bridge.md` — 能力桥（8771）档位、工具、写闸门、注册机制、限制
 - `docs/v0.3-verification.md` — v0.3 占位符与能力桥真机证据
 - `docs/v0.4-verification.md` — v0.4 配置写入探针、profile 隔离、记忆读写证据

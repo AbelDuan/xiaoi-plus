@@ -1,9 +1,16 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.compose.multiplatform)
+}
+
+/** 发布签名口令；文件不存在时为空 Properties（见 signingConfigs 的注释）。 */
+val releaseKeyProps = Properties().apply {
+    val f = rootProject.file(".secrets/keystore.properties")
+    if (f.isFile) f.inputStream().use { load(it) }
 }
 
 android {
@@ -32,9 +39,34 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // ---- 发布签名 ----
+    // 密钥库与口令放在 .secrets/（已在 .gitignore 里，绝不入库）。
+    // 缺少该文件时（例如别人 clone 本仓库）退化为不打签名，仍可 assembleRelease，
+    // 只是产物为 unsigned，装不上而已——不会因为缺密钥就让整个构建失败。
+    signingConfigs {
+        if (releaseKeyProps.isNotEmpty()) {
+            create("release") {
+                storeFile = rootProject.file(".secrets/" + releaseKeyProps.getProperty("storeFile"))
+                storePassword = releaseKeyProps.getProperty("storePassword")
+                keyAlias = releaseKeyProps.getProperty("keyAlias")
+                keyPassword = releaseKeyProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false   // 骨架阶段先不混淆，方便看日志
+            isMinifyEnabled = false   // 不混淆：模块要靠反射拿类名，混淆会连自己一起坑
+            if (releaseKeyProps.isNotEmpty()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
+        debug {
+            // debug 包与 release 包用同一把钥匙：这样 `install -r` 可以互相覆盖，
+            // 不必每次切构建类型都卸载重装（换钥匙就得清数据）。
+            if (releaseKeyProps.isNotEmpty()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

@@ -299,4 +299,4 @@ adb shell "am broadcast -a plus.xiaoi.DEBUG_SET_CONFIG -p plus.xiaoi.module --ez
 ## 版本策略
 
 当前 `versionName = 0.2.0-dev`。
-`1.0.0` 留给正式发布，与旧仓库 `xiaoi-plus` 的 `0.x` 区分开。SDK 版本（`gradle.properties` 的 `sdkVersion`）与 APK 版本独立演进。
+`1.0.0` 已于 2026-12-11 发布（见 [docs/release-1.0.0.md](docs/release-1.0.0.md)），与旧仓库 `xiaoi-plus` 的 `0.x` 区分开。SDK 版本（`gradle.properties` 的 `sdkVersion`）与 APK 版本独立演进。
