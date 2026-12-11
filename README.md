@@ -268,7 +268,8 @@ adb shell "am broadcast -a plus.xiaoi.DEBUG_SET_CONFIG -p plus.xiaoi.module --ez
 | [docs/ROADMAP.md](docs/ROADMAP.md) | 路线图与已知风险 |
 | [docs/sdk.md](docs/sdk.md) | SDK 使用手册：坐标、API、错误码 |
 | [docs/rust-integration.md](docs/rust-integration.md) | Rust 内核集成与 JNI 踩坑 |
-| [docs/bridge.md](docs/bridge.md) | 能力桥（8771）：端点、工具、注册机制、限制 |
+| [docs/architecture.md](docs/architecture.md) | 分层架构与能力矩阵：改代码前先看 |
+| [docs/bridge.md](docs/bridge.md) | 能力桥（8771）：档位、工具、写闸门、注册机制 |
 | [docs/v0.1-verification.md](docs/v0.1-verification.md) | v0.1 真机验收记录 |
 | [docs/v0.2-verification.md](docs/v0.2-verification.md) | v0.2 能力、构建与验收记录 |
 

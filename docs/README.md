@@ -3,6 +3,7 @@
 | 文档 | 内容 |
 |---|---|
 | [ROADMAP.md](ROADMAP.md) | 路线图：v0.3 / v0.4 现状、后续计划、已知风险 |
+| [architecture.md](architecture.md) | 分层架构（L0 契约 / L1 内核 / L2 翻译 / L3 传输 / L4 治理 …）与能力矩阵 |
 | [sdk.md](sdk.md) | SDK 使用手册：坐标、API、错误码、兼容约定 |
 | [bridge.md](bridge.md) | 能力桥（8771）：档位、工具、写闸门、注册机制、限制 |
 | [rust-integration.md](rust-integration.md) | Rust 内核集成：结构、JNI 坑、工具链安装 |
