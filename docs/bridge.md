@@ -142,7 +142,7 @@ prefs=ro   UnsupportedOperationException: Read only implementation
 | `enabled` / `bridge` / `token` | ❌ | 开关和令牌是撤回通道本身，远程能关就等于能锁死你 |
 
 App 进程没起来时，8772 不存在，工具会如实返回
-`APP_NOT_RUNNING：设置页进程未运行，请先打开一次小爱 SDK 设置页`——不假装写成功。
+`APP_NOT_RUNNING：设置页进程未运行，请先打开一次小爱plus 设置页`——不假装写成功。
 
 写成功后会**热更新**：hook 的 getter 每次读当前配置（不是启动快照），所以下一条
 请求就用新模型，不用重启小爱。真机日志：

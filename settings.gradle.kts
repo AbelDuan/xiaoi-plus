@@ -20,9 +20,10 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "xiaoi-sdk"
+// 产品名：小爱plus（ASCII 工程名用 xiaoi-plus，避免非 ASCII 路径问题）
+rootProject.name = "xiaoi-plus"
 
-// ---- SDK（Apache-2.0，纯 JVM，可被第三方按坐标引用） ----
+// ---- 协议与客户端组件（Apache-2.0，纯 JVM，可被第三方按坐标引用） ----
 // 源码在本仓库，但仍是独立可发布的模块：别人可以只依赖
 // plus.xiaoi:xiaoi-sdk-protocol / :xiaoi-sdk-client，不必拉整个模块。
 include(":sdk-protocol")

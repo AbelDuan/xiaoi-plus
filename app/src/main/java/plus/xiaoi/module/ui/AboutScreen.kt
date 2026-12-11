@@ -2,27 +2,74 @@
 package plus.xiaoi.module.ui
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import plus.xiaoi.module.core.Contract
+import plus.xiaoi.module.core.config.ModelPreferences
 import plus.xiaoi.module.hook.NativeCore
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-/** 关于：版本、已适配的小爱版本、许可。全部来自真实调用，不写死。 */
+/**
+ * 关于：版本、作者、日志、许可。
+ *
+ * 日志放在这里而不是单独一页，是因为它属于「出问题了才看」的信息，
+ * 和版本号、适配列表是同一类东西——排查时希望一眼全看到。
+ */
 @Composable
-fun AboutScreen(modifier: Modifier = Modifier) {
+fun AboutScreen(
+    prefs: SharedPreferences,
+    reloadKey: Int,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val apkVersion = remember(context) { versionName(context) }
+    val token = prefs.getString(ModelPreferences.TOKEN, "").orEmpty()
+
+    var entries by remember { mutableStateOf<List<BridgeRepo.LogEntry>>(emptyList()) }
+    var logError by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var auto by remember { mutableStateOf(false) }
+    var tick by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(token, reloadKey, tick) {
+        loading = true
+        val r = BridgeRepo.logs(token, 150, 0)
+        entries = r.entries
+        logError = r.error
+        loading = false
+    }
+    LaunchedEffect(auto, token) {
+        while (auto) {
+            delay(3000)
+            tick++
+        }
+    }
 
     Column(
         modifier = modifier
@@ -31,7 +78,7 @@ fun AboutScreen(modifier: Modifier = Modifier) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SectionCard(title = "版本") {
+        SectionCard(title = "小爱plus", subtitle = "给小爱换个模型，并补上图片理解、提示词注入与能力桥") {
             KeyValueRow("APK", apkVersion, mono = true)
             KeyValueRow(
                 "Rust 内核",
@@ -43,10 +90,7 @@ fun AboutScreen(modifier: Modifier = Modifier) {
             KeyValueRow("MCP 协议", Contract.MCP_PROTOCOL, mono = true)
         }
 
-        SectionCard(
-            title = "已适配的小爱版本",
-            subtitle = "小爱每次升级都重新混淆，版本对不上会拒绝安装（安全，但功能停摆）",
-        ) {
+        SectionCard(title = "已适配的小爱版本", subtitle = "小爱每次升级都会重新混淆，版本对不上会拒绝安装（安全，但功能停摆）") {
             val list = NativeCore.safeSupportedList()
                 .split(',')
                 .map { it.trim() }
@@ -60,20 +104,74 @@ fun AboutScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        SectionCard(title = "许可") {
-            Text("模块与设置页：GPL-3.0", style = MaterialTheme.typography.bodyMedium)
+        SectionCard(title = "日志", subtitle = "进程内环形缓冲，最多 300 条") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(onClick = { tick++ }, label = { Text("刷新") })
+                AssistChip(onClick = { auto = !auto }, label = { Text(if (auto) "停止自动刷新" else "自动刷新") })
+                AssistChip(onClick = { entries = emptyList() }, label = { Text("清空显示") })
+            }
+            when {
+                token.isEmpty() -> EmptyHint("还没有访问令牌，到「增强 → MCP」生成一个")
+                logError.isNotEmpty() -> EmptyHint(logError)
+                entries.isEmpty() && loading -> Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.padding(8.dp))
+                    Text("读取中…", style = MaterialTheme.typography.bodyMedium)
+                }
+                entries.isEmpty() -> EmptyHint("还没有日志。重启小爱后这里会出现安装与注入记录。")
+                else -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    entries.reversed().forEachIndexed { i, e ->
+                        LogRow(e)
+                        if (i < entries.size - 1) HorizontalDivider()
+                    }
+                }
+            }
+        }
+
+        SectionCard(title = "作者与许可") {
+            KeyValueRow("作者", "轩辕落雪")
+            KeyValueRow("项目", "github.com/xuanyuanluoxue/xiaoi-plus")
             Text(
-                "SDK（sdk-protocol / sdk-client）：Apache-2.0，可独立引用",
-                style = MaterialTheme.typography.bodyMedium,
+                "模块与设置页：GPL-3.0；协议与客户端组件（sdk-protocol / sdk-client）：" +
+                    "Apache-2.0，可独立引用。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                "派生于 libxposed modern API 102；不包含任何小爱官方代码或资源。",
+                "基于 libxposed modern API 102；不包含任何小爱官方代码或资源。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
 }
+
+@Composable
+private fun LogRow(e: BridgeRepo.LogEntry) {
+    val color = when (e.level) {
+        "E" -> MaterialTheme.colorScheme.error
+        "W" -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Text(
+            "#${e.seq}  " + timeOf(e.t) + "  " + e.level,
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+            color = color,
+        )
+        Text(
+            e.msg,
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.ROOT)
+
+private fun timeOf(ms: Long): String =
+    if (ms <= 0) "--:--:--" else timeFmt.format(Date(ms))
 
 private fun versionName(context: Context): String = runCatching {
     context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"

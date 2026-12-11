@@ -19,21 +19,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import plus.xiaoi.module.core.config.ModelPreferences
 
 /**
- * 概览：一眼看出「现在到底什么状态」。
+ * 主页：只回答一个问题——现在什么状态。
  *
- * 所有数据都来自能力桥（和外部客户端同一套接口），所以这页能打开、数字合理，
- * 本身就说明桥是通的。
+ * 这里刻意不放任何写操作：要改东西去「增强」。看和改分开，避免误触，
+ * 也让这一页可以随便点开、不会改坏任何东西。
  */
 @Composable
-fun OverviewScreen(
+fun HomeScreen(
     prefs: SharedPreferences,
     reloadKey: Int,
-    onOpenBridge: () -> Unit,
+    onOpenEnhance: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val token = prefs.getString(ModelPreferences.TOKEN, "").orEmpty()
@@ -53,8 +54,8 @@ fun OverviewScreen(
         val s = snapshot
         when {
             s == null -> LoadingBlock("正在连接能力桥…")
-            !s.reachable -> DownBlock(s.error, onOpenBridge)
-            else -> ReadyBlock(s)
+            !s.reachable -> DownBlock(s.error, onOpenEnhance)
+            else -> ReadyBlock(s, onOpenEnhance)
         }
     }
 }
@@ -63,7 +64,7 @@ fun OverviewScreen(
 private fun LoadingBlock(text: String) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
-        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+        horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         CircularProgressIndicator()
@@ -72,30 +73,29 @@ private fun LoadingBlock(text: String) {
 }
 
 @Composable
-private fun DownBlock(error: String, onOpenBridge: () -> Unit) {
-    SectionCard(
-        title = "能力桥不可达",
-        subtitle = error,
-        tone = CardTone.Warn,
-    ) {
+private fun DownBlock(error: String, onOpenEnhance: () -> Unit) {
+    SectionCard(title = "能力桥不可达", subtitle = error, tone = CardTone.Warn) {
         Text(
-            "桥没开、令牌不对，或小爱进程还没启动。到「能力桥」页确认开关与令牌，" +
+            "桥没开、令牌不对，或小爱进程还没启动。到「增强 → MCP」确认开关与令牌，" +
                 "保存后重启小爱生效。",
             style = MaterialTheme.typography.bodySmall,
         )
-        Button(onClick = onOpenBridge, modifier = Modifier.fillMaxWidth()) {
-            Text("去能力桥设置")
+        Button(onClick = onOpenEnhance, modifier = Modifier.fillMaxWidth()) {
+            Text("去增强页")
         }
     }
 }
 
 @Composable
-private fun ReadyBlock(s: BridgeRepo.Snapshot) {
-    SectionCard(title = "运行状态", subtitle = "端口 ${s.port} · 核心 ${s.coreVersion}") {
+private fun ReadyBlock(s: BridgeRepo.Snapshot, onOpenEnhance: () -> Unit) {
+    SectionCard(
+        title = "运行状态",
+        subtitle = "能力桥端口 ${s.port} · 内核 ${s.coreVersion}",
+    ) {
         StatusPill(s.hooksOn, "模型重定向已安装", "模型重定向未安装")
         StatusPill(
             s.prefsWritable,
-            "配置可写（本进程）",
+            "配置可写（App 进程）",
             "配置只读（hook 侧代理）",
             warnOnFalse = false,
         )
@@ -117,6 +117,9 @@ private fun ReadyBlock(s: BridgeRepo.Snapshot) {
             )
             KeyValueRow("请求头标识", if (cfg["marker"] == true) "开" else "关")
             KeyValueRow("提示词模式", (cfg["promptMode"] as? String).orEmpty())
+            Button(onClick = onOpenEnhance, modifier = Modifier.fillMaxWidth()) {
+                Text("去增强页修改")
+            }
         }
     }
 
@@ -144,11 +147,10 @@ private fun ReadyBlock(s: BridgeRepo.Snapshot) {
     SectionCard(title = "工具清单", subtitle = "只读档 = 小爱自己看到的；完整档 = 本地客户端可用") {
         Text("只读档", style = MaterialTheme.typography.labelMedium)
         MonoText(s.toolsReadonly.joinToString("\n").ifEmpty { "（无）" })
-        if (s.toolsFull.size > s.toolsReadonly.size) {
+        val extra = s.toolsFull.filterNot { s.toolsReadonly.contains(it) }
+        if (extra.isNotEmpty()) {
             Text("完整档额外", style = MaterialTheme.typography.labelMedium)
-            MonoText(
-                s.toolsFull.filterNot { s.toolsReadonly.contains(it) }.joinToString("\n"),
-            )
+            MonoText(extra.joinToString("\n"))
         }
     }
 }

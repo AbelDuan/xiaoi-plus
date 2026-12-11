@@ -54,7 +54,7 @@ final class PrefsRelay {
         HttpTransport.Response r = http.postJson("/config", Json.write(body));
 
         if (r.unreachable()) {
-            return "APP_NOT_RUNNING：设置页进程未运行，请先打开一次小爱 SDK 设置页";
+            return "APP_NOT_RUNNING：设置页进程未运行，请先打开一次小爱plus 设置页";
         }
         if (r.code == 401) {
             return "App 侧令牌不匹配（可能刚改过令牌），请在设置页重新保存";

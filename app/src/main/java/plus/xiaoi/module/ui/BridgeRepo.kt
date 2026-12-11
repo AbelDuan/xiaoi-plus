@@ -50,6 +50,54 @@ object BridgeRepo {
 
     data class Memory(val sections: List<String>, val chars: Int, val text: String, val error: String)
 
+    /** 单个小节的内容。 */
+    data class MemorySection(val found: Boolean, val text: String, val error: String)
+
+    /**
+     * 写记忆：自动完成「先拿确认令牌 → 再执行」两步。
+     *
+     * 界面里已经是人在敲字、人在点按钮，意图明确，所以由界面代持令牌；
+     * 协议上的两步确认照旧执行，不绕过服务端的闸门。
+     *
+     * @return null 表示成功，否则是错误文案
+     */
+    suspend fun memoryWrite(
+        token: String,
+        op: String,
+        section: String,
+        text: String,
+    ): String? = withContext(Dispatchers.IO) {
+        if (token.isEmpty()) return@withContext "未配置访问令牌"
+        val args = mapOf<String, Any?>("op" to op, "section" to section, "text" to text)
+        val first = tool(token, "xiaoai_memory", args, "full")
+            ?: return@withContext "请求失败（能力桥未启动？）"
+        val confirm = first["confirmToken"] as? String
+        if (confirm.isNullOrEmpty()) {
+            // 服务端可能直接执行（策略变化），也可能返回了错误
+            if (first["ok"] == true) return@withContext null
+            return@withContext (first["error"] as? String) ?: "写入被拒绝"
+        }
+        val second = tool(token, "xiaoai_memory", args + mapOf("confirmToken" to confirm), "full")
+            ?: return@withContext "执行失败"
+        if (second["ok"] == true) return@withContext null
+        return@withContext (second["error"] as? String) ?: "写入失败"
+    }
+
+    suspend fun memorySection(token: String, section: String): MemorySection =
+        withContext(Dispatchers.IO) {
+            if (token.isEmpty()) return@withContext MemorySection(false, "", "未配置访问令牌")
+            val data = tool(
+                token, "xiaoai_memory",
+                mapOf<String, Any?>("op" to "get", "section" to section), "full",
+            ) ?: return@withContext MemorySection(false, "", "读取失败（需要完整档）")
+            MemorySection(
+                found = data["found"] == true,
+                text = (data["text"] as? String).orEmpty(),
+                error = "",
+            )
+        }
+
+
     suspend fun snapshot(token: String): Snapshot = withContext(Dispatchers.IO) {
         if (token.isEmpty()) return@withContext Snapshot.down("未配置访问令牌")
         val health = runCatching {

@@ -10,8 +10,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -70,6 +73,31 @@ fun SectionCard(
 
 enum class CardTone { Neutral, Warn, Ok }
 
+/**
+ * 带开关的一行。
+ *
+ * <p>为什么包一层：M3 的 {@code ListItem} 默认给不透明 {@code surface} 底色，
+ * 放进卡片里会画出一块突兀的深色方块（实测）。这里统一改成透明，由卡片决定背景。</p>
+ */
+@Composable
+fun SwitchRow(
+    headline: String,
+    supporting: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+) {
+    ListItem(
+        headlineContent = { Text(headline) },
+        supportingContent = { Text(supporting) },
+        trailingContent = {
+            Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        tonalElevation = 0.dp,
+    )
+}
+
 /** 一行键值。 */
 @Composable
 fun KeyValueRow(label: String, value: String, mono: Boolean = false) {
@@ -101,7 +129,10 @@ fun StatusPill(on: Boolean, onText: String, offText: String, warnOnFalse: Boolea
         warnOnFalse -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.outline
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Surface(color = color, shape = CircleShape, modifier = Modifier.size(10.dp)) {}
         Text(if (on) onText else offText, style = MaterialTheme.typography.bodyMedium, color = color)
     }
@@ -118,7 +149,7 @@ fun EmptyHint(text: String) {
     )
 }
 
-/** 等宽小字，用于展示原始 JSON / 日志正文。 */
+/** 等宽小字，用于展示原始 JSON / 日志正文 / 命令。 */
 @Composable
 fun MonoText(text: String, modifier: Modifier = Modifier, color: Color? = null) {
     Text(

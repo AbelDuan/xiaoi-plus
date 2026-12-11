@@ -38,11 +38,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import plus.xiaoi.module.ui.AboutScreen
-import plus.xiaoi.module.ui.BridgeScreen
-import plus.xiaoi.module.ui.ConfigScreen
 import plus.xiaoi.module.ui.Dest
-import plus.xiaoi.module.ui.LogsScreen
-import plus.xiaoi.module.ui.OverviewScreen
+import plus.xiaoi.module.ui.EnhanceScreen
+import plus.xiaoi.module.ui.HomeScreen
 import plus.xiaoi.module.ui.theme.XiaoiTheme
 
 /**
@@ -90,7 +88,7 @@ private fun WaitingForService() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun XiaoiApp(prefs: SharedPreferences) {
-    var dest by remember { mutableStateOf(Dest.Overview) }
+    var dest by remember { mutableStateOf(Dest.Home) }
     var reload by remember { mutableIntStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -101,7 +99,7 @@ private fun XiaoiApp(prefs: SharedPreferences) {
             CenterAlignedTopAppBar(
                 title = {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("小爱 SDK", style = MaterialTheme.typography.titleMedium)
+                        Text("小爱plus", style = MaterialTheme.typography.titleMedium)
                         Text(
                             dest.label,
                             style = MaterialTheme.typography.labelSmall,
@@ -136,26 +134,23 @@ private fun XiaoiApp(prefs: SharedPreferences) {
         val content = Modifier.padding(padding)
         val toast: (String) -> Unit = { msg -> scope.launch { snackbar.showSnackbar(msg) } }
         when (dest) {
-            Dest.Overview -> OverviewScreen(
+            Dest.Home -> HomeScreen(
                 prefs = prefs,
                 reloadKey = reload,
-                onOpenBridge = { dest = Dest.Bridge },
+                onOpenEnhance = { dest = Dest.Enhance },
                 modifier = content,
             )
-            Dest.Config -> ConfigScreen(
-                prefs = prefs,
-                context = context,
-                modifier = content,
-                onMessage = toast,
-            )
-            Dest.Bridge -> BridgeScreen(
+            Dest.Enhance -> EnhanceScreen(
                 prefs = prefs,
                 reloadKey = reload,
                 modifier = content,
                 onMessage = toast,
             )
-            Dest.Logs -> LogsScreen(prefs = prefs, reloadKey = reload, modifier = content)
-            Dest.About -> AboutScreen(modifier = content)
+            Dest.About -> AboutScreen(
+                prefs = prefs,
+                reloadKey = reload,
+                modifier = content,
+            )
         }
     }
 }

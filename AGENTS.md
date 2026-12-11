@@ -1,6 +1,10 @@
 # AGENTS.md
 
-本仓库是小爱模块：一个基于 **libxposed modern API 102** 的 Xposed 模块
+**产品名：小爱plus。** 仓库目录叫 `xiaoi-sdk`、模块叫 `sdk-protocol` / `sdk-client`，
+都只是历史与模块命名——`sdk` 是内核/协议组件之一，不是产品名。改文案时别再写成
+「小爱 SDK」。
+
+本仓库是小爱plus：一个基于 **libxposed modern API 102** 的 Xposed 模块
 （`plus.xiaoi.module`）+ 设置 App，核心逻辑用 Rust 实现。
 
 协议与客户端（`sdk-protocol` / `sdk-client`）也在本仓库，但保持**独立可发布**：
