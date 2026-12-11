@@ -136,14 +136,6 @@ fun BridgeCard(
     }
 }
 
-/** 32 位十六进制随机令牌。 */
-private fun newToken(): String {
-    val bytes = ByteArray(16)
-    java.security.SecureRandom().nextBytes(bytes)
-    val sb = StringBuilder(32)
-    for (b in bytes) sb.append(String.format("%02x", b))
-    return sb.toString()
-}
 
 /** 直接写 prefs（本进程就是写入方，不需要走 relay）。 */
 private fun save(prefs: SharedPreferences, enabled: Boolean, token: String) {
