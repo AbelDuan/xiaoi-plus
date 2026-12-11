@@ -66,10 +66,12 @@ fun EnhanceScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         SectionLabel("增强项")
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         SwitchEntryCard(
+            pos = RowPos.First,
             icon = Icons.Filled.Star,
             title = "第三方大模型",
             subtitle = if (cfg.model.isBlank()) "未配置 · 点此填端点与模型"
@@ -85,14 +87,16 @@ fun EnhanceScreen(
             },
             onOpen = { onOpen(Detail.Model) },
         )
-        EntryCard(
-            icon = Icons.Filled.List,
+            EntryCard(
+                pos = RowPos.Middle,
+                icon = Icons.Filled.List,
             title = "记忆",
             subtitle = memorySummary,
             onClick = { onOpen(Detail.Memory) },
         )
-        SwitchEntryCard(
-            icon = Icons.Filled.Settings,
+            SwitchEntryCard(
+                pos = RowPos.Last,
+                icon = Icons.Filled.Settings,
             title = "MCP（能力桥）",
             subtitle = bridgeSummary,
             checked = bridgeEnabled,
@@ -107,10 +111,13 @@ fun EnhanceScreen(
             onOpen = { onOpen(Detail.Mcp) },
         )
 
+        }
         SectionLabel("规划中")
-        InfoCard("Skill", "把常用指令打包成可复用技能；缺编排与存储")
-        InfoCard("更多 Agent 能力", "代问小爱、多轮 session、待办卡片；需绑小爱 CLI 通道")
-        InfoCard("设备动作", "通知、打开应用、超级岛；需先补幂等键与确认令牌")
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            InfoCard(RowPos.First, "Skill", "把常用指令打包成可复用技能；缺编排与存储")
+            InfoCard(RowPos.Middle, "更多 Agent 能力", "代问小爱、多轮 session、待办卡片；需绑小爱 CLI 通道")
+            InfoCard(RowPos.Last, "设备动作", "通知、打开应用、超级岛；需先补幂等键与确认令牌")
+        }
     }
 }
 

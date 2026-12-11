@@ -90,9 +90,9 @@ foundations / components / patterns / expressive / checklist 五份参考。
 |---|---|
 | 顶栏 | `TopAppBar` + `displaySmall`（36sp）**左对齐大标题**；`pinnedScrollBehavior` 让滚动时换 `scrolledContainerColor` |
 | 底栏 | `ShortNavigationBar`（Expressive）：选中项有胶囊指示器 |
-| 卡片 | `shapes.extraLarge`（28dp）+ `surfaceContainer`，内边距 20dp，行高 ~92dp |
-| 列表 | **一行一张卡 + 8dp 间隔**（Expressive 用间隔分区，不用分割线）；卡外 `SectionLabel` |
-| 信息行 | **标题在上、值在下**：titleLarge(22, SemiBold) + bodyLarge(16, onSurfaceVariant) |
+| 卡片 | `surfaceContainer`；单卡（横幅/数字卡）28dp，行卡片按 `RowPos` 分段圆角；内边距 20/16dp |
+| 列表 | **一行一张卡 + 分段圆角**：首行顶边/末行底边 28dp，相接边 6dp，缝隙 2dp；卡外 `SectionLabel` |
+| 信息行 | **标题在上、值在下**：titleMedium(16, Medium) + bodyMedium(14, onSurfaceVariant) |
 | 功能行 | 24dp 图标 + 标题/说明 + 右箭头 + 开关；**开关左侧整行可点进二级页** |
 | 提示 | `InfoBanner`：tonal 圆角横幅 + 前置图标，不用裸文字 |
 | 空态 | `EmptyState`：96dp 圆形底 + 40dp 图标 + headline + 说明 + 可选按钮 |

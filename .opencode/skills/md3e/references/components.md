@@ -61,34 +61,27 @@ ShortNavigationBar {
 - 卡片之间 8–12dp
 - 卡片宽度 = 屏宽 − 32dp（左右各 16dp）
 
-## 行卡片（本项目列表的唯一形态）
+## 行卡片（分段圆角）
 
-**一行 = 一张卡**，行与行 8dp，不用分割线。
+**一行一张卡；相接的边小圆角（6dp）、缝隙 2dp；首行顶边与末行底边大圆角（28dp）。**
 
-```
-┌──────────────────────────┐
-│ 🎨  主题设置          ›   │
-│     更改应用主题           │
-└──────────────────────────┘
-         ↕ 8dp
-```
+| 位置 | 上 | 下 |
+|---|---|---|
+| 首行 | 28 | 6 |
+| 中间 | 6 | 6 |
+| 末行 | 6 | 28 |
+| 单行 | 28 | 28 |
 
 | 项 | 值 |
 |---|---|
-| 行高 | ~92dp |
-| 内边距 | 20dp |
-| 行间 | 8dp |
-| 圆角 | `shapes.extraLarge`（28dp） |
-| 底 | `surfaceContainer` |
+| 内边距 | 20dp 横 / 16dp 竖 |
+| 行间 | 2dp |
 | 图标 | 24dp `onSurfaceVariant` |
-| 图标↔文字 | 16dp |
-| 标题 | `titleLarge`(22) + SemiBold |
-| 说明 | `bodyLarge`(16) + `onSurfaceVariant` |
+| 标题 | `titleMedium`(16) + Medium |
+| 说明 | `bodyMedium`(14) + `onSurfaceVariant` |
+| 底 | `surfaceContainer` |
 
-**不做**「一张卡装多行 + 分割线」：那是经典 M3 列表；Expressive 用间隔分区。
-
-> `ListItem` 默认给不透明 `surface` 底色，放进卡片会画出一块深色方块。
-> 本项目直接自己用 `Row` 拼，避免这个坑。
+> `ListItem` 默认给不透明 `surface` 底色，放进卡片会画出深色方块；本项目自己用 `Row` 拼。
 ## Switch
 
 - 轨道 52×32dp，滑块 24dp（选中 28dp）

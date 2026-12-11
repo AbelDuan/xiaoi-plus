@@ -327,11 +327,51 @@ fun SettingsEntry(
     )
 }
 
-// ----------------------------------------------------------------- 行卡片
+// ----------------------------------------------------------------- 行卡片（分段圆角）
 //
-// M3 Expressive 的列表形态：**一行一张卡，行与行 8dp 间隔**，不用分割线。
-// 行内是「图标 + 标题在上 / 说明在下 + 尾部箭头或开关」。经典 M3 的
-// 「一张卡塞多行 + 分割线」在这里是错的形态，别混用。
+// 同一板块的行仍是**独立的卡**，但相接的两条边用小圆角、缝隙 2dp；
+// 只有板块首行的顶边与末行的底边是大圆角。视觉上是「一整块被切成几片」。
+//
+//      ┌──────────────┐  ← 28
+//      │ 首行          │
+//      └──────────────┘  ← 6
+//        ↕ 2dp
+//      ┌──────────────┐  ← 6
+//      │ 中间行        │
+//      └──────────────┘  ← 6
+//        ↕ 2dp
+//      ┌──────────────┐  ← 6
+//      │ 末行          │
+//      └──────────────┘  ← 28
+
+/** 行在板块中的位置，决定上下圆角。 */
+enum class RowPos { Only, First, Middle, Last }
+
+private val ROW_RADIUS_LARGE = 28.dp
+private val ROW_RADIUS_SMALL = 6.dp
+
+private fun shapeFor(pos: RowPos): androidx.compose.ui.graphics.Shape {
+    val big = ROW_RADIUS_LARGE
+    val small = ROW_RADIUS_SMALL
+    return when (pos) {
+        RowPos.Only -> androidx.compose.foundation.shape.RoundedCornerShape(big)
+        RowPos.First -> androidx.compose.foundation.shape.RoundedCornerShape(
+            topStart = big, topEnd = big, bottomStart = small, bottomEnd = small,
+        )
+        RowPos.Middle -> androidx.compose.foundation.shape.RoundedCornerShape(small)
+        RowPos.Last -> androidx.compose.foundation.shape.RoundedCornerShape(
+            topStart = small, topEnd = small, bottomStart = big, bottomEnd = big,
+        )
+    }
+}
+
+/** 按索引算位置。 */
+fun rowPos(index: Int, count: Int): RowPos = when {
+    count <= 1 -> RowPos.Only
+    index == 0 -> RowPos.First
+    index == count - 1 -> RowPos.Last
+    else -> RowPos.Middle
+}
 
 /** 卡外的分组小标题。 */
 @Composable
@@ -344,9 +384,10 @@ fun SectionLabel(text: String) {
     )
 }
 
-/** 行卡片的统一外壳。 */
+/** 行卡片的统一外壳（分段圆角）。 */
 @Composable
 private fun RowCardShell(
+    pos: RowPos,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
@@ -355,13 +396,13 @@ private fun RowCardShell(
         modifier = modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = shapeFor(pos),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 20.dp),
+                .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             content = content,
@@ -378,12 +419,12 @@ private fun androidx.compose.foundation.layout.RowScope.RowText(title: String, s
     ) {
         Text(
             title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Medium,
         )
         Text(
             subtitle,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -392,12 +433,13 @@ private fun androidx.compose.foundation.layout.RowScope.RowText(title: String, s
 /** 可点进行详情的行卡片。 */
 @Composable
 fun EntryCard(
+    pos: RowPos,
     icon: ImageVector?,
     title: String,
     subtitle: String,
     onClick: () -> Unit,
 ) {
-    RowCardShell(onClick = onClick) {
+    RowCardShell(pos = pos, onClick = onClick) {
         if (icon != null) {
             Icon(
                 icon,
@@ -423,6 +465,7 @@ fun EntryCard(
  */
 @Composable
 fun SwitchEntryCard(
+    pos: RowPos,
     icon: ImageVector?,
     title: String,
     subtitle: String,
@@ -432,7 +475,7 @@ fun SwitchEntryCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = shapeFor(pos),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Row(
@@ -443,7 +486,7 @@ fun SwitchEntryCard(
                 modifier = Modifier
                     .weight(1f)
                     .clickable(onClick = onOpen)
-                    .padding(start = 20.dp, end = 12.dp, top = 20.dp, bottom = 20.dp),
+                    .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
@@ -468,20 +511,20 @@ fun SwitchEntryCard(
 
 /** 信息行卡片：标题在上、值在下（长值要能换行）。 */
 @Composable
-fun InfoCard(title: String, value: String) {
-    RowCardShell {
+fun InfoCard(pos: RowPos, title: String, value: String) {
+    RowCardShell(pos = pos) {
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
                 title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
             )
             Text(
                 value,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

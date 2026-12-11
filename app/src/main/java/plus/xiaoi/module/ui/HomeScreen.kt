@@ -38,8 +38,7 @@ import plus.xiaoi.module.core.config.ModelPreferences
 /**
  * 主页：只读状态。
  *
- * 结构：状态横幅 → 两个数字卡 → 设备信息 / 当前配置 / 提示词（各自「小标题 + 行卡片」）
- * → 工具清单 → 去增强页。列表按 M3 Expressive：一行一张卡，8dp 间隔。
+ * 板块 = 卡外小标题 + 一组「分段圆角」的行卡片（行间 2dp，首尾大圆角）。
  */
 @Composable
 fun HomeScreen(
@@ -60,7 +59,7 @@ fun HomeScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         when (val s = snapshot) {
             null -> LoadingCard()
@@ -82,7 +81,7 @@ fun HomeScreen(
 @Composable
 private fun LoadingCard() {
     Card(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
@@ -112,29 +111,36 @@ private fun ReadySections(s: BridgeRepo.Snapshot, onOpenEnhance: () -> Unit) {
     }
 
     val cfg = s.config
-    SectionLabel("设备信息")
-    InfoCard("能力桥端口", "${s.port}")
-    InfoCard("Rust 内核", s.coreVersion.ifEmpty { "?" })
-    InfoCard("配置写入", if (s.prefsWritable) "可写" else "只读（hook 侧代理）")
-    InfoCard("当前模型", (cfg?.get("model") as? String).orEmpty().ifEmpty { "（未填）" })
+    RowGroup {
+        listOf(
+            "能力桥端口" to "${s.port}",
+            "Rust 内核" to s.coreVersion.ifEmpty { "?" },
+            "配置写入" to if (s.prefsWritable) "可写" else "只读（hook 侧代理）",
+            "当前模型" to (cfg?.get("model") as? String).orEmpty().ifEmpty { "（未填）" },
+        )
+    }
 
-    SectionLabel("当前配置")
-    InfoCard("启用重定向", if (cfg?.get("enabled") == true) "是" else "否")
-    InfoCard("端点", (cfg?.get("endpointHost") as? String).orEmpty().ifEmpty { "（未填）" })
-    InfoCard(
-        "API Key",
-        if (cfg?.get("apiKeySet") == true) "已设置 ${cfg["apiKeyChars"]} 字符" else "未设置",
-    )
-    InfoCard("请求头标识", if (cfg?.get("marker") == true) "开" else "关")
-    InfoCard("提示词模式", (cfg?.get("promptMode") as? String).orEmpty().ifEmpty { "append" })
+    RowGroup {
+        listOf(
+            "启用重定向" to if (cfg?.get("enabled") == true) "是" else "否",
+            "端点" to (cfg?.get("endpointHost") as? String).orEmpty().ifEmpty { "（未填）" },
+            "API Key" to if (cfg?.get("apiKeySet") == true) "已设置 ${cfg["apiKeyChars"]} 字符"
+            else "未设置",
+            "请求头标识" to if (cfg?.get("marker") == true) "开" else "关",
+            "提示词模式" to (cfg?.get("promptMode") as? String).orEmpty().ifEmpty { "append" },
+        )
+    }
 
     val prompt = s.prompt
-    SectionLabel("提示词")
-    InfoCard("长度", "${prompt?.get("chars")} / ${prompt?.get("maxChars")}")
-    InfoCard("注入出口", "${prompt?.get("exitsInstalled")} 处已挂上")
-    InfoCard("实际命中", "${prompt?.get("injectionHits")} 次")
     val ph = (prompt?.get("placeholders") as? List<*>)?.joinToString(" ") { it.toString() }
-    InfoCard("占位符", if (ph.isNullOrEmpty()) "未使用" else ph)
+    RowGroup {
+        listOf(
+            "提示词长度" to "${prompt?.get("chars")} / ${prompt?.get("maxChars")}",
+            "注入出口" to "${prompt?.get("exitsInstalled")} 处已挂上",
+            "实际命中" to "${prompt?.get("injectionHits")} 次",
+            "占位符" to if (ph.isNullOrEmpty()) "未使用" else ph,
+        )
+    }
 
     val note = prompt?.get("note") as? String
     if (!note.isNullOrEmpty()) InfoBanner(note, Icons.Filled.Check)
@@ -165,6 +171,18 @@ private fun ReadySections(s: BridgeRepo.Snapshot, onOpenEnhance: () -> Unit) {
     }
 }
 
+/** 一个板块：小标题 + 分段圆角的行卡片组（行间 2dp）。 */
+@Composable
+private fun RowGroup(rows: () -> List<Pair<String, String>>) {
+    val list = rows()
+    if (list.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        list.forEachIndexed { i, (title, value) ->
+            InfoCard(rowPos(i, list.size), title, value)
+        }
+    }
+}
+
 /** 状态横幅：normal 用 tonal 底；异常用中性底 + error 色的图标与标题。 */
 @Composable
 private fun StatusBanner(ok: Boolean, title: String, body: String) {
@@ -191,11 +209,11 @@ private fun StatusBanner(ok: Boolean, title: String, body: String) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = if (ok) content else MaterialTheme.colorScheme.error,
                 )
-                Text(body, style = MaterialTheme.typography.bodyLarge)
+                Text(body, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

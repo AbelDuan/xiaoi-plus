@@ -77,17 +77,20 @@ fun AboutScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         SectionLabel("版本")
-        InfoCard("APK 版本", apkVersion)
-        InfoCard(
-            "Rust 内核",
-            NativeCore.version().ifEmpty { "未加载（${NativeCore.loadError()}）" },
-        )
-        InfoCard("能力桥端口", "${Contract.BRIDGE_PORT}")
-        InfoCard("写 relay 端口", "${Contract.RELAY_PORT}")
-        InfoCard("MCP 协议", Contract.MCP_PROTOCOL)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            InfoCard(RowPos.First, "APK 版本", apkVersion)
+            InfoCard(
+                RowPos.Middle,
+                "Rust 内核",
+                NativeCore.version().ifEmpty { "未加载（${NativeCore.loadError()}）" },
+            )
+            InfoCard(RowPos.Middle, "能力桥端口", "${Contract.BRIDGE_PORT}")
+            InfoCard(RowPos.Middle, "写 relay 端口", "${Contract.RELAY_PORT}")
+            InfoCard(RowPos.Last, "MCP 协议", Contract.MCP_PROTOCOL)
+        }
 
         SectionLabel("已适配的小爱版本")
         Card(
@@ -162,8 +165,10 @@ fun AboutScreen(
         }
 
         SectionLabel("作者与许可")
-        InfoCard("作者", "轩辕落雪")
-        InfoCard("项目", "github.com/xuanyuanluoxue/xiaoi-plus")
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            InfoCard(RowPos.First, "作者", "轩辕落雪")
+            InfoCard(RowPos.Last, "项目", "github.com/xuanyuanluoxue/xiaoi-plus")
+        }
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.extraLarge,
