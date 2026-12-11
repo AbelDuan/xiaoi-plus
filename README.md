@@ -246,7 +246,7 @@ adb shell "am broadcast -a plus.xiaoi.DEBUG_SET_CONFIG -p plus.xiaoi.module --ez
 ## 尚未实现
 
 - [ ] 真实端点端到端验证（v0.1 只验证了「会改写」；v0.2 附加能力的真实请求日志待补）
-- [ ] 让小爱在真实对话里调用能力桥的工具（当前只验证到「被发现并缓存」）
+- [ ] 写操作类工具（需要先补确认令牌 / 幂等键 / 审计）
 - [ ] SDK 发布到 Maven Central / GitHub Packages（当前只发本地 `build/repo`）
 - [ ] LSPosed 官方版验证（当前只有 Vector v2.2）
 

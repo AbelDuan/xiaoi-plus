@@ -101,6 +101,18 @@
 **小爱自己用**：注册完成后，小爱下次刷新「个人 MCP 服务」就能看到这 4 个工具，
 缓存写在 `files/mcp/catalog/personal_catalog.json`。
 
+实测小爱调用的形态（`logcat` 里能看到）：
+
+```
+tool=cli  command=xiaoi-plus__xiaoai_status {}  duration_ms=26
+```
+
+- 小爱把个人 MCP 工具包进自己的 `cli` 工具里执行，`command` 是 `服务名__工具名 参数`
+- `服务名__` 前缀由小爱自动加，与注册文件里的 `tool_prefix` 无关
+  （我们写 `false`，照样加；字段语义待确认，不影响调用）
+- 对模型来说，**工具描述就是唯一的说明书**。写描述时想清楚「什么时候该用它」，
+  而不只是「它做什么」
+
 **桌面/外部客户端**：
 
 ```bash
