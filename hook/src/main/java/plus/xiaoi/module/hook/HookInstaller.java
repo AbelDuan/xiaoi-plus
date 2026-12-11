@@ -46,10 +46,17 @@ final class HookInstaller {
 
     /** 每个成员只记一次「生效」日志，避免高频调用刷屏。 */
     private static final AtomicInteger sAppliedMask = new AtomicInteger();
+    /** 核心 getter 实际安装个数（3 = 完整生效）。给能力桥的 xiaoai_status 用。 */
+    private static final AtomicInteger sCore = new AtomicInteger();
     /** 附加能力的日志也只记一次。 */
     private static final Set<String> sNoted = ConcurrentHashMap.newKeySet();
 
     private HookInstaller() {}
+
+    /** 核心 hook 是否完整生效；能力桥据此区分「装上了」和「配置没开」。 */
+    static boolean coreActive() {
+        return sCore.get() >= 3;
+    }
 
     /**
      * 安装全部 hook。
@@ -58,6 +65,7 @@ final class HookInstaller {
      */
     static int install(XposedModule module, ClassLoader loader,
                        String versionName, TargetConfig config) {
+        sCore.set(0);
         if (!NativeCore.available()) {
             log(module, "Rust 内核不可用（" + NativeCore.loadError() + "），不安装");
             return 0;
@@ -129,6 +137,7 @@ final class HookInstaller {
                 + "）+ 视觉=" + (vision ? "on" : "off")
                 + " 标识=" + (provider ? "on" : "off")
                 + " 提示词=" + (prompt > 0 ? prompt + " 处" : "off"));
+        sCore.set(3);
         return 3;
     }
 
@@ -254,7 +263,7 @@ final class HookInstaller {
                     return original;
                 }
                 String merged = NativeCore.safePromptMerge(
-                        (String) original, config.promptText, config.promptMode);
+                        (String) original, renderPrompt(module, config), config.promptMode);
                 if (merged == null || merged.equals(original)) {
                     return original;
                 }
@@ -315,7 +324,7 @@ final class HookInstaller {
                 return;
             }
             String original = (String) value;
-            String merged = NativeCore.safePromptMerge(original, config.promptText, config.promptMode);
+            String merged = NativeCore.safePromptMerge(original, renderPrompt(module, config), config.promptMode);
             if (merged == null || merged.equals(original)) {
                 return;
             }
@@ -337,8 +346,51 @@ final class HookInstaller {
         }
     }
 
-    private static void notePrompt(XposedModule module, String source, int before, int after) {
-        noteOnce(module, "prompt:" + source,
+    /**
+     * 注入时求值的提示词：占位符在这里渲染成真实值。
+     *
+     * <p>只在注入那一刻渲染一次——日期、时间、模型名都是「当时」的，
+     * 这正是用户期望的语义（写 {@code {{date}}} 就是想要当天的日期）。</p>
+     */
+    private static String renderPrompt(XposedModule module, TargetConfig config) {
+        String text = config.promptText == null ? "" : config.promptText;
+        if (text.length() == 0 || text.indexOf('{') < 0) {
+            return text;
+        }
+        java.util.Date now = new java.util.Date();
+        java.text.SimpleDateFormat day =
+                new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT);
+        java.text.SimpleDateFormat clock =
+                new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT);
+        String rendered = NativeCore.safePromptRender(text, day.format(now), clock.format(now),
+                config.model, deviceName());
+        if (rendered != null && !rendered.equals(text)) {
+            // 留证据：占位符确实被替换了（只记长度，不记正文）
+            noteOnce(module, "prompt-render", "提示词占位符已渲染（配置 "
+                    + text.length() + " 字 → 注入 " + rendered.length() + " 字）");
+        }
+        return rendered;
+    }
+
+    /** 设备名（`Brand Model`）；取不到时返回空串，占位符渲染成空。 */
+    private static String deviceName() {
+        try {
+            String model = android.os.Build.MODEL;
+            if (model == null || model.length() == 0) {
+                return "";
+            }
+            String brand = android.os.Build.BRAND;
+            if (brand == null || brand.length() == 0) {
+                return model;
+            }
+            return brand.substring(0, 1).toUpperCase(java.util.Locale.ROOT)
+                    + brand.substring(1) + " " + model;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    private static void notePrompt(XposedModule module, String source, int before, int after) {        noteOnce(module, "prompt:" + source,
                 "system 注入源 " + source + "：原始=" + before + " 注入后=" + after);
     }
 
@@ -378,6 +430,8 @@ final class HookInstaller {
     }
 
     private static void log(XposedModule module, String msg) {
+        // 同时进 logcat 与进程内环形缓冲：前者给开发者，后者给 xiaoai_logs。
+        plus.xiaoi.module.hook.bridge.BridgeLog.record("I", msg);
         try {
             module.log(android.util.Log.INFO, "xiaoi+", msg);
         } catch (Throwable ignored) {

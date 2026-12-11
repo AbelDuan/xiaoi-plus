@@ -15,10 +15,14 @@ mkdir -p "$OUT/protocol-only"
 javac -nowarn -source 8 -target 8 -d "$OUT/protocol-only" \
     $(find "$ROOT/sdk-protocol/src/main/java" -name '*.java')
 
-# 合并编译协议 + 客户端 + 测试
+# 合并编译协议 + 客户端 + 能力桥纯逻辑 + 测试
+#
+# 能力桥（hook/bridge）里除 McpServerConfig / Bridge / HostTools 之外都是纯 JVM，
+# 放在这里编译本身就是「它们没有 android 引用」的证明。
 javac -nowarn -source 8 -target 8 -d "$OUT" \
     $(find "$ROOT/sdk-protocol/src/main/java" \
             "$ROOT/sdk-client/src/main/java" \
+            "$ROOT/hook/src/main/java/plus/xiaoi/module/hook/bridge" \
             "$ROOT/tests/src" -name '*.java')
 
 # SdkClientTest 用 com.sun.net.httpserver，需要 jdk.httpserver 模块

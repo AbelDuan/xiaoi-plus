@@ -1,8 +1,8 @@
 # 路线图
 
-> 2026-12-11 更新 · 对应 `0.2.0-dev`
+> 2026-12-11 更新 · 对应 `0.3.0-dev`（v0.3 已真机验证）
 
-## 当前状态：v0.2 真机运行验证通过，待真实端点端到端
+## 当前状态：v0.3 真机验证通过（占位符 + 能力桥），待真实端点端到端
 
 v0.1 的模型重定向链路保持不变，v0.2 在同一条安装流程上追加三个能力：
 
@@ -25,8 +25,8 @@ v0.1 的模型重定向链路保持不变，v0.2 在同一条安装流程上追�
 | 模型改写实际生效 | v0.1 填假端点后小爱无法对话；关闭后恢复 |
 | **8.2.81 全槽位核对** | 32 个 dex 方法表扫描：Config=`sm.a`（含 getBaseUrl / getApiKey / getModel / getModelProviderId / getSystemPrompt）、Vision=`sm.f#getSupportsVision`、RequestBuilder/LlmClient=`qm.i` / `qm.j`（buildOpenAIRequest / buildResponsesRequest / streamCompletion）、Facade / AgentDefinition / CliService 类名均在；提示词四个出口均在 |
 | **v0.2 可构建** | `./gradlew :app:assembleDebug` → `BUILD SUCCESSFUL`，APK 内含新 `.so` 符号（`nativeSupportsVision` 等 6 个） |
-| **Rust 单元测试** | `cargo test` → 33 项通过（xiaoi-core 29 + xiaoi-jni 4） |
-| **Java 侧断言** | `bash tests/run.sh` → 134 项通过（Contract 33 + ConfigPort 41 + SdkClient 60） |
+| **Rust 单元测试** | `cargo test` → 39 项通过（xiaoi-core 35 + xiaoi-jni 4） |
+| **Java 侧断言** | `bash tests/run.sh` → 219 项通过（Contract 33 + ConfigPort 41 + Bridge 85 + SdkClient 60） |
 | **SDK 可被引用** | 本仓库 `:sdk-protocol:publish` → `build/repo`，独立消费者项目解析通过 |
 | **v0.2 真机安装** | 3 个小爱进程日志 `内核=ok v0.2.0`、`hook 已生效 3/3 + 视觉=on 标识=on 提示词=5 处` |
 | **视觉 hook 实际触发** | `视觉开关已改写 getSupportsVision=true` |
@@ -76,18 +76,46 @@ v0.1 的模型重定向链路保持不变，v0.2 在同一条安装流程上追�
 
 ---
 
-## v0.3 计划：能力桥（可选）
+## v0.3 已实现：提示词占位符 + 能力桥
 
-把 8771 的 MCP 端点恢复回来，让 `sdk-client` 有服务端可用。
+> 2026-12-11 完成并真机验证，证据见 [v0.3-verification.md](v0.3-verification.md)。
 
-| 子项 | 内容 |
+### 3.1 提示词占位符 ✅
+
+`{{date}}` `{{time}}` `{{model}}` `{{device}}` 在注入那一刻渲染
+（`rust/xiaoi-core/src/prompt.rs::render`，一次性扫描，未知占位符保留）。
+
+| 项 | 证据 |
 |---|---|
-| HTTP 服务端 | 复用旧项目的 `Http` 线协议层（纯 JVM，可搬） |
-| 工具表 | `DeviceInfo` / `OpenApp` / `Alarm` / `Notification` / `Media` 五个设备动作 |
-| 鉴权 | Bearer token + 局域网开关 |
-| 设备级单例 | **固定 8771，抢不到就不监听**（已定的方向） |
+| Rust 单测 | `cargo test` → 39 项（含 render 7 项：四占位符 / 未知保留 / 单次扫描 / 空模板 / 多字节边界） |
+| 真机渲染 | `提示词占位符已渲染（配置 51 字 → 注入 56 字）` |
+| 真机注入 | `system 注入源 AgentDefinition.systemPrompt：原始=0 注入后=115` |
 
-这是 `sdk-client` 真正有价值的前提——现在它只能连一个不存在的服务端。
+### 3.2 能力桥（8771 只读 MCP）✅
+
+运行在**小爱主进程**内，只绑回环，Bearer 鉴权，四个只读工具，自动注册进小爱的
+「个人 MCP 服务」。详见 [bridge.md](bridge.md)。
+
+| 项 | 证据 |
+|---|---|
+| 监听 | `netstat` → `::ffff:127.0.0.1:8771 LISTEN`（进程 `com.miui.voiceassist`） |
+| 与重定向解耦 | `enabled=false` 时 `/health` → `hooks=off`、`bridgeRunning=true` |
+| 协议 | `initialize` → `2025-03-26`；`tools/list` → 4 个工具 |
+| 鉴权 | 错令牌 → `401` |
+| 小爱真的拉到工具 | `files/mcp/catalog/personal_catalog.json` 里 `xiaoi-plus` = 4 个工具，`fetched_at` 为重启后时间 |
+| 注册写入 | `mcp_servers.json` 我们那条被就地更新，别人的 `root-mcp` 原样保留 |
+| 传输层边界 | `BridgeTest`：401 / 404 / 405 / 202（通知）/ 200，全部覆盖 |
+
+---
+
+## v0.4 候选
+
+| 项 | 说明 |
+|---|---|
+| 让小爱在真实对话里用到这些工具 | 现在只验证到「工具被发现并缓存」，还差一次真实对话 |
+| 写操作工具（通知 / 打开应用 / 代问） | 必须先补确认令牌、幂等键、审计，三样缺一不可 |
+| 常驻能力桥 | 放 App 进程需要跨进程桥；当前随小爱退出而消失 |
+| 端口占用顺延的实测 | 只验证了 8771 直接可用，没构造占用场景 |
 
 ---
 

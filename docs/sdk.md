@@ -94,6 +94,9 @@ McpClient.Result call = b.mcp().toolsCall("xiaoai_status", "{}");
 `auth` / `tools` / `agent` / `version` / `raw`。
 `/health` 返回的是纯文本 `k=v` 串，用 `Health.parseKeyValue()` 可单独解析。
 
+> 服务端实现在模块侧（`hook/.../bridge/`），四个只读工具与注册机制见
+> [bridge.md](bridge.md)。`BridgeClient` 只是客户端，本仓库不随 SDK 一起发布服务端。
+
 ### 不抛异常
 
 所有方法都返回 `Result`，失败用 `ok=false` 表示。这是刻意设计——
@@ -164,7 +167,7 @@ String group = ModelPreferences.GROUP;   // "xiaoi_model"
 
 ## 本地验证
 
-仓库内 `tests/` 有 134 条 Java 断言，其中 `SdkClientTest` 用真实
+仓库内 `tests/` 有 219 条 Java 断言，其中 `SdkClientTest` 用真实
 `com.sun.net.httpserver` 起服务端，覆盖正常响应、JSON-RPC 错误、
 鉴权头、连接失败、HTTP 错误码、参数本地校验。
 

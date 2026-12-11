@@ -211,6 +211,10 @@ public final class NativeCore {
     /** 幂等合并系统提示词。 */
     private static native String nativePromptMerge(String current, String addition, String mode);
 
+    /** 渲染提示词模板占位符。 */
+    private static native String nativePromptRender(String text, String date, String time,
+                                                    String model, String device);
+
     /** 该版本的提示词注入出口数量。 */
     private static native int nativePromptExitCount(String versionName);
 
@@ -324,6 +328,27 @@ public final class NativeCore {
         } catch (Throwable t) {
             return null;
         }
+    }
+
+    /**
+     * 渲染提示词占位符；内核不可用时返回原文。
+     *
+     * <p>返回原文而不是 null：占位符渲染是「锦上添花」，失败不该让整段
+     * 提示词注入跳过。</p>
+     */
+    static String safePromptRender(String text, String date, String time,
+                                   String model, String device) {
+        if (!sLoaded || text == null) return text;
+        try {
+            String v = nativePromptRender(text, nz(date), nz(time), nz(model), nz(device));
+            return v == null ? text : v;
+        } catch (Throwable t) {
+            return text;
+        }
+    }
+
+    private static String nz(String s) {
+        return s == null ? "" : s;
     }
 
     static int safePromptExitCount(String versionName) {

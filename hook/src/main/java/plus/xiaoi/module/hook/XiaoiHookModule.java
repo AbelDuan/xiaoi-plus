@@ -85,6 +85,15 @@ public final class XiaoiHookModule extends XposedModule {
 
             Map<String, ?> fields = getRemotePreferences(ModelPreferences.GROUP).getAll();
             TargetConfig config = ModelPreferences.decode(fields);
+
+            // 能力桥独立于模型重定向：先起桥，让「重定向坏掉」时仍有诊断通道。
+            // 这里的失败绝不影响后续 hook 安装。
+            try {
+                Bridge.ensureStarted(this, config);
+            } catch (Throwable t) {
+                log(Log.WARN, "能力桥启动异常（已忽略）：" + t);
+            }
+
             if (!NativeCore.safeIsActive(config.enabled, config.baseUrl, config.model)) {
                 log(Log.INFO, "配置未启用或不完整，保持默认行为");
                 return;
@@ -113,6 +122,8 @@ public final class XiaoiHookModule extends XposedModule {
     }
 
     private void log(int priority, String msg) {
+        plus.xiaoi.module.hook.bridge.BridgeLog.record(
+                priority >= Log.WARN ? "W" : "I", msg);
         try {
             log(priority, TAG, msg);
         } catch (Throwable ignored) {

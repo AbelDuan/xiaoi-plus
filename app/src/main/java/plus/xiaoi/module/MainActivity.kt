@@ -25,6 +25,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,6 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import plus.xiaoi.module.core.config.ModelPreferences
 import plus.xiaoi.module.core.config.ConfigProvider
+import plus.xiaoi.module.core.Contract
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,6 +80,7 @@ class MainActivity : ComponentActivity() {
                             enabled = initial.enabled, baseUrl = initial.baseUrl, apiKey = initial.apiKey,
                             model = initial.model, marker = initial.marker,
                             promptText = initial.promptText, promptMode = initial.promptMode,
+                            bridge = initial.bridge, token = initial.token,
                             rev = initial.cfgRev,
                         ),
                         onSave = { draft ->
@@ -119,6 +122,11 @@ class MainActivity : ComponentActivity() {
                                     require(draft.promptText.length <= PROMPT_MAX) {
                                         "提示词最多 $PROMPT_MAX 字符"
                                     }
+                                    if (draft.bridge) {
+                                        require(draft.token.isNotBlank()) {
+                                            "启用能力桥前请先生成令牌"
+                                        }
+                                    }
                                     check(
                                         edit.putBoolean(ModelPreferences.ENABLED, draft.enabled)
                                             .putString(ModelPreferences.BASE_URL, draft.baseUrl)
@@ -127,6 +135,8 @@ class MainActivity : ComponentActivity() {
                                             .putBoolean(ModelPreferences.MARKER, draft.marker)
                                             .putString(ModelPreferences.PROMPT_TEXT, draft.promptText)
                                             .putString(ModelPreferences.PROMPT_MODE, draft.promptMode)
+                                            .putBoolean(ModelPreferences.BRIDGE, draft.bridge)
+                                            .putString(ModelPreferences.TOKEN, draft.token)
                                             .putLong(ModelPreferences.REV, draft.rev)
                                             .commit()
                                     ) { "配置服务写入失败" }
@@ -164,8 +174,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** 提示词长度上限，避免把请求体撑爆。 */
-private const val PROMPT_MAX = 8000
+/** 提示词长度上限：与协议契约同一份值，别在两处各写一个数字。 */
+private val PROMPT_MAX = Contract.PROMPT_TEXT_MAX
 
 /** 一次编辑的草稿。 */
 private data class ConfigDraft(
@@ -176,8 +186,38 @@ private data class ConfigDraft(
     val marker: Boolean,
     val promptText: String,
     val promptMode: String,
+    val bridge: Boolean,
+    val token: String,
     val rev: Long,
 )
+
+/** 32 位十六进制随机令牌。 */
+private fun newToken(): String {
+    val bytes = ByteArray(16)
+    java.security.SecureRandom().nextBytes(bytes)
+    val sb = StringBuilder(32)
+    for (b in bytes) sb.append(String.format("%02x", b))
+    return sb.toString()
+}
+
+/**
+ * 设置页的占位符预览（**仅供展示**）。
+ *
+ * 权威渲染在 Rust（`prompt::render`，一次性扫描、未知占位符原样保留）。
+ * 这里用逐次 replace 图省事，极端输入下可能与 Rust 结果不同，但不影响真实注入。
+ */
+private fun previewPrompt(text: String, model: String): String {
+    if (text.isBlank()) return ""
+    val now = java.util.Date()
+    val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(now)
+    val clock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(now)
+    val device = "${android.os.Build.BRAND} ${android.os.Build.MODEL}".trim()
+    return text
+        .replace("{{date}}", day)
+        .replace("{{time}}", clock)
+        .replace("{{model}}", model)
+        .replace("{{device}}", device)
+}
 
 @Composable
 private fun ConfigScreen(
@@ -193,6 +233,8 @@ private fun ConfigScreen(
     var marker by remember { mutableStateOf(initial.marker) }
     var promptText by remember { mutableStateOf(initial.promptText) }
     var promptMode by remember { mutableStateOf(initial.promptMode) }
+    var bridge by remember { mutableStateOf(initial.bridge) }
+    var token by remember { mutableStateOf(initial.token) }
     var saved by remember { mutableStateOf(initial) }
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -200,7 +242,7 @@ private fun ConfigScreen(
 
     val draft = ConfigDraft(
         enabled, baseUrl.trim(), apiKey.trim(), model.trim(), marker,
-        promptText.trim(), promptMode, saved.rev,
+        promptText.trim(), promptMode, bridge, token.trim(), saved.rev,
     )
     val dirty = draft != saved
 
@@ -212,7 +254,7 @@ private fun ConfigScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
-            "v0.2 · 模型重定向 · 图片理解 · 提示词注入",
+            "v0.3 · 模型重定向 · 图片理解 · 提示词注入 · 能力桥",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -304,12 +346,73 @@ private fun ConfigScreen(
             value = promptText,
             onValueChange = { promptText = it.take(PROMPT_MAX) },
             label = { Text("追加的系统提示词（可选）") },
-            placeholder = { Text("例如：回答尽量简洁，先给结论。") },
+            placeholder = { Text("例如：今天是 {{date}}，回答尽量简洁，先给结论。") },
             minLines = 3,
             maxLines = 8,
-            supportingText = { Text("${promptText.length} / $PROMPT_MAX") },
+            supportingText = {
+                Text("${promptText.length} / $PROMPT_MAX · 支持 {{date}} {{time}} {{model}} {{device}}")
+            },
             modifier = Modifier.fillMaxWidth(),
         )
+
+        // 预览只在设置页做展示用；真正渲染在 Rust 侧（一次性扫描，未知占位符保留）。
+        // 这里多轮 replace 在极端输入下可能和 Rust 结果不一致，但只是给人看的。
+        if (promptText.isNotBlank()) {
+            val preview = previewPrompt(promptText, model)
+            Card(colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            )) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("注入预览", style = MaterialTheme.typography.labelMedium)
+                    Text(preview, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+
+        HorizontalDivider()
+
+        // ---------------------------------------------------------- 能力桥
+        ListItem(
+            headlineContent = { Text("启用能力桥（MCP 8771）") },
+            supportingContent = {
+                Text("让小爱自己（或 adb forward 后的外部客户端）读取模块状态、配置、日志与统计。只读，不会改任何设置。")
+            },
+            trailingContent = {
+                Switch(
+                    checked = bridge,
+                    onCheckedChange = {
+                        bridge = it
+                        if (it && token.isBlank()) token = newToken()
+                        message = "尚未保存"
+                    },
+                )
+            },
+        )
+
+        if (bridge) {
+            OutlinedTextField(
+                value = token,
+                onValueChange = { token = it.trim() },
+                label = { Text("访问令牌") },
+                singleLine = true,
+                supportingText = {
+                    Text("注册到小爱时自动带上；外部客户端需带 Authorization: Bearer <令牌>")
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            TextButton(
+                onClick = {
+                    token = newToken()
+                    message = "令牌已更换，保存后生效（旧令牌立即失效）"
+                },
+            ) { Text("重新生成令牌") }
+            Text(
+                "保存并重启小爱后，模块会把自己写进小爱的「个人 MCP 服务」列表" +
+                    "（127.0.0.1:端口，端口被占用会自动顺延）。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
 
         Button(
             onClick = {
@@ -382,7 +485,8 @@ private fun ConfigScreen(
                     "· 模块需在 Vector / LSPosed 里启用并勾选「超级小爱」\n" +
                         "· 保存后重启小爱生效\n" +
                         "· 端点与模型都必须填写，缺一个不会改写\n" +
-                        "· 保存前会先探测端点，连不上不会写入",
+                        "· 保存前会先探测端点，连不上不会写入\n" +
+                        "· 能力桥独立生效：即使重定向关着，只要桥开着就能查状态与日志",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }

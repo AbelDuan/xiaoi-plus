@@ -34,6 +34,8 @@ class DebugConfigReceiver : BroadcastReceiver() {
         val marker = intent.getBooleanExtra("marker", false)
         val promptText = intent.getStringExtra("promptText").orEmpty()
         val promptMode = intent.getStringExtra("promptMode") ?: "append"
+        val bridge = intent.getBooleanExtra("bridge", false)
+        val token = intent.getStringExtra("token").orEmpty()
 
         val result = runCatching {
             val edit = prefs.edit()
@@ -59,15 +61,15 @@ class DebugConfigReceiver : BroadcastReceiver() {
                     .putBoolean(ModelPreferences.MARKER, marker)
                     .putString(ModelPreferences.PROMPT_TEXT, promptText)
                     .putString(ModelPreferences.PROMPT_MODE, promptMode)
+                    .putBoolean(ModelPreferences.BRIDGE, bridge)
+                    .putString(ModelPreferences.TOKEN, token)
                     .putLong(ModelPreferences.REV, System.currentTimeMillis())
                     .commit()
             ) { "commit 失败" }
         }
-        Log.i(TAG, if (result.isSuccess) {
-            "已写入：enabled=$enabled model=$model marker=$marker prompt=${promptText.length}字"
-        } else {
-            "写入失败：${result.exceptionOrNull()?.message}"
-        })
+        val summary = "已写入：enabled=$enabled model=$model marker=$marker " +
+            "prompt=${promptText.length}字 bridge=$bridge token=${token.length}位"
+        Log.i(TAG, if (result.isSuccess) summary else "写入失败：${result.exceptionOrNull()?.message}")
     }
 
     private companion object {

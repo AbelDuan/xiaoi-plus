@@ -220,6 +220,34 @@ pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativePromptMerge(
     to_jstring(&mut env, &merged)
 }
 
+/// `nativePromptRender(text, date, time, model, device): String`
+///
+/// 渲染提示词模板里的 `{{date}}/{{time}}/{{model}}/{{device}}`。
+/// 一次性扫描，未知占位符原样保留。
+#[no_mangle]
+pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativePromptRender(
+    mut env: JNIEnv,
+    _class: JClass,
+    text: JString,
+    date: JString,
+    time: JString,
+    model: JString,
+    device: JString,
+) -> jstring {
+    let text = from_jstring(&mut env, &text).unwrap_or_default();
+    let date = from_jstring(&mut env, &date).unwrap_or_default();
+    let time = from_jstring(&mut env, &time).unwrap_or_default();
+    let model = from_jstring(&mut env, &model).unwrap_or_default();
+    let device = from_jstring(&mut env, &device).unwrap_or_default();
+    let vars = xiaoi_core::PromptVars {
+        date: &date,
+        time: &time,
+        model: &model,
+        device: &device,
+    };
+    to_jstring(&mut env, &xiaoi_core::prompt_render(&text, &vars))
+}
+
 /// `nativePromptExitCount(versionName: String): Int`
 ///
 /// 该版本的系统提示词注入出口数量；未知版本返回 0。

@@ -65,6 +65,64 @@ pub fn merge(current: &str, addition: &str, mode: &str) -> String {
     format!("{current}\n\n{block}")
 }
 
+// ------------------------------------------------------------------ 占位符
+
+/// 日期占位符。
+pub const PH_DATE: &str = "{{date}}";
+/// 时间占位符。
+pub const PH_TIME: &str = "{{time}}";
+/// 模型占位符。
+pub const PH_MODEL: &str = "{{model}}";
+/// 设备占位符。
+pub const PH_DEVICE: &str = "{{device}}";
+
+/// 渲染变量快照。空串表示「该变量无值」。
+#[derive(Debug, Default, Clone, Copy)]
+pub struct Vars<'a> {
+    pub date: &'a str,
+    pub time: &'a str,
+    pub model: &'a str,
+    pub device: &'a str,
+}
+
+/// 渲染模板里的占位符。
+///
+/// <p>三条规则：</p>
+/// <ul>
+///   <li><b>一次性扫描</b>：替换后的值不会被再次展开（模型名里恰好含
+///       {@code {{date}}} 也不会被替换第二次）</li>
+///   <li><b>未知占位符原样保留</b>：写错变量名应当看得见，而不是被静默吞掉</li>
+///   <li><b>空模板返回空串</b>：调用方据此判断「没配置」</li>
+/// </ul>
+pub fn render(template: &str, vars: &Vars) -> String {
+    if template.is_empty() {
+        return String::new();
+    }
+    let table = [
+        (PH_DATE, vars.date),
+        (PH_TIME, vars.time),
+        (PH_MODEL, vars.model),
+        (PH_DEVICE, vars.device),
+    ];
+    let mut out = String::with_capacity(template.len() + 32);
+    let bytes = template.as_bytes();
+    let mut i = 0;
+    while i < template.len() {
+        if bytes[i] == b'{' {
+            if let Some(&(key, value)) = table.iter().find(|(k, _)| template[i..].starts_with(*k)) {
+                out.push_str(value);
+                i += key.len();
+                continue;
+            }
+        }
+        // 按字符前进，保证 UTF-8 边界（中文提示词是常态）。
+        let ch = template[i..].chars().next().expect("i 始终在字符边界");
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -130,5 +188,62 @@ mod tests {
         assert!(!out.contains("写了一半"));
         assert!(out.contains("完整内容"));
         assert!(out.ends_with(MARKER_END));
+    }
+
+    // ------------------------------------------------------------ render
+
+    fn vars() -> Vars<'static> {
+        Vars {
+            date: "2026-12-11",
+            time: "15:47",
+            model: "deepseek-chat",
+            device: "Vector v2.2",
+        }
+    }
+
+    #[test]
+    fn render_substitutes_all_placeholders() {
+        let out = render(
+            "今天是 {{date}} {{time}}，模型 {{model}}，设备 {{device}}。",
+            &vars(),
+        );
+        assert_eq!(out, "今天是 2026-12-11 15:47，模型 deepseek-chat，设备 Vector v2.2。");
+    }
+
+    #[test]
+    fn render_keeps_unknown_placeholders() {
+        let out = render("已知 {{date}}，未知 {{weather}} 与 {{ model }}", &vars());
+        assert_eq!(out, "已知 2026-12-11，未知 {{weather}} 与 {{ model }}");
+    }
+
+    #[test]
+    fn render_is_single_pass() {
+        // 模型名里含占位符文本，不能被二次展开
+        let v = Vars {
+            date: "D",
+            time: "T",
+            model: "{{date}}",
+            device: "X",
+        };
+        assert_eq!(render("[{{model}}]", &v), "[{{date}}]");
+    }
+
+    #[test]
+    fn render_empty_template_and_no_placeholder() {
+        assert_eq!(render("", &vars()), "");
+        assert_eq!(render("没有占位符", &vars()), "没有占位符");
+    }
+
+    #[test]
+    fn render_empty_vars_produces_empty_values() {
+        let empty = Vars::default();
+        assert_eq!(render("d={{date}} m={{model}}", &empty), "d= m=");
+    }
+
+    #[test]
+    fn render_handles_multibyte_boundaries() {
+        // 中文字符按字符前进，不能按字节切片
+        let out = render("中文{{device}}中文", &vars());
+        assert_eq!(out, "中文Vector v2.2中文");
     }
 }

@@ -18,8 +18,8 @@
 ./gradlew :sdk-protocol:publishToMavenLocal              # → ~/.m2
 
 # 测试
-cargo test --manifest-path rust/Cargo.toml   # 33 项，Rust 内核
-bash tests/run.sh                            # 134 项，Java 侧
+cargo test --manifest-path rust/Cargo.toml   # 39 项，Rust 内核
+bash tests/run.sh                            # 219 项，Java 侧（含能力桥）
 ```
 
 ### SDK 模块的定位
@@ -49,7 +49,7 @@ sdk-protocol     协议契约 / ConfigProvider / TargetConfig / ModelPreferences
 sdk-client       McpClient / HttpTransport / ClientConfig（Apache-2.0，零第三方依赖）
 rust/xiaoi-core   版本映射表 + 改写决策 + 提示词合并（纯逻辑，零依赖，cargo test）
 rust/xiaoi-jni    JNI 桥 → libxiaoi_jni.so（cdylib）
-hook             libxposed 实现 + NativeCore（调 Rust）
+hook             libxposed 实现 + NativeCore（调 Rust）+ 能力桥（8771 只读 MCP）
 app              Compose 设置页（Material 3 Expressive）
 tests            纯 JVM 断言（无 JUnit）
 ```
@@ -125,6 +125,8 @@ tests            纯 JVM 断言（无 JUnit）
 - `docs/rust-integration.md` — 改动 JNI / 工具链时
 - `docs/v0.1-verification.md` — v0.1 真机验收结论
 - `docs/v0.2-verification.md` — v0.2 能力、静态核对与构建证据
+- `docs/bridge.md` — 能力桥（8771）端点、工具、注册机制、限制
+- `docs/v0.3-verification.md` — v0.3 占位符与能力桥真机证据
 
 ## 已知边界
 

@@ -47,7 +47,7 @@ sdk-protocol        Java 8    协议契约、ConfigProvider、TargetConfig、JSO
 sdk-client          Java 8    MCP 客户端，零第三方依赖
 rust/xiaoi-core     Rust      版本映射表 + 改写决策 + 提示词合并（纯逻辑，进 .so）
 rust/xiaoi-jni      Rust      JNI 桥 → libxiaoi_jni.so
-hook                Java 17   libxposed 实现 + NativeCore（调 Rust）
+hook                Java 17   libxposed 实现 + NativeCore（调 Rust）+ 能力桥（8771）
 app                 Kotlin    设置页（Material 3 Expressive）
 tests               纯 JVM    Java 侧断言
 ```
@@ -112,6 +112,34 @@ Profile::new("8.2.81.10409", "模型重定向 / 视觉开关 / 请求头标识 /
 同一条提示词被多个出口依次处理也只出现一份。`prompt_mode=append`（默认）
 追加到原生提示词末尾，`replace` 整段覆盖；未知值一律回落 `append`。
 
+提示词还支持四个占位符：`{{date}}` `{{time}}` `{{model}}` `{{device}}`，
+在**注入那一刻**渲染成实值（一次性扫描，未知占位符原样保留；模型名里恰好含
+`{{date}}` 也不会被二次展开）。
+
+---
+
+## v0.3 能力桥（8771 只读 MCP）
+
+模块在小爱进程内开 `127.0.0.1:8771`，暴露四个**只读**工具，并把自己注册进
+小爱的「个人 MCP 服务」列表：
+
+| 工具 | 作用 |
+|---|---|
+| `xiaoai_status` | 内核版本、hook 是否真正生效、桥端口、已适配版本 |
+| `xiaoai_config` | 当前配置（端点只给 host，密钥只给长度） |
+| `xiaoai_logs` | 进程内环形日志（最多 300 条，可按 `seq` 增量拉） |
+| `xiaoai_stats` | 桥的工具调用统计（按天、按工具） |
+
+四条设计约束：
+
+- **只读**：不改配置、不控设备。加写操作必须先补确认令牌 / 幂等键 / 审计
+- **与重定向解耦**：`enabled=false` 时桥照样可用——诊断通道不能依赖被诊断的链路
+- **只绑回环**：不为了「方便」开 `0.0.0.0`；跨设备用 `adb forward tcp:19001 tcp:8771`
+- **自动注册**：写小爱 `files/mcp/mcp_servers.json`，只动自己那一条，坏 JSON 不动原文件
+
+细节见 [docs/bridge.md](docs/bridge.md)，真机证据见
+[docs/v0.3-verification.md](docs/v0.3-verification.md)。
+
 ---
 
 ## 构建
@@ -143,12 +171,13 @@ Gradle 会自动定位 `~/.cargo/bin/cargo.exe` 与 NDK 路径；换机器时改
 ### 测试
 
 ```bash
-cargo test --manifest-path rust/Cargo.toml   # 33 项（Rust 内核）
-bash tests/run.sh                            # 134 项（Java 侧）
+cargo test --manifest-path rust/Cargo.toml   # 39 项（Rust 内核）
+bash tests/run.sh                            # 219 项（Java 侧，含能力桥）
 ```
 
-`tests/run.sh` 直接按源码编译 `sdk-protocol` + `sdk-client` + 测试，
-零依赖、无需 Gradle。
+`tests/run.sh` 直接按源码编译 `sdk-protocol` + `sdk-client` + 能力桥纯逻辑 + 测试，
+零依赖、无需 Gradle。它会把 `hook/.../bridge/` 一起编进来，编译通过本身就是「这些类没有
+android 引用」的证明。
 
 ---
 
@@ -210,13 +239,14 @@ adb shell "am broadcast -a plus.xiaoi.DEBUG_SET_CONFIG -p plus.xiaoi.module --ez
 | 幂等注入 | 提示词块带标记，多出口重复处理不会越加越长；空内容绝不覆盖原提示词 |
 | 版本+APK 绑定 | 配置里记录目标 versionName 与 APK 路径；小爱升级后自动失效，不拿旧映射硬套 |
 | 明文传输限制 | 端点必须是 HTTPS |
+| 能力桥鉴权 | Bearer 令牌，空令牌拒绝启动；只绑 `127.0.0.1`，不暴露到局域网 |
 
 ---
 
 ## 尚未实现
 
 - [ ] 真实端点端到端验证（v0.1 只验证了「会改写」；v0.2 附加能力的真实请求日志待补）
-- [ ] 能力桥（8771 端点，v0.3）
+- [ ] 让小爱在真实对话里调用能力桥的工具（当前只验证到「被发现并缓存」）
 - [ ] SDK 发布到 Maven Central / GitHub Packages（当前只发本地 `build/repo`）
 - [ ] LSPosed 官方版验证（当前只有 Vector v2.2）
 
@@ -231,6 +261,7 @@ adb shell "am broadcast -a plus.xiaoi.DEBUG_SET_CONFIG -p plus.xiaoi.module --ez
 | [docs/ROADMAP.md](docs/ROADMAP.md) | 路线图与已知风险 |
 | [docs/sdk.md](docs/sdk.md) | SDK 使用手册：坐标、API、错误码 |
 | [docs/rust-integration.md](docs/rust-integration.md) | Rust 内核集成与 JNI 踩坑 |
+| [docs/bridge.md](docs/bridge.md) | 能力桥（8771）：端点、工具、注册机制、限制 |
 | [docs/v0.1-verification.md](docs/v0.1-verification.md) | v0.1 真机验收记录 |
 | [docs/v0.2-verification.md](docs/v0.2-verification.md) | v0.2 能力、构建与验收记录 |
 

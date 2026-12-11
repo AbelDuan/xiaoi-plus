@@ -1,0 +1,149 @@
+# 能力桥（8771 MCP）
+
+> 状态：v0.3 已实现并在真机验证（小爱 8.2.81.10409 / Vector 2.2 / Android 16）。
+> 证据见 [v0.3-verification.md](v0.3-verification.md)。
+
+## 是什么
+
+模块跑在小爱进程里，顺手在 `127.0.0.1:8771` 开一个**只读** MCP 服务端，
+并把自己注册进小爱的「个人 MCP 服务」列表。这样两边都能问它同一个问题：
+**模块现在到底装上了没有、配的是什么、最近发生了什么。**
+
+```
+小爱（宿主）──┐
+              ├──HTTP+MCP──> 8771 能力桥（模块，跑在小爱进程内）
+外部客户端 ───┘                 │
+（adb forward）                 └─> 只读数据：配置快照 / 环形日志 / 调用统计
+```
+
+三个设计选择：
+
+| 选择 | 理由 |
+|---|---|
+| 跑在**小爱进程**（hook 侧） | 配置、日志、hook 状态都在这里，不需要跨进程桥。代价是小爱退出服务就没了 |
+| **只绑回环** `127.0.0.1` | 小爱在本机；跨设备用 `adb forward` 隧道。不为了「方便」开 `0.0.0.0` |
+| 与模型重定向**解耦** | 重定向坏了正是最需要诊断的时候，不能让诊断通道依赖被诊断的链路 |
+
+## 启动条件
+
+同时满足才启动：`bridge=true`、`token` 非空、当前是**主进程**
+（`com.miui.voiceassist`，不是 `:core` / `:voice_trigger`）。
+
+与 `enabled`（模型重定向开关）无关——重定向关着，桥照样可用。
+
+端口从 8771 起最多试 10 个，被占用就顺延；实际端口会写进注册地址。
+
+## 鉴权
+
+所有端点都要 `Authorization: Bearer <token>`，令牌在设置页生成（32 位十六进制）。
+**令牌为空则服务不启动**——宁可不可用，也不开一个无鉴权的本地端口。
+
+比较用 `MessageDigest.isEqual`（定长比较，不吃时序侧信道）。
+
+## 端点
+
+| 方法 | 路径 | 返回 |
+|---|---|---|
+| `GET` | `/health` | 纯文本 `k=v`：`ok port=8771 auth=token tools=4 agent=down hooks=on version=0.2.0` |
+| `GET` | `/logs?limit=&since=` | JSON：环形日志 |
+| `GET` | `/stats?days=` | JSON：按天调用统计 |
+| `POST` | `/mcp` | MCP JSON-RPC 2.0（`initialize` / `ping` / `tools/list` / `tools/call`） |
+
+`/health` 的 `hooks=on|off` 是**核心 hook 是否完整安装**，不是「配置是否填了」。
+`agent=down` 是诚实值：当前没有设备动作面，不要指望它是 `ipc`。
+
+未实现：SSE、keep-alive、chunked、TLS、GET `/mcp`。请求一律 `Connection: close`。
+
+## 四个只读工具
+
+| 工具 | 参数 | 返回要点 |
+|---|---|---|
+| `xiaoai_status` | — | 内核版本、`hooksActive`、`redirectActive`、已适配版本、桥端口 |
+| `xiaoai_config` | — | `endpointHost`（只给 host）、`apiKeyChars`（只给长度）、模型、标识、提示词模式与长度 |
+| `xiaoai_logs` | `limit`(1–300) / `since` | `entries[{seq,t,level,msg}]`、`lastSeq`、`capacity` |
+| `xiaoai_stats` | `days`(1–90) | `summary` + `days[{date,total,tools{}}]` |
+
+**口径注意**：`xiaoai_stats` 统计的是**能力桥工具被调用次数**，不是小爱的模型请求次数。
+两者含义不同，别混着讲（旧项目统计的是后者）。
+
+安全：输出会被模型看到，也可能落进日志。密钥只给长度，端点只给 host。
+
+## 注册机制
+
+写的是小爱自己的配置文件：
+
+```
+/data/data/com.miui.voiceassist/files/mcp/mcp_servers.json
+```
+
+格式（小爱自带「个人 MCP 服务」）：
+
+```json
+{"servers":[
+  {"name":"xiaoi-plus","url":"http://127.0.0.1:8771/mcp","enabled":true,
+   "headers":{"Authorization":"Bearer <token>"},"tool_prefix":false}
+]}
+```
+
+合并规则（`hook/.../bridge/InboundRegistration.java`，纯逻辑，已单测）：
+
+- 只按 `name` 动自己那一条，**其它服务商原样保留**
+- 解析失败返回 `null` → 放弃写入，宁可这次不注册也不写坏配置
+- 内容没变返回原串 → 跳过写盘
+- 写盘走「临时文件 + rename」，小爱随时可能读，不能读到半个 JSON
+- 首次改动前把原文件备份成 `mcp_servers.json.bak-xiaoi`
+
+注册在后台线程做，最多重试 5 次 × 2 秒：`onPackageReady` 可能早于
+`Application` 创建完成，那时拿不到宿主 `filesDir`（实测第一次必失败）。
+
+## 怎么用
+
+**小爱自己用**：注册完成后，小爱下次刷新「个人 MCP 服务」就能看到这 4 个工具，
+缓存写在 `files/mcp/catalog/personal_catalog.json`。
+
+**桌面/外部客户端**：
+
+```bash
+adb forward tcp:19001 tcp:8771
+curl -s -H "Authorization: Bearer <token>" http://127.0.0.1:19001/health
+curl -s -H "Authorization: Bearer <token>" -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' http://127.0.0.1:19001/mcp
+```
+
+Java 侧直接用 SDK：
+
+```java
+BridgeClient b = BridgeClient.of("127.0.0.1", 19001, token);
+BridgeClient.Health h = b.health();
+List<String> names = b.toolNames();   // 连上就是这 4 个
+```
+
+## 已知限制
+
+| 限制 | 影响 | 备注 |
+|---|---|---|
+| 只有只读工具 | 不能改配置、不能控制设备 | 加写操作必须先补确认令牌 / 幂等键 / 审计 |
+| 绑定回环 | 局域网直连不可用 | 需要时 `adb forward` |
+| 小爱退出即消失 | 无常驻 | 想要常驻得放 App 进程（跨进程桥，v0.4 再说） |
+| 注册需重启小爱 | 改开关后要重启 | 配置在进程启动时读取 |
+| 目录不可写时注册失败 | 桥仍可用 | 会留日志，`adb forward` 照样能连 |
+
+## 复现验证
+
+```bash
+# 1) 开桥（debug 包才有这个广播）
+adb shell am broadcast -a plus.xiaoi.DEBUG_SET_CONFIG -p plus.xiaoi.module \
+  --ez bridge true --es token testtoken123456
+# 2) 重启小爱让它读配置
+adb shell am force-stop com.miui.voiceassist
+# 3) 看端口
+adb shell netstat -tlnp | grep 8771
+# 4) 转发并查
+adb forward tcp:19001 tcp:8771
+curl -s -H "Authorization: Bearer testtoken123456" http://127.0.0.1:19001/health
+# 5) 确认小爱真的拉到了工具
+adb shell cat /data/data/com.miui.voiceassist/files/mcp/catalog/personal_catalog.json
+```
+
+`personal_catalog.json` 里 `xiaoi-plus` 列出 4 个工具、且 `fetched_at` 是刚才，
+就是端到端通了。

@@ -26,7 +26,10 @@ pub mod prompt;
 pub mod version;
 
 pub use policy::{is_active, override_value, provider_id, supports_vision};
-pub use prompt::{is_replace, merge as prompt_merge, MODE_APPEND, MODE_REPLACE};
+pub use prompt::{
+    is_replace, merge as prompt_merge, render as prompt_render, Vars as PromptVars, MODE_APPEND,
+    MODE_REPLACE,
+};
 pub use version::{
     is_supported, known, major_minor, match_exact, match_major_minor, supported_list, Profile, Slot,
 };
