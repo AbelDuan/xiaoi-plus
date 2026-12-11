@@ -48,6 +48,12 @@ final class HookInstaller {
     private static final AtomicInteger sAppliedMask = new AtomicInteger();
     /** 核心 getter 实际安装个数（3 = 完整生效）。给能力桥的 xiaoai_status 用。 */
     private static final AtomicInteger sCore = new AtomicInteger();
+    /** 提示词出口装了几个（给 xiaoai_prompt 用）。 */
+    private static final AtomicInteger sPromptExits = new AtomicInteger();
+    /** 提示词注入实际命中次数（getter 被调用且真的改写了内容）。 */
+    private static final AtomicInteger sPromptHits = new AtomicInteger();
+    /** 最近一次命中的时间戳（毫秒）。 */
+    private static volatile long sPromptLastHit;
     /** 附加能力的日志也只记一次。 */
     private static final Set<String> sNoted = ConcurrentHashMap.newKeySet();
 
@@ -56,6 +62,27 @@ final class HookInstaller {
     /** 核心 hook 是否完整生效；能力桥据此区分「装上了」和「配置没开」。 */
     static boolean coreActive() {
         return sCore.get() >= 3;
+    }
+
+    /** 提示词注入出口安装数。 */
+    static int promptExits() {
+        return sPromptExits.get();
+    }
+
+    /** 提示词注入命中次数。 */
+    static int promptHits() {
+        return sPromptHits.get();
+    }
+
+    /** 最近一次提示词注入命中的时间；从未命中为 0。 */
+    static long promptLastHitMs() {
+        return sPromptLastHit;
+    }
+
+    /** 记一次命中（只在真的改写了内容时调用）。 */
+    private static void notePromptHit() {
+        sPromptHits.incrementAndGet();
+        sPromptLastHit = System.currentTimeMillis();
     }
 
     /**
@@ -238,6 +265,7 @@ final class HookInstaller {
         if (installed == 0) {
             log(module, "提示词注入未挂上任何出口（版本 " + versionName + "）");
         }
+        sPromptExits.set(installed);
         return installed;
     }
 
@@ -267,6 +295,7 @@ final class HookInstaller {
                 if (merged == null || merged.equals(original)) {
                     return original;
                 }
+                notePromptHit();
                 notePrompt(module, className + "#" + method, ((String) original).length(), merged.length());
                 return merged;
             });
@@ -329,6 +358,7 @@ final class HookInstaller {
                 return;
             }
             field.set(target, merged);
+            notePromptHit();
             notePrompt(module, "AgentDefinition.systemPrompt", original.length(), merged.length());
         } catch (Throwable t) {
             noteOnce(module, "agent-field-fail",

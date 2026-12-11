@@ -44,29 +44,78 @@
 
 | 方法 | 路径 | 返回 |
 |---|---|---|
-| `GET` | `/health` | 纯文本 `k=v`：`ok port=8771 auth=token tools=4 agent=down hooks=on version=0.2.0` |
+| `GET` | `/health` | 纯文本 `k=v`：`ok port=8771 auth=token tools=5 profile=readonly agent=down hooks=on prefs=ro version=0.2.0` |
 | `GET` | `/logs?limit=&since=` | JSON：环形日志 |
 | `GET` | `/stats?days=` | JSON：按天调用统计 |
 | `POST` | `/mcp` | MCP JSON-RPC 2.0（`initialize` / `ping` / `tools/list` / `tools/call`） |
 
-`/health` 的 `hooks=on|off` 是**核心 hook 是否完整安装**，不是「配置是否填了」。
-`agent=down` 是诚实值：当前没有设备动作面，不要指望它是 `ipc`。
+`/health` 的三个状态字段都是**实测值**，不是配置回显：
+
+| 字段 | 含义 |
+|---|---|
+| `hooks=on\|off` | 核心 hook 是否真的装上了 |
+| `prefs=rw\|ro` | 配置能不能写（启动时自检过：写哨兵键再读回）。Vector 上是 `ro` |
+| `profile=` | 本次请求的档位（由 `?profile=` 决定） |
+| `agent=down` | 设备动作面是否存在。诚实值是 `down`，别指望 `ipc` |
 
 未实现：SSE、keep-alive、chunked、TLS、GET `/mcp`。请求一律 `Connection: close`。
 
-## 四个只读工具
+## 档位（profile）
 
-| 工具 | 参数 | 返回要点 |
+| 档位 | 怎么进 | 工具 |
 |---|---|---|
-| `xiaoai_status` | — | 内核版本、`hooksActive`、`redirectActive`、已适配版本、桥端口 |
-| `xiaoai_config` | — | `endpointHost`（只给 host）、`apiKeyChars`（只给长度）、模型、标识、提示词模式与长度 |
-| `xiaoai_logs` | `limit`(1–300) / `since` | `entries[{seq,t,level,msg}]`、`lastSeq`、`capacity` |
-| `xiaoai_stats` | `days`(1–90) | `summary` + `days[{date,total,tools{}}]` |
+| `readonly`（默认） | 不写参数，或写别的任何值 | status / config / logs / stats / prompt |
+| `full` | 必须显式 `?profile=full` | 上面 + `xiaoai_memory`（可写） |
+
+默认只读是刻意的：URL 写错、参数漏传、别人抄了一段配置，失败方向都应该是
+「少给权限」。小爱自动注册用的就是 `?profile=readonly`。
+
+在只读档调完整档工具会**明确报错**，不会静默降级：
+
+```
+工具 xiaoai_memory 不在 readonly 档位内；需要 ?profile=full
+```
+
+## 工具
+
+| 工具 | 档位 | 参数 | 返回要点 |
+|---|---|---|---|
+| `xiaoai_status` | 只读 | — | 内核版本、`hooksActive`、`prefsWritable`、`redirectActive`、已适配版本、桥端口 |
+| `xiaoai_config` | 只读 | — | `endpointHost`（只给 host）、`apiKeyChars`（只给长度）、模型、标识、提示词模式与长度 |
+| `xiaoai_logs` | 只读 | `limit`(1–300) / `since` | `entries[{seq,t,level,msg}]`、`lastSeq`、`capacity` |
+| `xiaoai_stats` | 只读 | `days`(1–90) | `summary` + `days[{date,total,tools{}}]` |
+| `xiaoai_prompt` | 只读 | — | 模式、正文、长度、占位符、出口数、**注入命中次数**、最近命中时间 |
+| `xiaoai_memory` | 完整 | `file` / `op` / `section` / `text` / `limit` / `confirmToken` | 按 `##` 小节读写 `MEMORY.md`、`outline.md` |
 
 **口径注意**：`xiaoai_stats` 统计的是**能力桥工具被调用次数**，不是小爱的模型请求次数。
 两者含义不同，别混着讲（旧项目统计的是后者）。
 
 安全：输出会被模型看到，也可能落进日志。密钥只给长度，端点只给 host。
+
+## 写操作：两步确认
+
+任何写操作都必须拿令牌，不能一步到位：
+
+```bash
+# 1) 不带令牌 → 拿到令牌与预览，此时什么都没写
+{"needsConfirmation":true,"confirmToken":"…","expiresInMs":60000,
+ "action":"memory.append","preview":{"file":"MEMORY.md","section":"兴趣爱好","bytes":60}}
+
+# 2) 带令牌 → 真正执行
+{"ok":true,"changed":true,"charsBefore":10018,"charsAfter":10050}
+```
+
+| 机制 | 作用 |
+|---|---|
+| 参数指纹 | 令牌绑定 `file/section/text`，参数一变令牌作废，防「确认 A 执行 B」 |
+| 一次性 | 用完即删，重放报「令牌无效」 |
+| TTL 60s | 过期自动清理 |
+| 审计 | 签发 / 执行 / 拒绝都留痕（动作 + 结果 + 摘要，不记正文） |
+| 幂等 | 同段文字不重复追加——记忆被 AI 反复「补充」是最容易膨胀的地方 |
+
+之所以现在没有「幂等键」：当前唯一的写操作是记忆追加/替换，追加本身有内容去重、
+替换天然幂等，重放不会二次伤害。**真正需要幂等键的是非幂等动作**（通知、开应用、
+打电话），那批上线时必须先补。
 
 ## 注册机制
 
@@ -80,7 +129,7 @@
 
 ```json
 {"servers":[
-  {"name":"xiaoi-plus","url":"http://127.0.0.1:8771/mcp","enabled":true,
+  {"name":"xiaoi-plus","url":"http://127.0.0.1:8771/mcp?profile=readonly","enabled":true,
    "headers":{"Authorization":"Bearer <token>"},"tool_prefix":false}
 ]}
 ```
@@ -98,7 +147,7 @@
 
 ## 怎么用
 
-**小爱自己用**：注册完成后，小爱下次刷新「个人 MCP 服务」就能看到这 4 个工具，
+**小爱自己用**：注册完成后，小爱下次刷新「个人 MCP 服务」就能看到只读档的 5 个工具，
 缓存写在 `files/mcp/catalog/personal_catalog.json`。
 
 实测小爱调用的形态（`logcat` 里能看到）：
@@ -134,9 +183,10 @@ List<String> names = b.toolNames();   // 连上就是这 4 个
 
 | 限制 | 影响 | 备注 |
 |---|---|---|
-| 只有只读工具 | 不能改配置、不能控制设备 | 加写操作必须先补确认令牌 / 幂等键 / 审计 |
+| 配置写不可用 | `switch_model` / 改提示词暂不可用 | hook 侧 `RemotePreferences` 是只读代理（实测 `UnsupportedOperationException`），要等 App 侧 relay |
+| 记忆写无文件锁 | 两个客户端同时写会 last-write-wins | 低频场景可接受；要并发得加锁 |
 | 绑定回环 | 局域网直连不可用 | 需要时 `adb forward` |
-| 小爱退出即消失 | 无常驻 | 想要常驻得放 App 进程（跨进程桥，v0.4 再说） |
+| 小爱退出即消失 | 无常驻 | 想要常驻得放 App 进程 |
 | 注册需重启小爱 | 改开关后要重启 | 配置在进程启动时读取 |
 | 目录不可写时注册失败 | 桥仍可用 | 会留日志，`adb forward` 照样能连 |
 
@@ -150,12 +200,13 @@ adb shell am broadcast -a plus.xiaoi.DEBUG_SET_CONFIG -p plus.xiaoi.module \
 adb shell am force-stop com.miui.voiceassist
 # 3) 看端口
 adb shell netstat -tlnp | grep 8771
-# 4) 转发并查
+# 4) 转发并查（只读档 5 个工具，完整档 6 个）
 adb forward tcp:19001 tcp:8771
 curl -s -H "Authorization: Bearer testtoken123456" http://127.0.0.1:19001/health
+curl -s -H "Authorization: Bearer testtoken123456" http://127.0.0.1:19001/health?profile=full
 # 5) 确认小爱真的拉到了工具
 adb shell cat /data/data/com.miui.voiceassist/files/mcp/catalog/personal_catalog.json
 ```
 
-`personal_catalog.json` 里 `xiaoi-plus` 列出 4 个工具、且 `fetched_at` 是刚才，
-就是端到端通了。
+`personal_catalog.json` 里 `xiaoi-plus` 列出 5 个工具（只读档）、且 `fetched_at`
+是刚才，就是端到端通了。

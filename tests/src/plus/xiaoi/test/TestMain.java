@@ -18,6 +18,7 @@ public final class TestMain {
         failed += run("ContractTest", ContractTest::run);
         failed += run("ConfigPortTest", ConfigPortTest::run);
         failed += run("BridgeTest", BridgeTest::run);
+        failed += run("MemoryDocTest", MemoryDocTest::run);
         failed += run("SdkClientTest", () -> {
             try {
                 return SdkClientTest.run();

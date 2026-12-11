@@ -30,6 +30,7 @@ final class Bridge {
     private static volatile BridgeServer sServer;
     private static volatile String sToken = "";
     private static volatile XposedModule sModule;
+    private static volatile PrefsPort sPrefs;
 
     private Bridge() {}
 
@@ -60,7 +61,15 @@ final class Bridge {
 
         stop();
 
-        HostTools tools = new HostTools(module, config, STATS);
+        // 配置写入能力决定写类工具能不能做，启动时探一次并如实上报。
+        PrefsPort prefs = sPrefs;
+        if (prefs == null) {
+            prefs = new PrefsPort(module);
+            sPrefs = prefs;
+        }
+        prefs.probe();
+
+        HostTools tools = new HostTools(module, config, STATS, prefs);
         McpBridge mcp = new McpBridge(tools, STATS, config.token, NativeCore.version());
         BridgeServer server = new BridgeServer(mcp, BridgeLog.ring(), Bridge::log,
                 Contract.BRIDGE_PORT);
@@ -121,6 +130,11 @@ final class Bridge {
     static boolean running() {
         BridgeServer s = sServer;
         return s != null && s.running();
+    }
+
+    /** 配置写入端口；未启动或未探测时为 null。 */
+    static PrefsPort prefs() {
+        return sPrefs;
     }
 
     static void log(String msg) {

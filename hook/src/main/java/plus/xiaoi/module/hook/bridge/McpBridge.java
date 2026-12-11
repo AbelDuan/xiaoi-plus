@@ -3,6 +3,7 @@ package plus.xiaoi.module.hook.bridge;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -13,23 +14,42 @@ import plus.xiaoi.module.core.Contract;
  * MCP 协议的纯逻辑层：一个请求体进，一个响应体出（纯 JVM，无 I/O）。
  *
  * <p>为什么把协议处理从 socket 里拆出来：HTTP 解析、线程、超时这些容易在真机上
- * 出问题，但协议语义（方法分发、参数校验、错误码）必须能被单测覆盖。分开之后，
- * {@link BridgeServer} 只负责搬运字节，这里可以对着字符串断言。</p>
+ * 出问题，但协议语义（方法分发、参数校验、错误码、profile 过滤、确认令牌）必须
+ * 能被单测覆盖。分开之后 {@link BridgeServer} 只负责搬运字节。</p>
  *
  * <p>工具本身的数据由 {@link Tools} 提供——宿主要给什么就实现什么，
- * 协议层不关心它是读配置还是读日志。</p>
+ * 协议层不关心它是读配置还是读文件。</p>
  *
- * <p><b>只读</b>：这一版只暴露四个只读工具，没有任何会改配置/控制设备的能力，
- * 所以不需要确认令牌、幂等键与审计。加写操作必须先补这三样。</p>
+ * <h3>权限</h3>
+ *
+ * <p>每个工具声明自己属于哪个 {@link ToolProfile}。只读档（默认）只有
+ * status / config / logs / stats / prompt；记忆类与写类必须 {@code ?profile=full}。
+ * 小爱自动注册时用的是只读档——语音助手不该能改自己的配置。</p>
+ *
+ * <h3>写操作</h3>
+ *
+ * <p>所有写操作走 {@link WriteGate}：先签发确认令牌（带参数指纹），带令牌回来才
+ * 执行，并留审计。参数变了令牌就作废，防止「确认 A 却执行 B」。</p>
  */
 public final class McpBridge {
 
     public static final String SERVER_NAME = "xiaoi-plus";
 
-    /** 四个只读工具的数据来源。 */
+    // ------------------------------------------------------------- 工具名
+    public static final String T_STATUS = "xiaoai_status";
+    public static final String T_CONFIG = "xiaoai_config";
+    public static final String T_LOGS = "xiaoai_logs";
+    public static final String T_STATS = "xiaoai_stats";
+    public static final String T_PROMPT = "xiaoai_prompt";
+    public static final String T_MEMORY = "xiaoai_memory";
+
+    /** 工具的数据来源。 */
     public interface Tools {
         /** 核心 hook 是否完整生效（health 的 hooks= 字段）。 */
         boolean hooksActive();
+
+        /** 配置是否可写（health 的 prefs= 字段）。false 时配置写一律降级。 */
+        boolean prefsWritable();
 
         Map<String, Object> status();
 
@@ -38,36 +58,71 @@ public final class McpBridge {
         Map<String, Object> logs(int limit, long since);
 
         Map<String, Object> stats(int days);
+
+        /** 系统提示词现状（含注入命中次数）。 */
+        Map<String, Object> prompt();
+
+        /** 读记忆小节。 */
+        Map<String, Object> memoryRead(String file, String section, int limit);
+
+        /** 追加到记忆小节（幂等由实现保证）。 */
+        Map<String, Object> memoryAppend(String file, String section, String text);
+
+        /** 整体替换记忆小节。 */
+        Map<String, Object> memoryReplace(String file, String section, String text);
     }
 
-    /** initialize 返回的 instructions：告诉模型这组工具怎么用。 */
-    static final String INSTRUCTIONS =
-            "这是本机小米超级小爱（XiaoAI）的模块诊断接口，只读。"
-            + "先调 xiaoai_status 看模块是否生效、桥端口与已适配版本；"
-            + "xiaoai_config 看当前生效配置（端点/模型/提示词，密钥已脱敏）；"
-            + "xiaoai_logs 看最近运行日志（按 seq 增量拉取）；"
-            + "xiaoai_stats 看本桥被调用次数。"
-            + "所有工具都不会修改任何配置，也不会控制设备。";
+    /** 一个工具的静态定义。 */
+    private static final class Spec {
+        final String name;
+        final String description;
+        final boolean readonly;
+        final Map<String, Object> schema;
+
+        Spec(String name, String description, boolean readonly, Map<String, Object> schema) {
+            this.name = name;
+            this.description = description;
+            this.readonly = readonly;
+            this.schema = schema;
+        }
+    }
+
+    private static final List<Spec> SPECS = buildSpecs();
 
     private final Tools tools;
     private final StatsCounter stats;
     private final String token;
     private final String version;
+    private final WriteGate gate;
 
     public McpBridge(Tools tools, StatsCounter stats, String token, String version) {
+        this(tools, stats, new WriteGate(), token, version);
+    }
+
+    public McpBridge(Tools tools, StatsCounter stats, WriteGate gate, String token, String version) {
         if (tools == null) throw new IllegalArgumentException("tools 不能为空");
         this.tools = tools;
         this.stats = stats;
+        this.gate = gate == null ? new WriteGate() : gate;
         this.token = token == null ? "" : token;
         this.version = version == null ? "" : version;
+    }
+
+    // ------------------------------------------------------------- 入口
+
+    /** 只读档入口（测试与兼容用）。 */
+    public String handle(String body) {
+        return handle(body, ToolProfile.READONLY_PROFILE);
     }
 
     /**
      * 处理一条 JSON-RPC 2.0 请求。
      *
+     * @param profile 本次请求的档位（由 URL 的 {@code ?profile=} 决定）
      * @return 响应体；通知（没有 id）返回 {@code null}，调用方应回 202 空响应
      */
-    public String handle(String body) {
+    public String handle(String body, ToolProfile profile) {
+        ToolProfile p = profile == null ? ToolProfile.READONLY_PROFILE : profile;
         Object parsed;
         try {
             parsed = Json.read(body);
@@ -83,28 +138,31 @@ public final class McpBridge {
         if (method.length() == 0) {
             return error(id, -32600, "缺少 method");
         }
-        // 通知：不产生响应
         if (!req.containsKey("id")) {
             return null;
         }
         if ("initialize".equals(method)) {
-            return result(id, initializeResult());
+            return result(id, initializeResult(p));
         }
         if ("ping".equals(method)) {
             return result(id, Json.obj());
         }
         if ("tools/list".equals(method)) {
-            return result(id, toolsListResult());
+            return result(id, toolsListResult(p));
         }
         if ("tools/call".equals(method)) {
-            return callTool(id, req.get("params"));
+            return callTool(id, req.get("params"), p);
         }
         return error(id, -32601, "未知方法 " + method);
     }
 
-    /** 工具清单（给 /health 报数量用）。 */
-    public int toolCount() {
-        return 4;
+    /** 当前档位下的工具数（health 的 tools= 字段）。 */
+    public int toolCount(ToolProfile profile) {
+        int n = 0;
+        for (Spec s : SPECS) {
+            if (allowed(profile, s)) n++;
+        }
+        return n;
     }
 
     /** {@code GET /logs} 的响应体。不计入调用统计（统计只算 MCP tools/call）。 */
@@ -130,19 +188,27 @@ public final class McpBridge {
     }
 
     /** {@code GET /health} 的纯文本体。保持 k=v 短值，便于客户端正则解析。 */
-    public String healthString(int port) {
+    public String healthString(int port, ToolProfile profile) {
+        ToolProfile p = profile == null ? ToolProfile.READONLY_PROFILE : profile;
         return "ok"
                 + " port=" + port
                 + " auth=token"
-                + " tools=" + toolCount()
+                + " tools=" + toolCount(p)
+                + " profile=" + p.name()
                 + " agent=down"
                 + " hooks=" + (tools.hooksActive() ? "on" : "off")
+                + " prefs=" + (tools.prefsWritable() ? "rw" : "ro")
                 + " version=" + (version.length() == 0 ? "?" : version);
+    }
+
+    /** 审计快照（给 {@code xiaoai_status} 的完整档用）。 */
+    public WriteGate gate() {
+        return gate;
     }
 
     // ------------------------------------------------------------- 结果构造
 
-    private Map<String, Object> initializeResult() {
+    private Map<String, Object> initializeResult(ToolProfile profile) {
         Map<String, Object> r = Json.obj();
         r.put("protocolVersion", Contract.MCP_PROTOCOL);
         Map<String, Object> caps = Json.obj();
@@ -154,34 +220,31 @@ public final class McpBridge {
         info.put("name", SERVER_NAME);
         info.put("version", version.length() == 0 ? "0" : version);
         r.put("serverInfo", info);
-        r.put("instructions", INSTRUCTIONS);
+        r.put("instructions", profile.isFull() ? INSTRUCTIONS_FULL : INSTRUCTIONS_READONLY);
         return r;
     }
 
-    private Map<String, Object> toolsListResult() {
+    private Map<String, Object> toolsListResult(ToolProfile profile) {
         Map<String, Object> r = Json.obj();
         List<Object> list = Json.arr();
-        list.add(tool("xiaoai_status",
-                "探活：返回模块内核版本、hook 是否生效、能力桥端口、鉴权状态与已适配的小爱版本。"
-                        + "排查「模块到底装上了没」时第一个调它。",
-                schema()));
-        list.add(tool("xiaoai_config",
-                "读取当前生效配置：端点（只给 host）、API Key 是否已设置及长度、模型名、请求头标识、"
-                        + "提示词模式与长度。密钥永远不返回明文。",
-                schema()));
-        list.add(tool("xiaoai_logs",
-                "读取模块运行日志（进程内环形缓冲，最多保留 300 条）。"
-                        + "since 传上一次拿到的最大 seq 可增量拉取。",
-                logsSchema()));
-        list.add(tool("xiaoai_stats",
-                "能力桥自身的调用统计：按天聚合、按工具分桶。"
-                        + "注意这是「工具被调用次数」，不是小爱的模型请求次数。",
-                statsSchema()));
+        for (Spec s : SPECS) {
+            if (!allowed(profile, s)) continue;
+            Map<String, Object> t = Json.obj();
+            t.put("name", s.name);
+            t.put("description", s.description);
+            t.put("inputSchema", s.schema);
+            list.add(t);
+        }
         r.put("tools", list);
         return r;
     }
 
-    private String callTool(Object id, Object paramsObj) {
+    private boolean allowed(ToolProfile profile, Spec s) {
+        ToolProfile p = profile == null ? ToolProfile.READONLY_PROFILE : profile;
+        return s.readonly || p.isFull();
+    }
+
+    private String callTool(Object id, Object paramsObj, ToolProfile profile) {
         if (!(paramsObj instanceof Map)) {
             return error(id, -32602, "缺少 params 或类型不对");
         }
@@ -190,34 +253,158 @@ public final class McpBridge {
         if (name.length() == 0) {
             return error(id, -32602, "缺少工具名");
         }
+        Spec spec = find(name);
+        if (spec == null) {
+            return error(id, -32602, "未知工具 " + name);
+        }
+        if (!allowed(profile, spec)) {
+            return error(id, -32602, "工具 " + name + " 不在 " + profile.name()
+                    + " 档位内；需要 ?profile=" + ToolProfile.FULL);
+        }
         Map<?, ?> args = params.get("arguments") instanceof Map
                 ? (Map<?, ?>) params.get("arguments") : null;
 
-        Map<String, Object> data;
-        if ("xiaoai_status".equals(name)) {
-            data = tools.status();
-        } else if ("xiaoai_config".equals(name)) {
-            data = tools.config();
-        } else if ("xiaoai_logs".equals(name)) {
+        String response;
+        if (T_STATUS.equals(name)) {
+            response = toolOk(id, tools.status());
+        } else if (T_CONFIG.equals(name)) {
+            response = toolOk(id, tools.config());
+        } else if (T_LOGS.equals(name)) {
             int limit = (int) clamp(Json.optLong(args, "limit", Contract.LOGS_LIMIT_DEFAULT),
                     1, Contract.LOGS_LIMIT_MAX);
-            long since = Math.max(0L, Json.optLong(args, "since", 0L));
-            data = tools.logs(limit, since);
-        } else if ("xiaoai_stats".equals(name)) {
+            response = toolOk(id, tools.logs(limit, Math.max(0L, Json.optLong(args, "since", 0L))));
+        } else if (T_STATS.equals(name)) {
             int days = (int) clamp(Json.optLong(args, "days", Contract.STATS_DAYS_DEFAULT),
                     1, Contract.STATS_DAYS_MAX);
-            data = tools.stats(days);
+            response = toolOk(id, tools.stats(days));
+        } else if (T_PROMPT.equals(name)) {
+            response = toolOk(id, tools.prompt());
+        } else if (T_MEMORY.equals(name)) {
+            response = memory(id, args);
         } else {
-            return error(id, -32602, "未知工具 " + name);
+            return error(id, -32602, "工具未实现 " + name);
         }
-        if (stats != null) {
+        if (response != null && stats != null) {
             stats.record(name, System.currentTimeMillis());
         }
-        return result(id, toolResult(data));
+        return response;
     }
 
-    /** MCP 的 tools/call 结果：正文放在 content[0].text 里，内容是 JSON 串。 */
-    private static Map<String, Object> toolResult(Map<String, Object> data) {
+    // ------------------------------------------------------------- 记忆
+
+    private String memory(Object id, Map<?, ?> args) {
+        String file = MemoryDoc.normalizeFile(Json.optString(args, "file", "MEMORY"));
+        if (file == null) {
+            return error(id, -32602, "file 只能是 MEMORY 或 OUTLINE");
+        }
+        String op = Json.optString(args, "op", "get").trim().toLowerCase(java.util.Locale.ROOT);
+        String section = Json.optString(args, "section", "").trim();
+        if (section.length() > Contract.MEMORY_SECTION_MAX) {
+            return error(id, -32602, "小节名超过 " + Contract.MEMORY_SECTION_MAX + " 字");
+        }
+
+        if ("get".equals(op) || op.length() == 0) {
+            int limit = (int) clamp(
+                    Json.optLong(args, "limit", Contract.MEMORY_GET_LIMIT_DEFAULT),
+                    1, Contract.MEMORY_GET_LIMIT_MAX);
+            return toolOk(id, tools.memoryRead(file, section, limit));
+        }
+
+        boolean append = "append".equals(op);
+        if (!append && !"replace".equals(op)) {
+            return error(id, -32602, "op 只能是 get / append / replace");
+        }
+        if (section.length() == 0) {
+            return error(id, -32602, "写记忆必须指定 section");
+        }
+        String text = Json.optString(args, "text", "");
+        if (text.trim().length() == 0) {
+            return error(id, -32602, "text 不能为空");
+        }
+        int bytes = text.getBytes(StandardCharsets.UTF_8).length;
+        if (bytes > Contract.MEMORY_APPEND_MAX_BYTES) {
+            return error(id, -32602, "单次写入 " + bytes + " 字节，超过上限 "
+                    + Contract.MEMORY_APPEND_MAX_BYTES);
+        }
+
+        String action = append ? "memory.append" : "memory.replace";
+        String payload = file + "|" + section + "|" + text;
+        long now = System.currentTimeMillis();
+
+        String given = Json.optString(args, "confirmToken", "");
+        if (given.length() == 0) {
+            WriteGate.Ticket t = gate.issue(action, payload, now);
+            Map<String, Object> preview = Json.obj();
+            preview.put("file", file);
+            preview.put("section", section);
+            preview.put("op", op);
+            preview.put("bytes", bytes);
+            preview.put("chars", text.length());
+            return toolOk(id, confirmation(t, preview));
+        }
+        WriteGate.Ticket t = gate.redeem(given, action, payload, now);
+        if (t == null) {
+            return error(id, -32602,
+                    "确认令牌无效、已过期或参数已改变；请重新调用获取新令牌");
+        }
+        Map<String, Object> data = append
+                ? tools.memoryAppend(file, section, text)
+                : tools.memoryReplace(file, section, text);
+        boolean ok = !Boolean.FALSE.equals(data.get("ok"));
+        gate.audit(action, ok ? "executed" : "failed",
+                file + " / " + section + " / " + bytes + " 字节");
+        return toolOk(id, data);
+    }
+
+    private static Map<String, Object> confirmation(WriteGate.Ticket t, Map<String, Object> preview) {
+        Map<String, Object> m = Json.obj();
+        m.put("needsConfirmation", Boolean.TRUE);
+        m.put("confirmToken", t.token);
+        m.put("expiresInMs", Contract.CONFIRM_TTL_MS);
+        m.put("action", t.action);
+        m.put("preview", preview);
+        m.put("hint", "把 confirmToken 作为参数再调一次同一工具才会真正执行");
+        return m;
+    }
+
+    // ------------------------------------------------------------- 工具表
+
+    private static Spec find(String name) {
+        for (Spec s : SPECS) {
+            if (s.name.equals(name)) return s;
+        }
+        return null;
+    }
+
+    private static List<Spec> buildSpecs() {
+        List<Spec> list = new ArrayList<Spec>();
+        list.add(new Spec(T_STATUS,
+                "探活：返回模块内核版本、hook 是否生效、配置是否可写、能力桥端口、鉴权与已适配版本。"
+                        + "排查「模块到底装上了没」时第一个调它。",
+                true, emptySchema()));
+        list.add(new Spec(T_CONFIG,
+                "读取当前生效配置：端点（只给 host）、API Key 是否已设置及长度、模型名、请求头标识、"
+                        + "提示词模式与长度。密钥永不返回明文。",
+                true, emptySchema()));
+        list.add(new Spec(T_LOGS,
+                "读取模块运行日志（进程内环形缓冲，最多 300 条）。since 传上次的最大 seq 可增量拉取。",
+                true, logsSchema()));
+        list.add(new Spec(T_STATS,
+                "能力桥自身调用统计：按天聚合、按工具分桶。这是「工具被调用次数」，不是模型请求次数。",
+                true, statsSchema()));
+        list.add(new Spec(T_PROMPT,
+                "系统提示词现状：模式（append/replace）、正文、长度、占位符、已挂上的注入出口数、"
+                        + "实际注入命中次数与最近一次时间。修改提示词只能在手机 App 里做。",
+                true, emptySchema()));
+        list.add(new Spec(T_MEMORY,
+                "读写小爱的记忆文档（MEMORY.md 全文 / outline.md 摘要）。按 ## 小节操作："
+                        + "op=get 读、op=append 追加（同文字不重复写）、op=replace 整段替换。"
+                        + "写操作需要两步：先不带 confirmToken 调用拿令牌，再带令牌执行。",
+                false, memorySchema()));
+        return list;
+    }
+
+    private String toolOk(Object id, Map<String, Object> data) {
         Map<String, Object> r = Json.obj();
         List<Object> content = Json.arr();
         Map<String, Object> text = Json.obj();
@@ -226,7 +413,7 @@ public final class McpBridge {
         content.add(text);
         r.put("content", content);
         r.put("isError", Boolean.FALSE);
-        return r;
+        return result(id, r);
     }
 
     private static String result(Object id, Map<String, Object> result) {
@@ -248,16 +435,9 @@ public final class McpBridge {
         return Json.write(r);
     }
 
-    private static Map<String, Object> tool(String name, String description,
-                                            Map<String, Object> inputSchema) {
-        Map<String, Object> t = Json.obj();
-        t.put("name", name);
-        t.put("description", description);
-        t.put("inputSchema", inputSchema);
-        return t;
-    }
+    // ------------------------------------------------------------- schema
 
-    private static Map<String, Object> schema() {
+    private static Map<String, Object> emptySchema() {
         Map<String, Object> s = Json.obj();
         s.put("type", "object");
         s.put("properties", Json.obj());
@@ -265,7 +445,7 @@ public final class McpBridge {
     }
 
     private static Map<String, Object> logsSchema() {
-        Map<String, Object> s = schema();
+        Map<String, Object> s = emptySchema();
         Map<String, Object> props = Json.obj();
         props.put("limit", intProp(1, Contract.LOGS_LIMIT_MAX,
                 "条数上限，默认 " + Contract.LOGS_LIMIT_DEFAULT));
@@ -275,11 +455,29 @@ public final class McpBridge {
     }
 
     private static Map<String, Object> statsSchema() {
-        Map<String, Object> s = schema();
+        Map<String, Object> s = emptySchema();
         Map<String, Object> props = Json.obj();
         props.put("days", intProp(1, Contract.STATS_DAYS_MAX,
                 "统计天数，默认 " + Contract.STATS_DAYS_DEFAULT));
         s.put("properties", props);
+        return s;
+    }
+
+    private static Map<String, Object> memorySchema() {
+        Map<String, Object> s = emptySchema();
+        Map<String, Object> props = Json.obj();
+        props.put("file", enumProp("MEMORY=完整记忆（MEMORY.md），OUTLINE=注入用摘要（outline.md）",
+                "MEMORY", "OUTLINE"));
+        props.put("op", enumProp("get=读（默认），append=追加，replace=整段替换",
+                "get", "append", "replace"));
+        props.put("section", strProp("小节名，例如「基本信息」；op=get 时不填则返回小节列表"));
+        props.put("text", strProp("要写入的内容（append/replace 必填，上限 "
+                + Contract.MEMORY_APPEND_MAX_BYTES + " 字节）"));
+        props.put("limit", intProp(1, Contract.MEMORY_GET_LIMIT_MAX,
+                "op=get 时每个小节最多返回多少条，默认 " + Contract.MEMORY_GET_LIMIT_DEFAULT));
+        props.put("confirmToken", strProp("写操作的确认令牌（第一次调用返回，第二次带回）"));
+        s.put("properties", props);
+        s.put("required", Json.arr());
         return s;
     }
 
@@ -292,7 +490,39 @@ public final class McpBridge {
         return p;
     }
 
+    private static Map<String, Object> strProp(String desc) {
+        Map<String, Object> p = Json.obj();
+        p.put("type", "string");
+        p.put("description", desc);
+        return p;
+    }
+
+    private static Map<String, Object> enumProp(String desc, String... values) {
+        Map<String, Object> p = strProp(desc);
+        List<Object> list = Json.arr();
+        if (values != null) {
+            for (String v : values) list.add(v);
+        }
+        p.put("enum", list);
+        return p;
+    }
+
     private static long clamp(long v, long min, long max) {
         return v < min ? min : (v > max ? max : v);
     }
+
+    // ------------------------------------------------------------- 说明文案
+
+    static final String INSTRUCTIONS_READONLY =
+            "这是本机小米超级小爱（XiaoAI）的模块诊断接口，只读档。"
+            + "xiaoai_status 看模块是否生效与配置可否写入；xiaoai_config 看当前配置（密钥已脱敏）；"
+            + "xiaoai_logs 看运行日志；xiaoai_stats 看本桥调用次数；"
+            + "xiaoai_prompt 看系统提示词与注入命中情况。"
+            + "本档位不含任何写操作。";
+
+    static final String INSTRUCTIONS_FULL =
+            "这是本机小米超级小爱（XiaoAI）的模块接口，完整档（含写操作）。"
+            + "只读工具：xiaoai_status / xiaoai_config / xiaoai_logs / xiaoai_stats / xiaoai_prompt。"
+            + "记忆工具：xiaoai_memory 按小节读写 MEMORY.md 与 outline.md；写操作必须先拿确认令牌。"
+            + "端点与 API Key 只能在手机 App 内修改，本接口不提供。";
 }

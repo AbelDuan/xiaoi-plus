@@ -60,7 +60,7 @@ final class McpServerConfig {
 
         String next = enabled
                 ? InboundRegistration.upsert(current, InboundRegistration.NAME,
-                        "http://127.0.0.1:" + port + "/mcp", token)
+                        "http://127.0.0.1:" + port + InboundRegistration.READONLY_PATH, token)
                 : InboundRegistration.remove(current, InboundRegistration.NAME);
         if (next == null) {
             Bridge.log("mcp_servers.json 解析失败，未改动（" + current.length() + " 字符）");

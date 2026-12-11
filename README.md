@@ -118,27 +118,34 @@ Profile::new("8.2.81.10409", "模型重定向 / 视觉开关 / 请求头标识 /
 
 ---
 
-## v0.3 能力桥（8771 只读 MCP）
+## v0.3 能力桥（8771 MCP）
 
-模块在小爱进程内开 `127.0.0.1:8771`，暴露四个**只读**工具，并把自己注册进
-小爱的「个人 MCP 服务」列表：
+模块在小爱进程内开 `127.0.0.1:8771`，暴露工具并把自己注册进小爱的
+「个人 MCP 服务」列表：
 
-| 工具 | 作用 |
-|---|---|
-| `xiaoai_status` | 内核版本、hook 是否真正生效、桥端口、已适配版本 |
-| `xiaoai_config` | 当前配置（端点只给 host，密钥只给长度） |
-| `xiaoai_logs` | 进程内环形日志（最多 300 条，可按 `seq` 增量拉） |
-| `xiaoai_stats` | 桥的工具调用统计（按天、按工具） |
+| 工具 | 档位 | 作用 |
+|---|---|---|
+| `xiaoai_status` | 只读 | 内核版本、hook 是否真正生效、配置可否写入、桥端口、已适配版本 |
+| `xiaoai_config` | 只读 | 当前配置（端点只给 host，密钥只给长度） |
+| `xiaoai_logs` | 只读 | 进程内环形日志（最多 300 条，可按 `seq` 增量拉） |
+| `xiaoai_stats` | 只读 | 桥的工具调用统计（按天、按工具） |
+| `xiaoai_prompt` | 只读 | 系统提示词：模式 / 正文 / 占位符 / 出口数 / 注入命中次数 |
+| `xiaoai_memory` | 完整 | 按 `##` 小节读写 `MEMORY.md` 与 `outline.md`（写需两步确认） |
 
-四条设计约束：
+**档位**由 URL 的 `?profile=` 决定，默认只读；只有明确写 `full` 才给完整档。
+小爱注册时用显式只读档——语音助手不该能改自己的配置。
 
-- **只读**：不改配置、不控设备。加写操作必须先补确认令牌 / 幂等键 / 审计
+五条设计约束：
+
+- **默认最小权限**：URL 写错、参数漏传、别人抄错配置，失败方向都是「少给权限」
+- **写操作两步确认**：令牌带参数指纹，参数一变作废；一次性、60 秒过期、全程审计
 - **与重定向解耦**：`enabled=false` 时桥照样可用——诊断通道不能依赖被诊断的链路
 - **只绑回环**：不为了「方便」开 `0.0.0.0`；跨设备用 `adb forward tcp:19001 tcp:8771`
 - **自动注册**：写小爱 `files/mcp/mcp_servers.json`，只动自己那一条，坏 JSON 不动原文件
 
 细节见 [docs/bridge.md](docs/bridge.md)，真机证据见
-[docs/v0.3-verification.md](docs/v0.3-verification.md)。
+[docs/v0.3-verification.md](docs/v0.3-verification.md) 与
+[docs/v0.4-verification.md](docs/v0.4-verification.md)。
 
 ---
 
@@ -172,7 +179,7 @@ Gradle 会自动定位 `~/.cargo/bin/cargo.exe` 与 NDK 路径；换机器时改
 
 ```bash
 cargo test --manifest-path rust/Cargo.toml   # 39 项（Rust 内核）
-bash tests/run.sh                            # 219 项（Java 侧，含能力桥）
+bash tests/run.sh                            # 279 项（Java 侧，含能力桥与记忆）
 ```
 
 `tests/run.sh` 直接按源码编译 `sdk-protocol` + `sdk-client` + 能力桥纯逻辑 + 测试，

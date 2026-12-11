@@ -36,6 +36,14 @@ public final class InboundRegistration {
     /** 我们在小爱配置里的名字。改它等于让旧条目变成孤儿，别改。 */
     public static final String NAME = "xiaoi-plus";
 
+    /**
+     * 注册给小爱的路径：显式带只读档。
+     *
+     * <p>小爱是语音助手，不该有改配置/写记忆的权限。显式写出来而不是靠默认值，
+     * 是因为这个 URL 会被抄来抄去——写清楚意图，抄的人也不会抄错。</p>
+     */
+    public static final String READONLY_PATH = "/mcp?profile=readonly";
+
     private InboundRegistration() {}
 
     /**

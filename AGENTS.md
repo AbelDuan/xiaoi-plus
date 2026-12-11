@@ -19,7 +19,7 @@
 
 # 测试
 cargo test --manifest-path rust/Cargo.toml   # 39 项，Rust 内核
-bash tests/run.sh                            # 219 项，Java 侧（含能力桥）
+bash tests/run.sh                            # 279 项，Java 侧（含能力桥与记忆）
 ```
 
 ### SDK 模块的定位
@@ -127,6 +127,7 @@ tests            纯 JVM 断言（无 JUnit）
 - `docs/v0.2-verification.md` — v0.2 能力、静态核对与构建证据
 - `docs/bridge.md` — 能力桥（8771）端点、工具、注册机制、限制
 - `docs/v0.3-verification.md` — v0.3 占位符与能力桥真机证据
+- `docs/v0.4-verification.md` — v0.4 配置写入探针、profile 隔离、记忆读写证据
 
 ## 已知边界
 

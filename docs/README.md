@@ -2,13 +2,14 @@
 
 | 文档 | 内容 |
 |---|---|
-| [ROADMAP.md](ROADMAP.md) | 路线图：v0.2 / v0.3 现状、后续计划、已知风险 |
+| [ROADMAP.md](ROADMAP.md) | 路线图：v0.3 / v0.4 现状、后续计划、已知风险 |
 | [sdk.md](sdk.md) | SDK 使用手册：坐标、API、错误码、兼容约定 |
-| [bridge.md](bridge.md) | 能力桥（8771）：端点、四个只读工具、注册机制、限制 |
+| [bridge.md](bridge.md) | 能力桥（8771）：档位、工具、写闸门、注册机制、限制 |
 | [rust-integration.md](rust-integration.md) | Rust 内核集成：结构、JNI 坑、工具链安装 |
 | [v0.1-verification.md](v0.1-verification.md) | v0.1 真机验收记录与复现步骤 |
 | [v0.2-verification.md](v0.2-verification.md) | v0.2 能力、槽位核对、构建与测试证据 |
 | [v0.3-verification.md](v0.3-verification.md) | v0.3 提示词占位符与能力桥真机证据 |
+| [v0.4-verification.md](v0.4-verification.md) | v0.4 配置写入探针、profile 隔离、记忆读写证据 |
 
 ## 写作约定
 

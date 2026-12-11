@@ -102,7 +102,9 @@ public final class BridgeServer {
         Thread accept = new Thread(this::acceptLoop, "xiaoi-bridge-accept");
         accept.setDaemon(true);
         accept.start();
-        note("能力桥已监听 127.0.0.1:" + port + "（工具 " + bridge.toolCount() + " 个）");
+        note("能力桥已监听 127.0.0.1:" + port + "（只读档 "
+                + bridge.toolCount(ToolProfile.READONLY_PROFILE) + " 个工具，完整档 "
+                + bridge.toolCount(ToolProfile.FULL_PROFILE) + " 个）");
         return port;
     }
 
@@ -177,9 +179,12 @@ public final class BridgeServer {
         String path = q < 0 ? target : target.substring(0, q);
         Map<String, String> query = q < 0 ? new LinkedHashMap<String, String>()
                 : parseQuery(target.substring(q + 1));
+        // 档位由 URL 决定：默认只读，写类/记忆类必须显式 ?profile=full
+        ToolProfile profile = ToolProfile.parse(query.get("profile"));
 
         if ("/health".equals(path)) {
-            respond(socket, 200, "text/plain; charset=utf-8", bridge.healthString(port));
+            respond(socket, 200, "text/plain; charset=utf-8",
+                    bridge.healthString(port, profile));
             return;
         }
         if ("/logs".equals(path)) {
@@ -201,7 +206,7 @@ public final class BridgeServer {
                 respond(socket, 405, "text/plain; charset=utf-8", "method not allowed");
                 return;
             }
-            String body = bridge.handle(req.body);
+            String body = bridge.handle(req.body, profile);
             if (body == null) {
                 respond(socket, 202, "text/plain; charset=utf-8", "");
             } else {
