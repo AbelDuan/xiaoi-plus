@@ -17,7 +17,8 @@
 
 | 层 | 许可证 | 说明 |
 |---|---|---|
-| `:sdk-protocol` `:sdk-client` `:core` | **Apache-2.0** | 纯 JVM，可独立发布，可被第三方集成 |
+| `rust/xiaoi-core` `rust/xiaoi-jni` | **Apache-2.0** | 版本映射与决策，纯逻辑，无 Android 依赖 |
+| `:sdk-protocol` `:sdk-client` | **Apache-2.0** | 纯 JVM，可独立发布，可被第三方集成 |
 | `:hook` `:app` | **GPL-3.0** | Xposed 实现与设置界面 |
 
 ---
@@ -177,9 +178,24 @@ adb shell "am broadcast -a plus.xiaoi.DEBUG_SET_CONFIG -p plus.xiaoi.module --ez
 ## 尚未实现
 
 - [ ] 真实端点端到端验证（当前只验证了「会改写」）
-- [ ] 8.2.81 其余槽位核对（`SYSTEM_PROMPT` / `VISION` / `FACADE` 仍沿用 8.2.70）
-- [ ] 提示词注入、能力桥（v0.2+）
+- [ ] 图片理解（`Vision` 槽位）：第三方模型目前收不到图片
+- [ ] 提示词注入（`SystemPrompt` 槽位）
+- [ ] 8.2.81 其余槽位核对（当前只核对了 `Config`）
+- [ ] 能力桥（8771 端点，v0.3）
 - [ ] SDK 发布到 Maven Central / GitHub Packages（当前只发本地 `build/repo`）
+
+完整规划与依赖关系见 **[docs/ROADMAP.md](docs/ROADMAP.md)**。
+
+---
+
+## 文档
+
+| 文档 | 内容 |
+|---|---|
+| [docs/ROADMAP.md](docs/ROADMAP.md) | 路线图与已知风险 |
+| [docs/sdk.md](docs/sdk.md) | SDK 使用手册 |
+| [docs/rust-integration.md](docs/rust-integration.md) | Rust 内核集成与 JNI 踩坑 |
+| [docs/v0.1-verification.md](docs/v0.1-verification.md) | v0.1 真机验收记录 |
 
 ---
 

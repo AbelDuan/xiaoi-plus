@@ -26,9 +26,6 @@ rootProject.name = "xiaoi-sdk"
 include(":sdk-protocol")
 include(":sdk-client")
 
-// ---- 核心逻辑（Apache-2.0，纯 JVM；含版本映射与决策） ----
-include(":core")
-
 // ---- 宿主实现（GPL-3.0） ----
 include(":hook")   // libxposed API 102
 include(":app")    // 设置页 + 模块入口

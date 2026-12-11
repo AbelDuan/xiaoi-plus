@@ -10,7 +10,6 @@ java {
 dependencies {
     testImplementation(project(":sdk-protocol"))
     testImplementation(project(":sdk-client"))
-    testImplementation(project(":core"))
 }
 
 tasks.withType<JavaCompile>().configureEach {

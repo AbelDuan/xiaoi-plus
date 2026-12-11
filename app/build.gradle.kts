@@ -52,7 +52,6 @@ kotlin {
 dependencies {
     implementation(project(":sdk-protocol"))
     implementation(project(":sdk-client"))
-    implementation(project(":core"))
     // hook 必须打包进 APK：框架要从 APK 里加载它
     implementation(project(":hook"))
 
