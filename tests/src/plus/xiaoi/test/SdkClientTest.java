@@ -94,7 +94,7 @@ public final class SdkClientTest {
                     send(e, 401, "unauthorized");
                     return;
                 }
-                send(e, 200, "ok facade=true port=8771 auth=token tools=24 agent=ipc version=0.2.0");
+                send(e, 200, "ok facade=true port=8771 auth=token tools=24 agent=ipc hooks=on prefs=rw profile=full version=0.2.0");
             }
         });
 
@@ -210,6 +210,9 @@ public final class SdkClientTest {
             T.eq("health tools", Integer.valueOf(24), h.tools);
             T.eq("health agent", "ipc", h.agent);
             T.eq("health version", "0.2.0", h.version);
+            T.eq("health hooks", "on", h.hooks);
+            T.eq("health prefs", "rw", h.prefs);
+            T.eq("health profile", "full", h.profile);
             T.eq("health auth", "token", h.auth);
             T.eq("health device actions", Boolean.TRUE, h.deviceActionsAvailable());
             T.eq("deviceActionsAvailable 复用 health", Boolean.TRUE, b.deviceActionsAvailable());

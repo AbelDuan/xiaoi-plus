@@ -1,7 +1,7 @@
 # 分层架构
 
 > 2026-12-11 · 对应 `0.4.0-dev`
-> 代码总量：Java/Kotlin 5859 行 + Rust 986 行
+> 代码总量：Java/Kotlin 6661 行 + Rust 986 行
 
 分层的目的不是「看起来整齐」，而是**让变化落在该落的地方**：小爱升级改的是混淆名，
 改 `L1` 的映射表；协议演进改的是 `L0`；换 UI 只动 `L6`。任何一层出问题，不该牵连别的层。
@@ -104,9 +104,9 @@
 
 | 项 | 内容 |
 |---|---|
-| 职责 | 设置页：改配置、看版本、紧急停用 |
-| 关键类 | `MainActivity`（483 行，单页）· `XiaoiTheme`（M3 Expressive）· `ModuleApplication`（`XposedService` 绑定）· `EndpointProbe` · `DebugConfigReceiver`（仅 debug） |
-| 状态 | ⏳ 单页能用；日志/诊断/令牌/记忆浏览**未做** |
+| 职责 | 五页仪表盘：概览 / 配置 / 能力桥 / 日志 / 关于 |
+| 关键类 | `MainActivity`（外壳 + NavigationBar）· `ui/OverviewScreen` `ui/ConfigScreen` `ui/BridgeScreen` `ui/LogsScreen` `ui/AboutScreen` · `ui/BridgeRepo`（唯一数据入口）· `ui/Common`（语义色积木）· `XiaoiTheme`（M3 Expressive）· `ModuleApplication` · `ConfigRelay` · `DebugConfigReceiver` |
+| 状态 | ✅ 五页，Material 3 Expressive + 动态取色 + 边缘到边；数据全部来自能力桥 |
 | 约束 | Compose 必须是 Kotlin；平台/hook 层禁 Compose |
 
 ## L7 验证层
@@ -114,7 +114,7 @@
 | 形式 | 覆盖 |
 |---|---|
 | `cargo test`（39） | 映射表、策略边界、提示词合并与占位符 |
-| `bash tests/run.sh`（279） | 契约、配置解码、能力桥（含真实 socket）、记忆文档 |
+| `bash tests/run.sh`（317） | 契约、配置解码、能力桥（含真实 socket）、记忆文档、写 relay |
 | `docs/*-verification.md` | 真机证据：日志行、命令输出、md5 |
 | 真机脚本 | `adb` + `adb forward` + ADBKeyboard 注入中文 |
 

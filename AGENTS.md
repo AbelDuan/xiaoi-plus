@@ -19,7 +19,7 @@
 
 # 测试
 cargo test --manifest-path rust/Cargo.toml   # 39 项，Rust 内核
-bash tests/run.sh                            # 314 项，Java 侧（含能力桥、记忆与写 relay）
+bash tests/run.sh                            # 317 项，Java 侧（含能力桥、记忆与写 relay）
 ```
 
 ### SDK 模块的定位
@@ -50,7 +50,7 @@ sdk-client       McpClient / HttpTransport / ClientConfig（Apache-2.0，零第�
 rust/xiaoi-core   版本映射表 + 改写决策 + 提示词合并（纯逻辑，零依赖，cargo test）
 rust/xiaoi-jni    JNI 桥 → libxiaoi_jni.so（cdylib）
 hook             libxposed 实现 + NativeCore（调 Rust）+ 能力桥（8771 只读 MCP）
-app              Compose 设置页（Material 3 Expressive）
+app              Compose 设置页（Material 3 Expressive，五页：概览/配置/能力桥/日志/关于）
 tests            纯 JVM 断言（无 JUnit）
 ```
 
@@ -126,6 +126,7 @@ tests            纯 JVM 断言（无 JUnit）
 - `docs/v0.1-verification.md` — v0.1 真机验收结论
 - `docs/v0.2-verification.md` — v0.2 能力、静态核对与构建证据
 - `docs/architecture.md` — 分层（L0–L7）、依赖方向、能力矩阵；改代码前先看它
+- `docs/ui.md` — 界面五页、数据来源、设计约束
 - `docs/bridge.md` — 能力桥（8771）档位、工具、写闸门、注册机制、限制
 - `docs/v0.3-verification.md` — v0.3 占位符与能力桥真机证据
 - `docs/v0.4-verification.md` — v0.4 配置写入探针、profile 隔离、记忆读写证据

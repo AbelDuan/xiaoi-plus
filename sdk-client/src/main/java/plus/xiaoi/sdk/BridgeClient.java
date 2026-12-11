@@ -143,13 +143,19 @@ public final class BridgeClient {
         public final int tools;
         /** {@code ipc} = 设备动作可用；{@code down} = App 进程没起。 */
         public final String agent;
+        /** 核心 hook 是否真的装上了：{@code on} / {@code off}。 */
+        public final String hooks;
+        /** 配置能不能写：{@code rw} / {@code ro}（hook 侧通常是 ro）。 */
+        public final String prefs;
+        /** 本次请求的工具档位：{@code readonly} / {@code full}。 */
+        public final String profile;
         public final String version;
         /** 原始响应体，便于排查。 */
         public final String raw;
 
         private Health(boolean reachable, int code, String error, boolean facade, boolean cli,
-                       int port, String auth, int tools, String agent, String version,
-                       String raw) {
+                       int port, String auth, int tools, String agent, String hooks,
+                       String prefs, String profile, String version, String raw) {
             this.reachable = reachable;
             this.code = code;
             this.error = error == null ? "" : error;
@@ -159,12 +165,16 @@ public final class BridgeClient {
             this.auth = auth == null ? "" : auth;
             this.tools = tools;
             this.agent = agent == null ? "" : agent;
+            this.hooks = hooks == null ? "" : hooks;
+            this.prefs = prefs == null ? "" : prefs;
+            this.profile = profile == null ? "" : profile;
             this.version = version == null ? "" : version;
             this.raw = raw == null ? "" : raw;
         }
 
         static Health unreachable(int code, String error) {
-            return new Health(false, code, error, false, false, 0, "", 0, "", "", "");
+            return new Health(false, code, error, false, false, 0, "", 0,
+                    "", "", "", "", "", "");
         }
 
         static Health from(HttpTransport.Response r) {
@@ -175,7 +185,8 @@ public final class BridgeClient {
             Map<String, String> kv = parseKeyValue(r.body);
             return new Health(true, r.code, "", bool(kv.get("facade")), bool(kv.get("cli")),
                     intOf(kv.get("port")), kv.get("auth"), intOf(kv.get("tools")),
-                    kv.get("agent"), kv.get("version"), r.body);
+                    kv.get("agent"), kv.get("hooks"), kv.get("prefs"), kv.get("profile"),
+                    kv.get("version"), r.body);
         }
 
         /** 设备动作是否可用（App 进程在线）。 */

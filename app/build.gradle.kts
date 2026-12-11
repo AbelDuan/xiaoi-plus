@@ -19,8 +19,8 @@ android {
         applicationId = "plus.xiaoi.module"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "0.4.0-dev"
+        versionCode = 6
+        versionName = "1.0.0"
     }
 
     buildFeatures {
@@ -57,6 +57,7 @@ dependencies {
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons.core)
     implementation(libs.compose.runtime)
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui)

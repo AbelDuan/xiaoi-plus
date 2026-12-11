@@ -3,10 +3,10 @@
 > 给小爱换个模型 —— 用 **libxposed modern API (102)** 重写的版本。
 > 旧版（legacy API）见 [xiaoi-plus](https://github.com/xuanyuanluoxue/xiaoi-plus)。
 
-**当前状态：v0.2（模型重定向 + 图片理解 + 请求头标识 + 提示词注入）。**
-v0.1 已在真机验证 hook 安装与实际改写；v0.2 已通过构建、单元测试与真机
-hook 运行验证（视觉、标识、提示词三类日志均实际出现）。验收记录见
-[docs/v0.2-verification.md](docs/v0.2-verification.md)。
+**当前状态：APK 1.0** —— 模型重定向 + 图片理解 + 请求头标识 + 提示词注入（含占位符）
+\+ 能力桥（8771 只读 MCP，7 个工具）+ App 侧写 relay + 五页 Material 3 界面。
+小爱真机验证包括：hook 实际改写、提示词注入命中、小爱主动调用我们的工具、
+热切换模型无需重启。证据见 `docs/v0.1`–`v0.4-verification.md`。
 
 ---
 
@@ -150,6 +150,23 @@ Profile::new("8.2.81.10409", "模型重定向 / 视觉开关 / 请求头标识 /
 
 ---
 
+## 界面（Material 3 Expressive）
+
+五个页面，全部基于 M3 语义色 + 动态取色 + Expressive 动效 + 边缘到边：
+
+| 页面 | 回答什么 | 数据来源 |
+|---|---|---|
+| 概览 | 现在什么状态（hook / 配置 / 提示词 / 工具数） | 能力桥 `/health` + 两个只读工具 |
+| 配置 | 端点、密钥、模型、标识、提示词 | 直接读写 `RemotePreferences` |
+| 能力桥 | 开关、令牌、端口、档位与工具清单 | `/health` + `tools/list` |
+| 日志 | 刚才发生了什么（可自动刷新） | `/logs` |
+| 关于 | 版本、已适配的小爱版本、许可 | 内核 + `PackageManager` |
+
+界面和外部客户端用的是**同一套 HTTP 接口**——所以「界面正常」本身就是桥可用的一条证据。
+不可用时显示原因与跳转，不显示假数据。细节见 [docs/ui.md](docs/ui.md)。
+
+---
+
 ## 构建
 
 ```bash
@@ -180,7 +197,7 @@ Gradle 会自动定位 `~/.cargo/bin/cargo.exe` 与 NDK 路径；换机器时改
 
 ```bash
 cargo test --manifest-path rust/Cargo.toml   # 39 项（Rust 内核）
-bash tests/run.sh                            # 314 项（Java 侧，含能力桥、记忆与写 relay）
+bash tests/run.sh                            # 317 项（Java 侧，含能力桥、记忆与写 relay）
 ```
 
 `tests/run.sh` 直接按源码编译 `sdk-protocol` + `sdk-client` + 能力桥纯逻辑 + 测试，

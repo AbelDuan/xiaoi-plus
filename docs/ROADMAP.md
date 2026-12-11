@@ -1,8 +1,8 @@
 # 路线图
 
-> 2026-12-11 更新 · 对应 `0.4.0-dev`（v0.3 完成，v0.4 进行中）
+> 2026-12-11 更新 · 对应 `1.0.0`（APK 1.0：五页界面 + 7 个工具）
 
-## 当前状态：v0.4 进行中（提示词/记忆工具 + profile 隔离已通；配置写等 App relay）
+## 当前状态：APK 1.0（五页界面 + 7 个工具 + 写 relay + 热切换）
 
 v0.1 的模型重定向链路保持不变，v0.2 在同一条安装流程上追加三个能力：
 
@@ -26,7 +26,7 @@ v0.1 的模型重定向链路保持不变，v0.2 在同一条安装流程上追�
 | **8.2.81 全槽位核对** | 32 个 dex 方法表扫描：Config=`sm.a`（含 getBaseUrl / getApiKey / getModel / getModelProviderId / getSystemPrompt）、Vision=`sm.f#getSupportsVision`、RequestBuilder/LlmClient=`qm.i` / `qm.j`（buildOpenAIRequest / buildResponsesRequest / streamCompletion）、Facade / AgentDefinition / CliService 类名均在；提示词四个出口均在 |
 | **v0.2 可构建** | `./gradlew :app:assembleDebug` → `BUILD SUCCESSFUL`，APK 内含新 `.so` 符号（`nativeSupportsVision` 等 6 个） |
 | **Rust 单元测试** | `cargo test` → 39 项通过（xiaoi-core 35 + xiaoi-jni 4） |
-| **Java 侧断言** | `bash tests/run.sh` → 314 项通过（Contract 33 + ConfigPort 41 + Bridge 148 + MemoryDoc 32 + SdkClient 60） |
+| **Java 侧断言** | `bash tests/run.sh` → 317 项通过（Contract 33 + ConfigPort 41 + Bridge 148 + MemoryDoc 32 + SdkClient 63） |
 | **SDK 可被引用** | 本仓库 `:sdk-protocol:publish` → `build/repo`，独立消费者项目解析通过 |
 | **v0.2 真机安装** | 3 个小爱进程日志 `内核=ok v0.2.0`、`hook 已生效 3/3 + 视觉=on 标识=on 提示词=5 处` |
 | **视觉 hook 实际触发** | `视觉开关已改写 getSupportsVision=true` |
@@ -122,7 +122,7 @@ v0.1 的模型重定向链路保持不变，v0.2 在同一条安装流程上追�
 | `xiaoai_memory` 写 | ✅ | 两步确认 + 审计 + 幂等；真机写入后已按备份还原（md5 一致） |
 | 写闸门 `WriteGate` | ✅ | 参数指纹 / 一次性 / 60s TTL / 审计 |
 | `xiaoai_switch_model` | ✅ | App 侧 relay（8772）落盘 + 热更新；真机日志 `生效 MODEL = model-B` |
-| App 界面 | ⏳ 下一步 | SDK 先稳定，UI 跟着工具面走 |
+| App 界面 | ✅ | 五页（概览/配置/能力桥/日志/关于），Material 3 Expressive，边缘到边 |
 
 ### v0.4 剩余（按依赖排序）
 
