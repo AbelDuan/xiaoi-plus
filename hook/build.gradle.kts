@@ -130,6 +130,8 @@ dependencies {
     api(project(":sdk-protocol"))
     // 写 relay 客户端复用 SDK 的 HttpTransport（已测、带超时、零依赖）
     implementation(project(":sdk-client"))
+    // SDK 的宿主适配层：配置文件（ConfigStore / XiaoiConfig）与角色协商
+    implementation(project(":sdk-xiaoi"))
 
     // 只在编译期可见：框架在运行时注入实现，绝不能打包进 APK。
     compileOnly(libs.libxposed.api)

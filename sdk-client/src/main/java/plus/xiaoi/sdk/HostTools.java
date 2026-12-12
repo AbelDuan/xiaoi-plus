@@ -127,11 +127,46 @@ public final class HostTools {
 
     // ------------------------------------------------------------- 写配置
 
-    /** 热切换模型（走 App 侧 relay，立即生效）。 */
+    /** 热切换模型（走配置写入，立即生效）。 */
     public McpClient.Result switchModel(String model) {
         Map<String, Object> args = Json.obj();
         args.put(ToolCatalog.ARG_MODEL, model == null ? "" : model);
         return call(ToolCatalog.SWITCH_MODEL, args);
+    }
+
+    /**
+     * 写配置（完整字段，0.3.1 起）。
+     *
+     * <p>能力桥的 {@code xiaoai_switch_model} 从「只换模型」扩展成「写配置」：
+     * 传哪些字段就改哪些，没传的不动。写类工具只在 {@code full} 档存在，
+     * 并且会走两步确认（先拿令牌再重放）——与记忆写同一套闸门。</p>
+     *
+     * <p>可用键见 {@link ToolCatalog}：{@code model} / {@code endpoint} / {@code apiKey} /
+     * {@code enabled} / {@code marker} / {@code vision} / {@code forceUnsupported} /
+     * {@code promptText} / {@code promptMode} / {@code bridge} / {@code token}。</p>
+     */
+    public McpClient.Result writeConfig(Map<String, Object> fields) {
+        if (fields == null || fields.isEmpty()) {
+            return McpClient.Result.failure(0, "没有要写入的字段", null);
+        }
+        Map<String, Object> args = Json.obj();
+        for (Map.Entry<String, Object> e : fields.entrySet()) {
+            args.put(e.getKey(), e.getValue());
+        }
+
+        McpClient.Result first = call(ToolCatalog.SWITCH_MODEL, args);
+        if (!first.ok) return first;
+
+        Map<String, Object> payload = first.toolPayload();
+        if (payload == null) return first;
+
+        Object token = payload.get(ToolCatalog.ARG_CONFIRM);
+        if (!(token instanceof String) || ((String) token).length() == 0) {
+            return first;
+        }
+        Map<String, Object> confirmed = new LinkedHashMap<String, Object>(args);
+        confirmed.put(ToolCatalog.ARG_CONFIRM, token);
+        return call(ToolCatalog.SWITCH_MODEL, confirmed);
     }
 
     // ------------------------------------------------------------- 内部

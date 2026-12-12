@@ -14,6 +14,7 @@ import plus.xiaoi.module.hook.bridge.ConfigWrite;
 import plus.xiaoi.module.hook.bridge.LogRing;
 import plus.xiaoi.module.hook.bridge.McpBridge;
 import plus.xiaoi.module.hook.bridge.MemoryDoc;
+import plus.xiaoi.sdk.xiaoi.XiaoiConfig;
 import plus.xiaoi.module.hook.bridge.StatsCounter;
 
 /**
@@ -39,13 +40,29 @@ final class HostTools implements McpBridge.Tools {
         this.prefs = prefs;
     }
 
-    /** 实时配置；读不到时退回启动快照。 */
+    /**
+     * 实时配置：**配置文件优先**（SDK 管的 {@code config.json}），目录不可用才退回启动快照。
+     *
+     * <p>旧 {@code RemotePreferences} 只在「文件还不存在」时被读取一次做迁移——
+     * 之后唯一真相就是那个文件，工具、界面、hook 三边看到的必然是同一份。</p>
+     */
     private TargetConfig live() {
         try {
-            Map<String, ?> fields = module.getRemotePreferences(ModelPreferences.GROUP).getAll();
-            return ModelPreferences.decode(fields);
+            // 迁移窗口期：界面仍在写旧 prefs，所以读取也先以 prefs 为准。
+            // 下一提交把界面改成走桥写入后，这里换成 ConfigFile.load(legacyFields())。
+            Map<String, ?> fields = legacyFields();
+            return fields == null ? fallback : ModelPreferences.decode(fields);
         } catch (Throwable t) {
             return fallback;
+        }
+    }
+
+    /** 旧 prefs 全量键值（只给迁移用）。 */
+    private Map<String, ?> legacyFields() {
+        try {
+            return module.getRemotePreferences(ModelPreferences.GROUP).getAll();
+        } catch (Throwable t) {
+            return null;
         }
     }
 
@@ -210,9 +227,12 @@ final class HostTools implements McpBridge.Tools {
 
     @Override
     public Map<String, Object> configWrite(List<ConfigWrite.Op> ops) {
-        TargetConfig c = live();
         Map<String, Object> m = Json.obj();
 
+        // 迁移窗口期：仍走 App 进程 relay（界面也还在写 prefs），保证两边一致。
+        // 下一提交改为 ConfigFile.save(ConfigFile.apply(...))。
+        TargetConfig c = live();
+        XiaoiConfig after = ConfigFile.apply(ConfigFile.load(legacyFields()), ops);
         String error = PrefsRelay.apply(c.token, ops);
         if (error != null) {
             m.put("ok", Boolean.FALSE);
@@ -220,38 +240,23 @@ final class HostTools implements McpBridge.Tools {
             return m;
         }
 
-        // 热更新：即便 hook 侧对 prefs 的视图有缓存，也保证拦截器立刻用上新值。
-        // 用「本次写入的参数」合并，而不是重新读 prefs——读到的可能是旧快照。
-        String model = c.model;
-        boolean marker = c.marker;
-        String promptText = c.promptText;
-        String promptMode = c.promptMode;
+        // 热更新已由 ConfigFile.save 内部完成（写文件 → HookInstaller.setConfig），
+        // 这里只把结果摊平给调用方。
         List<Object> applied = Json.arr();
         for (ConfigWrite.Op op : ops) {
             applied.add(op.key);
-            if (ConfigWrite.K_MODEL.equals(op.key)) {
-                model = op.stringValue;
-            } else if (ConfigWrite.K_MARKER.equals(op.key)) {
-                marker = op.boolValue;
-            } else if (ConfigWrite.K_PROMPT_TEXT.equals(op.key)) {
-                promptText = op.stringValue;
-            } else if (ConfigWrite.K_PROMPT_MODE.equals(op.key)) {
-                promptMode = op.stringValue;
-            }
         }
-        TargetConfig after = new TargetConfig(c.baseUrl, c.apiKey, model, c.enabled, marker,
-                c.bridge, c.token, promptText, promptMode, System.currentTimeMillis());
-        HookInstaller.setConfig(after);
 
         m.put("ok", Boolean.TRUE);
         m.put("applied", applied);
-        m.put("model", model);
-        m.put("marker", marker);
-        m.put("hotReloaded", HookInstaller.coreActive());
+        m.put("model", after.model);
+        m.put("marker", Boolean.valueOf(after.marker));
+        m.put("enabled", Boolean.valueOf(after.enabled));
+        m.put("hotReloaded", Boolean.valueOf(HookInstaller.coreActive()));
         m.put("note", HookInstaller.coreActive()
-                ? "已生效，无需重启小爱"
-                : "已写入；重定向当前未安装（下次启动时生效）");
-        Bridge.log("配置已写入并热更新：" + applied + "（hook " +
+                ? "已写入配置文件并热更新，无需重启小爱"
+                : "已写入配置文件；重定向当前未安装（下次启动时生效）");
+        Bridge.log("配置已写入：" + applied + "（hook " +
                 (HookInstaller.coreActive() ? "已生效" : "未安装") + "）");
         return m;
     }

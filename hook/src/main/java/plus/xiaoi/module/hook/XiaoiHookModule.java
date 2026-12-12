@@ -65,6 +65,19 @@ public final class XiaoiHookModule extends XposedModule {
         return new File("/data/local/tmp");
     }
 
+    /** 当前安装的小爱版本（从宿主 Context 读，避免依赖保存时的快照）。 */
+    private String installedVersion() {
+        try {
+            Class<?> at = Class.forName("android.app.ActivityThread");
+            Object app = at.getMethod("currentApplication").invoke(null);
+            if (!(app instanceof android.content.Context)) return "";
+            android.content.Context ctx = (android.content.Context) app;
+            return ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
     private String safeVersion() {
         try {
             return NativeCore.version();
@@ -84,6 +97,8 @@ public final class XiaoiHookModule extends XposedModule {
             }
 
             Map<String, ?> fields = getRemotePreferences(ModelPreferences.GROUP).getAll();
+            // 迁移窗口期：界面仍写旧 prefs，所以启动时也以 prefs 为准。
+            // 下一提交（界面改走桥写入）再换成 ConfigFile.load(fields)。
             TargetConfig config = ModelPreferences.decode(fields);
 
             // 能力桥独立于模型重定向：先起桥，让「重定向坏掉」时仍有诊断通道。
@@ -105,35 +120,26 @@ public final class XiaoiHookModule extends XposedModule {
             // 例外是用户显式打开的手动模式（FORCE_UNSUPPORTED）：那时用最新一条已适配
             // 的映射去尝试——小版本升级常常不改混淆名（8.2.90 就是），名字真变了的话
             // 各槽位会各自失败并逐条记日志，不会乱 hook。
-            String apk = param.getApplicationInfo().sourceDir;
-            Object savedVersion = fields.get(ModelPreferences.TARGET_VERSION);
+            // 版本直接取「当前安装的小爱」，不再依赖保存时的快照（快照会过期，
+            // 而这个判断的目的本来就是「现在这版适配吗」）。
+            String installed = installedVersion();
             boolean force = Boolean.TRUE.equals(fields.get(ModelPreferences.FORCE_UNSUPPORTED));
 
-            String version = savedVersion instanceof String
-                    ? NativeCore.safeEnsureVersion((String) savedVersion) : "";
+            String version = installed == null ? "" : NativeCore.safeEnsureVersion(installed);
             if (version.length() == 0 && force) {
                 version = NativeCore.safeNewestVersion();
                 if (version.length() > 0) {
-                    log(Log.WARN, "目标版本 " + savedVersion + " 未适配，手动模式：按 "
+                    log(Log.WARN, "目标版本 " + installed + " 未适配，手动模式：按 "
                             + version + " 的映射尝试");
                 }
             }
             if (version.length() == 0) {
-                log(Log.WARN, "目标版本未知（期望 " + savedVersion
-                        + "），请重开设置页确认版本后重新保存；"
+                log(Log.WARN, "目标版本 " + installed + " 不在映射表里；"
                         + "如要强制尝试，在设置页打开「未适配版本手动安装」");
                 return;
             }
 
-            boolean apkOk = apk != null && apk.equals(fields.get(ModelPreferences.TARGET_APK));
-            if (!apkOk && !force) {
-                log(Log.WARN, "APK 已更新（期望 " + fields.get(ModelPreferences.TARGET_APK)
-                        + "，实际 " + apk + "），请重开设置页确认版本后重新保存");
-                return;
-            }
-            if (!apkOk) {
-                log(Log.WARN, "APK 与保存时不符，手动模式继续尝试（映射可能已过期）");
-            }
+
 
             log(Log.INFO, "目标版本 " + version + "，开始安装"
                     + (force && !NativeCore.safeIsSupported(version) ? "（手动模式）" : ""));

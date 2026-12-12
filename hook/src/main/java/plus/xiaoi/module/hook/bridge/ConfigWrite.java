@@ -41,6 +41,27 @@ public final class ConfigWrite {
     public static final String K_PROMPT_TEXT = "prompt_text";
     public static final String K_PROMPT_MODE = "prompt_mode";
 
+    // ---- 敏感键（0.3.1 起允许，但只有 full 档 / 本机可信调用方能写）----
+    /** 端点。写它等于决定「对话发到谁那儿」，只允许可信方改。 */
+    public static final String K_BASE_URL = "base_url";
+    /** API Key。 */
+    public static final String K_API_KEY = "api_key";
+    /** 重定向总开关。 */
+    public static final String K_ENABLED = "enabled";
+    /** 视觉开关。 */
+    public static final String K_VISION = "vision";
+    /** 未适配版本手动安装。 */
+    public static final String K_FORCE = "force_unsupported";
+    /** 能力桥开关。 */
+    public static final String K_BRIDGE = "bridge";
+    /** 访问令牌。 */
+    public static final String K_TOKEN = "token";
+
+    /** 敏感键集合：只读/远程调用方一律拒绝，full 档本机调用方才放行。 */
+    private static final java.util.Set<String> SENSITIVE = new java.util.LinkedHashSet<String>(
+            java.util.Arrays.asList(K_BASE_URL, K_API_KEY, K_ENABLED, K_VISION, K_FORCE,
+                    K_BRIDGE, K_TOKEN));
+
     /** 一次写操作。{@code stringValue == null} 表示布尔型。 */
     public static final class Op {
         public final String key;
@@ -87,11 +108,6 @@ public final class ConfigWrite {
 
     private static Map<String, String> deniedMap() {
         Map<String, String> m = new LinkedHashMap<String, String>();
-        m.put("base_url", "端点只能在手机 App 内修改");
-        m.put("api_key", "API Key 只能在手机 App 内修改");
-        m.put("enabled", "总开关只能在手机 App 内修改（远程能关掉它就等于能锁死你）");
-        m.put("bridge", "能力桥开关只能在手机 App 内修改");
-        m.put("token", "访问令牌只能在手机 App 内修改");
         m.put("target_version", "版本绑定只能在手机 App 内修改");
         m.put("target_apk", "版本绑定只能在手机 App 内修改");
         return m;
@@ -119,7 +135,23 @@ public final class ConfigWrite {
      * <p>工具调用路径也走这里：MCP 的参数结构与 relay 的请求体是同一套语义，
      * 复用同一个校验函数，才不会出现「relay 拒了、工具却放行」的不一致。</p>
      */
+    public static Plan parse(String body, boolean allowSensitive) {
+        Object parsed;
+        try {
+            parsed = Json.read(body);
+        } catch (Throwable t) {
+            return Plan.fail("请求体不是合法 JSON");
+        }
+        if (!(parsed instanceof Map)) return Plan.fail("请求体必须是 JSON 对象");
+        return parseObject((Map<?, ?>) parsed, allowSensitive);
+    }
+
+    /** 兼容旧调用方：不允许敏感键。 */
     public static Plan parseObject(Map<?, ?> root) {
+        return parseObject(root, false);
+    }
+
+    public static Plan parseObject(Map<?, ?> root, boolean allowSensitive) {
         List<Object> raw = new ArrayList<Object>();
         Object ops = root.get("ops");
         if (ops instanceof List) {
@@ -138,6 +170,9 @@ public final class ConfigWrite {
             if (key.length() == 0) return Plan.fail("缺少 key");
             String lower = key.toLowerCase(Locale.ROOT);
             if (DENIED.containsKey(lower)) return Plan.fail(DENIED.get(lower));
+            if (!allowSensitive && SENSITIVE.contains(lower)) {
+                return Plan.fail(sensitiveReason(lower));
+            }
 
             Object value = m.get("value");
             Op op = build(lower, value);
@@ -147,6 +182,18 @@ public final class ConfigWrite {
             byKey.put(lower, op);
         }
         return new Plan(true, null, new ArrayList<Op>(byKey.values()));
+    }
+
+    /** 敏感键在「非本机可信调用方」下的拒绝文案（保留旧口径，界面/测试都认它）。 */
+    private static String sensitiveReason(String key) {
+        if (K_BASE_URL.equals(key)) return "端点只能在手机 App 内修改";
+        if (K_API_KEY.equals(key)) return "API Key 只能在手机 App 内修改";
+        if (K_ENABLED.equals(key)) return "总开关只能在手机 App 内修改（远程能关掉它就等于能锁死你）";
+        if (K_BRIDGE.equals(key)) return "能力桥开关只能在手机 App 内修改";
+        if (K_TOKEN.equals(key)) return "访问令牌只能在手机 App 内修改";
+        if (K_VISION.equals(key)) return "视觉开关只能在手机 App 内修改";
+        if (K_FORCE.equals(key)) return "手动安装开关只能在手机 App 内修改";
+        return key + " 只能在手机 App 内修改";
     }
 
     private static Op build(String key, Object value) {
@@ -173,6 +220,35 @@ public final class ConfigWrite {
             if (!"append".equals(v) && !"replace".equals(v)) return null;
             return new Op(key, v, false);
         }
+        if (K_BASE_URL.equals(key)) {
+            String v = asString(value);
+            if (v == null) return null;
+            v = v.trim();
+            // 允许清空（关闭重定向时端点可以留空），非空则必须是合法 https 端点
+            if (v.length() > 0 && plus.xiaoi.sdk.xiaoi.XiaoiConfig.checkBaseUrl(v) != null) {
+                return null;
+            }
+            return new Op(key, v, false);
+        }
+        if (K_API_KEY.equals(key)) {
+            String v = asString(value);
+            if (v == null) return null;
+            v = v.trim();
+            if (v.length() > 512) return null;
+            return new Op(key, v, false);
+        }
+        if (K_TOKEN.equals(key)) {
+            String v = asString(value);
+            if (v == null) return null;
+            v = v.trim();
+            if (v.length() > 256) return null;
+            return new Op(key, v, false);
+        }
+        if (K_ENABLED.equals(key) || K_VISION.equals(key)
+                || K_FORCE.equals(key) || K_BRIDGE.equals(key)) {
+            Boolean b = asBool(value);
+            return b == null ? null : new Op(key, null, b);
+        }
         return null;
     }
 
@@ -181,6 +257,11 @@ public final class ConfigWrite {
         if (K_MARKER.equals(key)) return "marker 必须是布尔值";
         if (K_PROMPT_TEXT.equals(key)) return "prompt_text 必须是字符串且不超过 " + Contract.PROMPT_TEXT_MAX + " 字";
         if (K_PROMPT_MODE.equals(key)) return "prompt_mode 只能是 append 或 replace";
+        if (K_BASE_URL.equals(key)) return "base_url 必须是 https 且不含账号/参数/锚点";
+        if (K_API_KEY.equals(key)) return "api_key 必须是字符串且不超过 512 字";
+        if (K_TOKEN.equals(key)) return "token 必须是字符串且不超过 256 字";
+        if (K_ENABLED.equals(key) || K_VISION.equals(key)
+                || K_FORCE.equals(key) || K_BRIDGE.equals(key)) return key + " 必须是布尔值";
         return "不允许写这个键：" + key;
     }
 

@@ -389,6 +389,30 @@ public final class McpBridge {
             if (Json.has(args, "promptMode")) {
                 ops.add(op(ConfigWrite.K_PROMPT_MODE, Json.optString(args, "promptMode", "")));
             }
+            // 0.3.1：从「只换模型」扩展成「写配置」。敏感项只有本机 full 档能写，
+            // 见 ConfigWrite 里的 SENSITIVE 与 allowSensitive。
+            if (Json.has(args, "endpoint")) {
+                ops.add(op(ConfigWrite.K_BASE_URL, Json.optString(args, "endpoint", "")));
+            }
+            if (Json.has(args, "apiKey")) {
+                ops.add(op(ConfigWrite.K_API_KEY, Json.optString(args, "apiKey", "")));
+            }
+            if (Json.has(args, "token")) {
+                ops.add(op(ConfigWrite.K_TOKEN, Json.optString(args, "token", "")));
+            }
+            if (Json.has(args, "enabled")) {
+                ops.add(boolOp(ConfigWrite.K_ENABLED, Json.optBoolean(args, "enabled", false)));
+            }
+            if (Json.has(args, "vision")) {
+                ops.add(boolOp(ConfigWrite.K_VISION, Json.optBoolean(args, "vision", true)));
+            }
+            if (Json.has(args, "forceUnsupported")) {
+                ops.add(boolOp(ConfigWrite.K_FORCE,
+                        Json.optBoolean(args, "forceUnsupported", false)));
+            }
+            if (Json.has(args, "bridge")) {
+                ops.add(boolOp(ConfigWrite.K_BRIDGE, Json.optBoolean(args, "bridge", false)));
+            }
         }
         if (ops.isEmpty()) {
             return error(id, -32602,
@@ -396,7 +420,8 @@ public final class McpBridge {
         }
 
         req.put("ops", ops);
-        ConfigWrite.Plan plan = ConfigWrite.parseObject(req);
+        // full 档 = 本机可信调用方：允许写端点/密钥/开关/令牌
+        ConfigWrite.Plan plan = ConfigWrite.parseObject(req, true);
         if (!plan.ok) {
             return error(id, -32602, plan.error);
         }
@@ -425,6 +450,13 @@ public final class McpBridge {
         boolean ok = !Boolean.FALSE.equals(data.get("ok"));
         gate.audit(action, ok ? "executed" : "failed", payload);
         return toolOk(id, data);
+    }
+
+    private static Map<String, Object> boolOp(String key, boolean value) {
+        Map<String, Object> row = Json.obj();
+        row.put("key", key);
+        row.put("value", Boolean.valueOf(value));
+        return row;
     }
 
     private static Map<String, Object> op(String key, String value) {
