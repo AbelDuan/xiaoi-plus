@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
 import plus.xiaoi.module.Json;
+import plus.xiaoi.module.core.ToolCatalog;
 
 /**
  * MCP JSON-RPC 2.0 客户端（纯 JVM，零依赖）。
@@ -54,29 +55,53 @@ public final class McpClient {
         return call("ping", null);
     }
 
-    /** {@code tools/list}：返回 {@code tools} 数组。 */
+    /** {@code tools/list}：返回 {@code tools} 数组（服务端默认档位）。 */
     public Result toolsList() {
-        return call("tools/list", null);
+        return toolsList(null);
     }
 
     /**
-     * {@code tools/call}。
+     * {@code tools/list}（指定档位）。
+     *
+     * @param profile {@code readonly} / {@code full}；null 或空串用服务端默认（只读）
+     */
+    public Result toolsList(String profile) {
+        return call("tools/list", null, profile);
+    }
+
+    /**
+     * {@code tools/call}（服务端默认档位）。
      *
      * @param tool 工具名
      * @param args 参数对象；null 视为空对象
      */
     public Result toolsCall(String tool, Map<String, Object> args) {
+        return toolsCall(tool, args, null);
+    }
+
+    /**
+     * {@code tools/call}（指定档位）。
+     *
+     * <p>写类工具（记忆写、热切换模型）只在 {@code full} 档存在，用默认档调用会拿到
+     * 「工具不存在」——所以写操作必须显式传 {@code ToolCatalog.PROFILE_FULL}。</p>
+     */
+    public Result toolsCall(String tool, Map<String, Object> args, String profile) {
         if (tool == null || tool.trim().length() == 0) {
             return Result.failure(0, "missing tool name", null);
         }
         Map<String, Object> params = Json.obj();
         params.put("name", tool.trim());
         params.put("arguments", args == null ? Json.obj() : args);
-        return call("tools/call", params);
+        return call("tools/call", params, profile);
     }
 
     /** {@code tools/call} 的字符串参数重载；参数不是合法 JSON 对象时返回失败。 */
     public Result toolsCall(String tool, String argsJson) {
+        return toolsCall(tool, argsJson, null);
+    }
+
+    /** {@code tools/call} 的字符串参数重载（指定档位）。 */
+    public Result toolsCall(String tool, String argsJson, String profile) {
         Object v;
         try {
             v = Json.read(argsJson == null || argsJson.trim().length() == 0 ? "{}" : argsJson);
@@ -88,7 +113,7 @@ public final class McpClient {
         }
         @SuppressWarnings("unchecked")
         Map<String, Object> m = (Map<String, Object>) v;
-        return toolsCall(tool, m);
+        return toolsCall(tool, m, profile);
     }
 
     // ------------------------------------------------------------- 传输
@@ -101,6 +126,15 @@ public final class McpClient {
      * （负数），便于区分「协议错误」与「HTTP 错误」（正数）。</p>
      */
     public Result call(String method, Map<String, Object> params) {
+        return call(method, params, null);
+    }
+
+    /**
+     * 发一条 JSON-RPC 请求（指定档位）。
+     *
+     * @param profile {@code readonly} / {@code full}；null 或空串走 {@code /mcp}
+     */
+    public Result call(String method, Map<String, Object> params, String profile) {
         if (method == null || method.trim().length() == 0) {
             return Result.failure(0, "missing method", null);
         }
@@ -111,7 +145,7 @@ public final class McpClient {
         req.put("method", method.trim());
         if (params != null) req.put("params", params);
 
-        HttpTransport.Response r = http.postJson("/mcp", Json.write(req));
+        HttpTransport.Response r = http.postJson(ToolCatalog.mcpPath(profile), Json.write(req));
         if (r.unreachable()) {
             return Result.failure(0, "unreachable: " + r.body, null);
         }
@@ -181,6 +215,34 @@ public final class McpClient {
         /** 取 {@code result} 里的一个字符串字段。 */
         public String str(String key) {
             return result == null ? "" : Json.optString(result, key, "");
+        }
+
+        /**
+         * 把工具结果里的 {@code content[0].text} 解析成 JSON 对象。
+         *
+         * <p>能力桥的工具统一把结构化结果放在 MCP content 的第一段文本里，
+         * 调用方几乎总是想直接拿那个对象。解析失败、不是对象、没有 content 时返回 null，
+         * 不抛异常（与整个客户端「不抛」的约定一致）。</p>
+         */
+        public Map<String, Object> toolPayload() {
+            if (result == null) return null;
+            Object content = result.get("content");
+            if (!(content instanceof java.util.List)) return null;
+            java.util.List<?> list = (java.util.List<?>) content;
+            if (list.isEmpty()) return null;
+            Object first = list.get(0);
+            if (!(first instanceof Map)) return null;
+            Object text = ((Map<?, ?>) first).get("text");
+            if (!(text instanceof String)) return null;
+            try {
+                Object parsed = Json.read((String) text);
+                if (!(parsed instanceof Map)) return null;
+                @SuppressWarnings("unchecked")
+                Map<String, Object> m = (Map<String, Object>) parsed;
+                return m;
+            } catch (Throwable t) {
+                return null;
+            }
         }
 
         @Override

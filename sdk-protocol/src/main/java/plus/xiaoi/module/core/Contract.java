@@ -52,6 +52,11 @@ public final class Contract {
     //
     // 以下为宿主工具的取值上限。客户端可用它们在本地预校验，
     // 避免把明显超限的参数发到手机再被拒。
+    //
+    // ⚠️ 分组说明：本段里**只有 MEMORY_* / PROMPT_TEXT_MAX / MODEL_MAX / LOGS_* / STATS_*
+    // 有对应实现**（见 ToolCatalog）。SUBMIT/ASK/NOTIFY/TODO 属于重写前的完整计划，
+    // 目前没有任何工具实现它们——保留这些常量是为了将来新增工具时不必改签名，
+    // 但**不要据此假设工具存在**。
 
     /** 提交给小爱的一句话上限（字符）。 */
     public static final int SUBMIT_TEXT_MAX = 4000;
@@ -122,7 +127,7 @@ public final class Contract {
 
     /** 确认令牌有效期；响应里的 expiresInMs 必须等于这个值。 */
     public static final long CONFIRM_TTL_MS = 60_000L;
-    /** 幂等键有效期。 */
+    /** 幂等键有效期。（预留：当前没有任何写工具使用幂等键） */
     public static final long IDEMPOTENCY_TTL_MS = 24L * 60L * 60L * 1000L;
     /** 代问默认超时。 */
     public static final long ASK_TIMEOUT_DEFAULT_MS = 120_000L;

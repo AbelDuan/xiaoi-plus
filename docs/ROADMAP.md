@@ -171,9 +171,11 @@ v0.1 的模型重定向链路保持不变，v0.2 在同一条安装流程上追�
 | Maven Central / GitHub Packages | ❌ 需要签名密钥与 groupId 验证 |
 | API 稳定性承诺 | `1.0.0` 起冻结 |
 | 集成文档 | ✅ `docs/sdk.md` |
-| `McpClient` 暴露 `?profile=full` | ❌ 目前 `toolsCall` 没有 profile 参数，第三方只能调只读工具（App 内部是自己拼 URL） |
-| `Contract` 里未实现的常量 | ⚠️ `ASK_*` / `NOTIFY_*` / `TODO_*` / `OFFICIAL_MEMORY_*` / `MEMORY_LIVE_*` / `MEMORY_SYNC_*` / `AUDIT_*` / `IDEMPOTENCY_TTL_MS` 暂无对应工具，属悬空契约 |
-| `sdkVersion` | 0.2.0；`FORCE_UNSUPPORTED` 这类 API 追加后未 bump |
+| `McpClient` 暴露 `?profile=full` | ✅ 0.3.0：`toolsCall` / `toolsList` / `call` 均可传档位 |
+| `HostTools`（7 个工具的强类型封装） | ✅ 0.3.0：App 界面已改成调它，第三方同样可用（写类自动选 full 档 + 代做两步确认） |
+| `ToolCatalog`（工具名/参数/档位唯一来源） | ✅ 0.3.0 |
+| `Contract` 里未实现的常量 | ⚠️ 已在源码里标「预留」，工具实现后再逐个去掉标记 |
+| `sdkVersion` | 0.3.0（纯新增，不破坏 0.2.0 调用方） |
 
 ---
 

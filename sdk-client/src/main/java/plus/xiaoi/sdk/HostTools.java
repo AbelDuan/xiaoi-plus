@@ -1,0 +1,191 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+package plus.xiaoi.sdk;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import plus.xiaoi.module.Json;
+import plus.xiaoi.module.core.Contract;
+import plus.xiaoi.module.core.ToolCatalog;
+
+/**
+ * 能力桥工具的强类型封装（7 个工具，纯 JVM，零依赖）。
+ *
+ * <p>为什么要这一层：{@link McpClient} 只认「方法名 + 参数对象」，调用方要自己拼
+ * 工具名、参数名、档位（写类工具只在 {@code full} 档存在）、还要自己从
+ * {@code content[0].text} 里把 JSON 抠出来。这些全是协议细节，不该让每个调用方重写一遍
+ * ——App 的界面与第三方客户端现在共用这一层。</p>
+ *
+ * <p>约定：</p>
+ * <ul>
+ *   <li>所有方法返回 {@link McpClient.Result}，<b>不抛异常</b>；结构化结果用
+ *       {@code result.toolPayload()} 取。</li>
+ *   <li>读类工具走服务端默认档；写类工具（记忆写、热切换模型）自动走
+ *       {@link ToolCatalog#PROFILE_FULL}。</li>
+ *   <li>{@code memoryAppend} / {@code memoryReplace} <b>内部完成两步确认</b>：先拿
+ *       confirmToken，再带令牌重放。服务端的闸门照旧生效，客户端只是代持令牌。</li>
+ * </ul>
+ */
+public final class HostTools {
+
+    private final McpClient mcp;
+    private final String prefix;
+
+    public HostTools(McpClient mcp) {
+        this(mcp, "");
+    }
+
+    /**
+     * @param mcp    MCP 客户端
+     * @param prefix 工具名前缀（含分隔符，如 {@code "xiaoi__"}）；空串表示不加
+     */
+    public HostTools(McpClient mcp, String prefix) {
+        if (mcp == null) throw new IllegalArgumentException("mcp 不能为空");
+        this.mcp = mcp;
+        this.prefix = prefix == null ? "" : prefix;
+    }
+
+    /** 便捷构造：{@code http://host:port}。 */
+    public static HostTools of(String host, int port, String token) {
+        return new HostTools(McpClient.of(host, port, token));
+    }
+
+    /** 本机默认端点（8771）。 */
+    public static HostTools loopback(String token) {
+        return of("127.0.0.1", Contract.BRIDGE_PORT, token);
+    }
+
+    public McpClient mcp() {
+        return mcp;
+    }
+
+    /** 加上前缀后的实际工具名。 */
+    public String toolName(String tool) {
+        return ToolCatalog.withPrefix(prefix, tool);
+    }
+
+    // ------------------------------------------------------------- 只读
+
+    /** 运行状态：hook 是否安装、可写否、端口、内核版本、适配列表。 */
+    public McpClient.Result status() {
+        return call(ToolCatalog.STATUS, null);
+    }
+
+    /** 当前配置摘要（端点只给 host、密钥只给长度）。 */
+    public McpClient.Result config() {
+        return call(ToolCatalog.CONFIG, null);
+    }
+
+    /** 日志环。{@code limit <= 0} 用服务端默认，{@code since <= 0} 表示从头。 */
+    public McpClient.Result logs(int limit, long since) {
+        Map<String, Object> args = Json.obj();
+        if (limit > 0) args.put(ToolCatalog.ARG_LIMIT, Integer.valueOf(limit));
+        if (since > 0) args.put(ToolCatalog.ARG_SINCE, Long.valueOf(since));
+        return call(ToolCatalog.LOGS, args);
+    }
+
+    /** 用量统计。{@code days <= 0} 用服务端默认。 */
+    public McpClient.Result stats(int days) {
+        Map<String, Object> args = Json.obj();
+        if (days > 0) args.put(ToolCatalog.ARG_DAYS, Integer.valueOf(days));
+        return call(ToolCatalog.STATS, args);
+    }
+
+    /** 提示词：模式/正文长度/占位符/出口数/注入命中次数。 */
+    public McpClient.Result prompt() {
+        return call(ToolCatalog.PROMPT, null);
+    }
+
+    /** 工具清单。{@code profile} 为空时用服务端默认档。 */
+    public McpClient.Result toolsList(String profile) {
+        return mcp.toolsList(profile);
+    }
+
+    // ------------------------------------------------------------- 记忆
+    //
+    // 读也在 full 档：桥只在 full 档暴露 xiaoai_memory（只读档刻意不含记忆）。
+
+    /** 概览：小节列表 + 每节前几条。 */
+    public McpClient.Result memoryOverview(String file) {
+        return memory(file, "", 0);
+    }
+
+    /** 单节全文。{@code limit <= 0} 用服务端默认。 */
+    public McpClient.Result memorySection(String file, String section, int limit) {
+        return memory(file, section, limit);
+    }
+
+    /** 追加到小节末尾（同段文字已存在时服务端不会重复写）。 */
+    public McpClient.Result memoryAppend(String file, String section, String text) {
+        return writeMemory(ToolCatalog.OP_APPEND, file, section, text);
+    }
+
+    /** 整段替换该小节（不可撤销）。 */
+    public McpClient.Result memoryReplace(String file, String section, String text) {
+        return writeMemory(ToolCatalog.OP_REPLACE, file, section, text);
+    }
+
+    // ------------------------------------------------------------- 写配置
+
+    /** 热切换模型（走 App 侧 relay，立即生效）。 */
+    public McpClient.Result switchModel(String model) {
+        Map<String, Object> args = Json.obj();
+        args.put(ToolCatalog.ARG_MODEL, model == null ? "" : model);
+        return call(ToolCatalog.SWITCH_MODEL, args);
+    }
+
+    // ------------------------------------------------------------- 内部
+
+    private McpClient.Result call(String tool, Map<String, Object> args) {
+        return mcp.toolsCall(toolName(tool), args, profileFor(tool));
+    }
+
+    /** 只读档里没有的工具一律走 full（写类工具只在 full 暴露）。 */
+    private static String profileFor(String tool) {
+        return ToolCatalog.READONLY.contains(tool) ? null : ToolCatalog.PROFILE_FULL;
+    }
+
+    private McpClient.Result memory(String file, String section, int limit) {
+        Map<String, Object> args = Json.obj();
+        args.put(ToolCatalog.ARG_OP, ToolCatalog.OP_GET);
+        args.put(ToolCatalog.ARG_FILE, normalizeFile(file));
+        if (section != null && section.length() > 0) {
+            args.put(ToolCatalog.ARG_SECTION, section);
+        }
+        if (limit > 0) args.put(ToolCatalog.ARG_LIMIT, Integer.valueOf(limit));
+        return call(ToolCatalog.MEMORY, args);
+    }
+
+    private McpClient.Result writeMemory(String op, String file, String section, String text) {
+        Map<String, Object> args = Json.obj();
+        args.put(ToolCatalog.ARG_OP, op);
+        args.put(ToolCatalog.ARG_FILE, normalizeFile(file));
+        args.put(ToolCatalog.ARG_SECTION, section == null ? "" : section);
+        args.put(ToolCatalog.ARG_TEXT, text == null ? "" : text);
+
+        McpClient.Result first = call(ToolCatalog.MEMORY, args);
+        if (!first.ok) return first;
+
+        Map<String, Object> payload = first.toolPayload();
+        if (payload == null) return first;
+
+        Object token = payload.get(ToolCatalog.ARG_CONFIRM);
+        if (!(token instanceof String) || ((String) token).length() == 0) {
+            // 服务端没要求二次确认：要么直接执行了，要么返回了业务错误，都在 payload 里
+            return first;
+        }
+
+        Map<String, Object> confirmed = new LinkedHashMap<String, Object>(args);
+        confirmed.put(ToolCatalog.ARG_CONFIRM, token);
+        return call(ToolCatalog.MEMORY, confirmed);
+    }
+
+    private static String normalizeFile(String file) {
+        return file == null || file.length() == 0 ? ToolCatalog.FILE_MEMORY : file;
+    }
+
+    @Override
+    public String toString() {
+        return "HostTools(" + mcp + (prefix.length() == 0 ? "" : ", prefix=" + prefix) + ")";
+    }
+}

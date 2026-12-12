@@ -1,13 +1,13 @@
 # SDK 使用手册
 
-> 2026-12-11 · 对应 `0.2.0`
+> 2026-12-12 · 对应 `0.3.0`（纯新增：`HostTools`、工具档位、`toolPayload()`、`ToolCatalog`）
 
 两个可发布模块，都走 **Apache-2.0**、纯 JVM、零第三方依赖：
 
 | 坐标 | 内容 | 体积 |
 |---|---|---|
-| `plus.xiaoi:xiaoi-sdk-protocol:0.2.0` | 契约常量、配置端口、JSON、MCP 报文类型 | ~30 KB |
-| `plus.xiaoi:xiaoi-sdk-client:0.2.0` | MCP JSON-RPC 客户端（含协议层） | ~10 KB |
+| `plus.xiaoi:xiaoi-sdk-protocol:0.3.0` | 契约常量、`ToolCatalog`（工具名/参数/档位）、配置端口、JSON、错误目录 | ~32 KB |
+| `plus.xiaoi:xiaoi-sdk-client:0.3.0` | MCP JSON-RPC 客户端 + `HostTools`（7 个工具的强类型封装） | ~14 KB |
 
 `xiaoi-sdk-client` 传递依赖 `xiaoi-sdk-protocol`，所以只用客户端时引一个就够。
 
@@ -36,12 +36,13 @@ dependencies {
 
 ## 客户端 API
 
-两个类，按「通用 / 宿主专属」分开：
+三个类，按「通用 / 宿主专属 / 工具封装」分开：
 
 | 类 | 用途 |
 |---|---|
-| `McpClient` | **通用 MCP**（JSON-RPC 2.0），任何兼容端点都能用 |
+| `McpClient` | **通用 MCP**（JSON-RPC 2.0），任何兼容端点都能用；支持工具档位（`?profile=`） |
 | `BridgeClient` | 在通用之上加**本项目的宿主端点**：`/health`、`/logs`、`/stats`，以及「工具名列表」「设备动作是否可用」 |
+| `HostTools` | **7 个能力桥工具**的强类型封装，写类自动走 full 档并代做两步确认 |
 
 ### 最小用法
 
@@ -74,9 +75,31 @@ McpClient.Result call = b.mcp().toolsCall("xiaoai_status", "{}");
 |---|---|---|
 | `initialize()` | `initialize` | 协议握手，返回 `protocolVersion` |
 | `ping()` | `ping` | 探活 |
-| `toolsList()` | `tools/list` | 返回 `tools` 数组 |
-| `toolsCall(name, Map)` / `toolsCall(name, json)` | `tools/call` | 执行工具 |
-| `call(method, params)` | 任意 | 原始调用，返回含 `raw` 的 `Result` |
+| `toolsList()` / `toolsList(profile)` | `tools/list` | 返回 `tools` 数组；传 `ToolCatalog.PROFILE_FULL` 走完整档 |
+| `toolsCall(name, Map)` / `toolsCall(name, json)` / `…(…, profile)` | `tools/call` | 执行工具；写类工具只在 `full` 档存在 |
+| `call(method, params)` / `call(…, profile)` | 任意 | 原始调用，返回含 `raw` 的 `Result` |
+| `Result.toolPayload()` | — | 把 `content[0].text` 解析成 JSON 对象（失败返回 null，不抛异常） |
+
+### `HostTools`（7 个工具，0.3.0 新增）
+
+```java
+HostTools t = HostTools.loopback(token);          // 或 HostTools.of(host, port, token)
+
+McpClient.Result s = t.status();                  // 只读档
+Map<String, Object> data = s.toolPayload();       // {"hooksActive":true,...}
+
+t.logs(80, 0);                                    // limit / since
+t.memoryOverview("MEMORY");                       // 小节列表 + 每节预览
+t.memorySection("MEMORY", "基本信息", 200);        // 单节全文
+t.memoryAppend("MEMORY", "基本信息", "- 一行");     // 内部两步确认（full 档）
+t.memoryReplace("MEMORY", "基本信息", "- 整段");
+t.switchModel("deepseek-chat");                   // 走 App 侧 relay，立即生效
+```
+
+- 名字、参数、档位都在 `ToolCatalog`（`sdk-protocol`）里，不要在调用方手写字符串。
+- 写类工具需要 `?profile=full`：`HostTools` 自动选档，直接用 `McpClient` 时必须显式传。
+- 记忆写是**两步确认**：先拿 `confirmToken`，再带令牌重放。`HostTools` 已代做，服务端闸门照旧生效。
+- 工具名前缀（小爱注册时会加 `服务名__`）：`new HostTools(mcp, "svc__")` 或 `ToolCatalog.withPrefix`。
 
 ### `BridgeClient`（宿主专属）
 

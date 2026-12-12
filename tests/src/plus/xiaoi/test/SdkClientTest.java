@@ -9,10 +9,13 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import plus.xiaoi.module.Json;
+import plus.xiaoi.module.core.ToolCatalog;
 import plus.xiaoi.sdk.BridgeClient;
+import plus.xiaoi.sdk.HostTools;
 import plus.xiaoi.sdk.HttpTransport;
 import plus.xiaoi.sdk.McpClient;
 
@@ -29,12 +32,16 @@ public final class SdkClientTest {
     public static int run() throws Exception {
         final AtomicReference<String> lastAuth = new AtomicReference<String>();
         final AtomicReference<String> lastBody = new AtomicReference<String>();
+        final AtomicReference<String> lastPath = new AtomicReference<String>();
+        final AtomicInteger memoryCalls = new AtomicInteger();
 
         HttpServer srv = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
 
         srv.createContext("/mcp", new HttpHandler() {
             public void handle(HttpExchange e) {
                 lastAuth.set(e.getRequestHeaders().getFirst("Authorization"));
+                String q = e.getRequestURI().getQuery();
+                lastPath.set(e.getRequestURI().getPath() + (q == null ? "" : "?" + q));
                 String req = new String(readAll(e), StandardCharsets.UTF_8);
                 lastBody.set(req);
 
@@ -65,6 +72,16 @@ public final class SdkClientTest {
                     if ("xiaoai_status".equals(tool)) {
                         send(e, 200, result(id, "{\"content\":[{\"type\":\"text\","
                                 + "\"text\":\"facade=true\"}],\"isError\":false}"));
+                        return;
+                    }
+                    if ("xiaoai_memory".equals(tool)) {
+                        memoryCalls.incrementAndGet();
+                        Map<?, ?> args = params == null || !(params.get("arguments") instanceof Map)
+                                ? null : (Map<?, ?>) params.get("arguments");
+                        boolean confirmed = args != null && args.get("confirmToken") != null;
+                        String payload = confirmed ? "{\"ok\":true}" : "{\"confirmToken\":\"ct-1\"}";
+                        send(e, 200, result(id, "{\"content\":[{\"type\":\"text\",\"text\":"
+                                + Json.write(payload) + "}],\"isError\":false}"));
                         return;
                     }
                     if ("boom".equals(tool)) {
@@ -168,6 +185,32 @@ public final class SdkClientTest {
 
             McpClient.Result noMethod = c.call("", null);
             T.eq("空方法名本地拒绝", Boolean.FALSE, noMethod.ok);
+
+            // ------------------------------------------------------ 档位 / toolPayload / HostTools
+            T.eq("mcpPath 默认", "/mcp", ToolCatalog.mcpPath(null));
+            T.eq("mcpPath full", "/mcp?profile=full", ToolCatalog.mcpPath("full"));
+
+            c.toolsCall("xiaoai_status", "{}", ToolCatalog.PROFILE_FULL);
+            T.ok("full 档 tools/call 带 ?profile=full", lastPath.get().contains("?profile=full"));
+            c.toolsList(ToolCatalog.PROFILE_FULL);
+            T.ok("full 档 tools/list 带 ?profile=full", lastPath.get().contains("?profile=full"));
+
+            McpClient.Result mem = c.toolsCall("xiaoai_memory", "{}");
+            T.eq("toolPayload 解析 content 文本", "ct-1",
+                    (String) mem.toolPayload().get("confirmToken"));
+            T.eq("非 JSON 的 content → toolPayload 为 null", null, call.toolPayload());
+
+            memoryCalls.set(0);
+            HostTools ht = new HostTools(c);
+            McpClient.Result append = ht.memoryAppend("MEMORY", "A", "- 一行");
+            T.eq("memoryAppend ok", Boolean.TRUE, append.ok);
+            T.eq("两步确认共调两次", Integer.valueOf(2), memoryCalls.get());
+            T.eq("第二步返回 ok=true", Boolean.TRUE, append.toolPayload().get("ok"));
+
+            T.eq("只读档工数", Integer.valueOf(5), ToolCatalog.READONLY.size());
+            T.eq("写类额外工数", Integer.valueOf(2), ToolCatalog.WRITE_EXTRA.size());
+            T.eq("工具前缀", "svc__xiaoai_status",
+                    ToolCatalog.withPrefix("svc__", ToolCatalog.STATUS));
 
             // ------------------------------------------------------ 连接失败
             McpClient dead = McpClient.of("127.0.0.1", 1, "t");
