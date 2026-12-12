@@ -25,8 +25,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import plus.xiaoi.module.RootShell
+import plus.xiaoi.module.core.SdkInfo
 import plus.xiaoi.module.core.config.ConfigProvider
-import plus.xiaoi.module.hook.NativeCore
 
 /**
  * 设置（二级页）。
@@ -62,14 +62,12 @@ fun SettingsScreen(
     // 组合期只读状态——首次进页面时这条最容易把主线程拖出 100ms。
     var targetVersion by remember { mutableStateOf("…") }
     var rootManager by remember { mutableStateOf<String?>(null) }
-    var coreVersion by remember { mutableStateOf("…") }
 
     LaunchedEffect(Unit) {
         root = RootShell.check()
     }
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
-            coreVersion = NativeCore.version().ifEmpty { "未加载" }
             rootManager = RootShell.manager(context)
             targetVersion = runCatching {
                 context.packageManager
@@ -170,7 +168,8 @@ fun SettingsScreen(
 
         SectionLabel("本模块")
         RowGroup {
-            InfoCard(0, 2, "Rust 内核", coreVersion)
+            // 引擎版本只有 SDK 一个（内核随 SDK 发版），不再单列 Rust 内核版本
+            InfoCard(0, 2, "SDK 版本", SdkInfo.VERSION)
             InfoCard(1, 2, "配置服务", if (prefs == null) "未连接" else "已连接")
         }
     }

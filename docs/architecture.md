@@ -25,6 +25,26 @@
 
 依赖方向**只能向下**：L6 可以用 L5/L3，L2 只能用 L1/L0。反向依赖视为设计错误。
 
+## 版本：对外只有一个（SDK 版本）
+
+**SDK 就是引擎，不是「一堆工具类」。** 协议（L0）、内核（L1）、传输与治理（L3/L4）
+一起发一个版本号，就是 `gradle.properties` 的 `sdkVersion`（`SdkInfo.VERSION`）；
+Rust crate 自己的 `version`（当前 0.2.0）只是构建产物内部的实现细节，**不作为对外版本**。
+所以界面只显示「SDK 版本」一行，别再单列「Rust 内核版本」——那会让用户以为有两个东西要升级。
+
+- 想确认内核到底在不在：看「已适配的小爱版本」列表能不能读出来，或导出报告里的
+  `coreVersion` / `coreError`（诊断信息，不进界面主字段）。
+- 服务端（`xiaoai_status`）仍会如实返回 `coreVersion`，那是给排障用的，不是版本号。
+
+**APP 是壳**：界面只做交互与展示，配置与工具调用全部经由 SDK
+（`BridgeRepo` → `sdk-client.HostTools` / `McpClient`），不自己拼 HTTP、不自己解析 JSON。
+
+> **遗留（P4 要清）**：`ModuleApplication` / `AboutScreen`（映射表） / `Exporter` /
+> `ModelCard` / `DebugConfigReceiver` 仍直接 `import plus.xiaoi.module.hook.NativeCore`
+> 来读内核版本与映射表——那是 JNI，属于 hook 层。彻底「APP 仅与 SDK 交互」需要把这块
+> 下沉成 `sdk-native`（P4），或者改成向能力桥要 `xiaoai_status`。目前它只读、不出网，
+> 所以先记在这里，不假装已经完成。
+
 ---
 
 ## L0 契约层（SDK，可独立发布）
@@ -45,7 +65,7 @@
 | 职责 | 「什么版本对应什么混淆名」「该不该改写」「提示词怎么合并、占位符怎么渲染」 |
 | 关键类 | `version.rs`（3 个 Profile + 提示词出口表）· `policy.rs` · `prompt.rs`（merge + render）· `xiaoi-jni/lib.rs`（JNI 边界） |
 | 输入 → 输出 | 版本名 / 布尔 / 字符串 → 类名 / 布尔 / 改写值 / 新字符串 |
-| 状态 | ✅ 986 行，39 项 cargo test |
+| 状态 | ✅ 986 行，40 项 cargo test |
 | 能单测吗 | ✅ 纯函数，秒级验证 |
 | 变化原因 | 小爱发版（**只有这一层该改**） |
 
@@ -107,14 +127,14 @@
 |---|---|
 | 职责 | 五页仪表盘：概览 / 配置 / 能力桥 / 日志 / 关于 |
 | 关键类 | `MainActivity`（外壳 + NavigationBar）· `ui/OverviewScreen` `ui/ConfigScreen` `ui/BridgeScreen` `ui/LogsScreen` `ui/AboutScreen` · `ui/BridgeRepo`（唯一数据入口）· `ui/Common`（语义色积木）· `XiaoiTheme`（M3 Expressive）· `ModuleApplication` · `DebugConfigReceiver`（debug 构建，走同一写入入口） |
-| 状态 | ✅ 五页，Material 3 Expressive + 动态取色 + 边缘到边；数据全部来自能力桥 |
+| 状态 | ✅ 五页，Material 3 Expressive + 动态取色 + 边缘到边；数据全部来自能力桥（SDK 客户端） |
 | 约束 | Compose 必须是 Kotlin；平台/hook 层禁 Compose |
 
 ## L7 验证层
 
 | 形式 | 覆盖 |
 |---|---|
-| `cargo test`（39） | 映射表、策略边界、提示词合并与占位符 |
+| `cargo test`（40） | 映射表、策略边界、提示词合并与占位符 |
 | `bash tests/run.sh`（394） | 契约、配置解码、能力桥（含真实 socket）、配置文件与协商、记忆文档 |
 | `docs/*-verification.md` | 真机证据：日志行、命令输出、md5 |
 | 真机脚本 | `adb` + `adb forward` + ADBKeyboard 注入中文 |

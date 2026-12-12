@@ -18,14 +18,15 @@
 
 **小爱plus** 是一个 LSPosed / Vector 模块，把小米「超级小爱」的主对话请求指到
 你自己的 OpenAI 兼容端点（BYOK），并把模块自身状态通过能力桥暴露出来。
-内核与组件是可替换的实现，`sdk-*` 只是其中之一：
+**SDK 就是引擎**：协议层 + Rust 内核 + 宿主适配层一起发一个版本号（`SdkInfo.VERSION`），
+APK 只是壳、只与 SDK 交互，版本号与 SDK 独立演进：
 
 代码分两层：
 
 | 层 | 许可证 | 说明 |
 |---|---|---|
 | `rust/xiaoi-core` `rust/xiaoi-jni` | **Apache-2.0** | 版本映射与决策，纯逻辑，无 Android 依赖 |
-| `:sdk-protocol` `:sdk-client` | **Apache-2.0** | 协议与客户端，纯 JVM，可按坐标独立发布 |
+| `:sdk-protocol` `:sdk-client` `:sdk-xiaoi` | **Apache-2.0** | 引擎：协议 + 客户端 + 宿主适配（单文件配置 / 角色协商），纯 JVM，可按坐标独立发布 |
 | `:hook` `:app` | **GPL-3.0** | Xposed 实现与设置界面 |
 
 ---
@@ -200,7 +201,7 @@ Gradle 会自动定位 `~/.cargo/bin/cargo.exe` 与 NDK 路径；换机器时改
 ### 测试
 
 ```bash
-cargo test --manifest-path rust/Cargo.toml   # 39 项（Rust 内核）
+cargo test --manifest-path rust/Cargo.toml   # 40 项（Rust 内核）
 bash tests/run.sh                            # 394 项（Java 侧，含能力桥、配置文件、记忆与协商）
 ```
 
@@ -300,4 +301,5 @@ adb shell "am broadcast -a plus.xiaoi.DEBUG_SET_CONFIG -p plus.xiaoi.module --ez
 ## 版本策略
 
 当前 `versionName = 0.2.0-dev`。
-`1.0.0` 已于 2026-12-11 发布（见 [docs/release-1.0.0.md](docs/release-1.0.0.md)），与旧仓库 `xiaoi-plus` 的 `0.x` 区分开。SDK 版本（`gradle.properties` 的 `sdkVersion`）与 APK 版本独立演进。
+`1.0.0` 已于 2026-12-11 发布（见 [docs/release-1.0.0.md](docs/release-1.0.0.md)），与旧仓库 `xiaoi-plus` 的 `0.x` 区分开。界面只显示「SDK 版本」（引擎版本）与「APK 版本」（壳的版本），
+两者独立演进；Rust 内核随 SDK 发版，不单列自己的版本号。

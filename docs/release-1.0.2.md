@@ -15,11 +15,20 @@
 - 版本适配从「比对版本号」改成「按类名指纹判定」：compileSdk 37 起
   `ApplicationInfo` 已经没有 `versionName`，版本号在冷启动时拿不到。
 
+## 界面
+
+- 「关于」页只显示 **「SDK 版本」** 与 **「APK 版本」** 两个版本号，不再单列「Rust 内核」——
+  SDK 就是引擎（协议 + 内核 + 宿主适配一起发版），内核是否加载看「已适配的小爱版本」与导出报告。
+- 「设置」二级页同样把「Rust 内核」换成「SDK 版本」。
+- 顶栏标题改跟 `targetPage`：点底栏切页时标题**当帧**就换，不再等滑动停稳（原来慢 300–400ms）。
+
 ## 性能
 
-未做界面改动。同一台机（120Hz）点底栏切页 release：p50 5 / p90 6 / p95 6ms、
-janky 0.10%、missed vsync 0。若觉得卡，先确认装的是 release 包
-（`dumpsys package plus.xiaoi.module | grep flags` 里不应有 `DEBUGGABLE`）。
+这一版动了两处界面（关于页版本行、顶栏标题时机），实测没有变差。同一台机（120Hz）、
+release：点底栏切页 p50 5 / p90 6 / p95 7ms、janky 0.10%、missed vsync 0；
+快速甩页 p90 5 / p95 6ms、janky 0.00%。
+若觉得卡，先确认装的是 release 包（`dumpsys package plus.xiaoi.module | grep flags`
+里不应有 `DEBUGGABLE`）。
 
 ## 升级注意
 

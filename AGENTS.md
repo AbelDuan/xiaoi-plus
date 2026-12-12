@@ -50,7 +50,8 @@ Rust 不在默认 PATH，用 `$env:USERPROFILE\.cargo\bin\cargo.exe`。
 
 ```
 sdk-protocol     协议契约 / ConfigProvider / TargetConfig / ModelPreferences / Json（Apache-2.0）
-sdk-client       McpClient / HttpTransport / ClientConfig（Apache-2.0，零第三方依赖）
+sdk-client       McpClient / HttpTransport / ClientConfig / HostTools（Apache-2.0，零第三方依赖）
+sdk-xiaoi        小爱宿主适配层：XiaoiConfig / ConfigStore（单文件配置）+ Owner / Negotiation（Apache-2.0，纯 JVM）
 rust/xiaoi-core   版本映射表 + 改写决策 + 提示词合并（纯逻辑，零依赖，cargo test）
 rust/xiaoi-jni    JNI 桥 → libxiaoi_jni.so（cdylib）
 hook             libxposed 实现 + NativeCore（调 Rust）+ 能力桥（8771 只读 MCP）
@@ -101,6 +102,16 @@ tests            纯 JVM 断言（无 JUnit）
 - 必须留「生效」日志，否则无法区分「装上了」和「生效了」
 - 输出用户凭据前脱敏（API Key 只记长度，端点只记 host）
 - 新功能必须有失效保护（参考端点预检 / 一键停用）
+
+### 版本只有一个：SDK 就是引擎
+
+- **对外版本只有 `sdkVersion`**（`SdkInfo.VERSION`）。协议层 + Rust 内核 + 宿主适配层一起发版，
+  界面「关于」页只显示「SDK 版本」一行，**不要再单列 Rust 内核版本**——那会让用户以为有两样
+  东西要分别升级。内核在不在，看「已适配的小爱版本」能不能读出来，或导出报告里的
+  `coreVersion` / `coreError`（诊断信息，不进界面主字段）。
+- Rust crate 的 `version` 是构建产物内部细节，不参与对外语义。
+- **APP 是壳**：界面只做交互与展示，配置与工具调用全部经 `BridgeRepo` → `sdk-client`
+  （`HostTools` / `McpClient`）。不要在 app 里拼 HTTP、解析 JSON 或新增对 `hook` 层的依赖。
 
 ### Android 侧
 
@@ -158,4 +169,8 @@ tests            纯 JVM 断言（无 JUnit）
   `param.getApplicationInfo().dataDir` 定位，等 `ActivityThread.currentApplication()` 会读不到配置
 - **compileSdk 37 的 `ApplicationInfo` 没有 `versionName`**：版本只在 `PackageInfo` 里（需要 Context），
   所以「当前版本是哪个」靠类名探测，不靠版本号字符串
+- **app 还在直接 import hook 层的 `NativeCore`**（`ModuleApplication` 加载 .so、`AboutScreen` 读映射表、
+  `Exporter` / `ModelCard` / `DebugConfigReceiver` 查版本适配）。数据面已经 100% 走 SDK，但这几处是
+  JNI 直连，属于「壳只与 SDK 交互」的残留，要么并进 `sdk-native`（P4）、要么改成向能力桥要
+  `xiaoai_status`。新增代码不要再往这个方向加。
 - **只有一台测试设备**（Vector v2.2）；LSPosed 官方版未验证
