@@ -21,16 +21,19 @@ description: Google Material 3 Expressive（M3E）规范速查与本项目落地
 
 ## 铁律
 
-1. **只用语义 token**：`MaterialTheme.colorScheme.*` / `typography.*` / `shapes.*`。
+1. **只用官方组件**：界面上每个视觉单元必须是 Compose Material3 官方组件
+   （白名单与禁止清单见 `docs/ui.md` §1/§2）。官方没有对应组件的呈现（横幅 / 空态 / 数字卡 /
+   状态文字 / 键值行）只能由官方原语组合成 **pattern**，且不许新增第 6 个。
+2. **只用语义 token**：`MaterialTheme.colorScheme.*` / `typography.*` / `shapes.*`。
    不写 hex、不写 `fontSize = 17.sp`、不写 `RoundedCornerShape(20.dp)`。
-2. **列表行用官方 `SegmentedListItem`**：形状传 `ListItemDefaults.segmentedShapes(index, count)`，
+3. **列表行用官方 `SegmentedListItem`**：形状传 `ListItemDefaults.segmentedShapes(index, count)`，
    行间用 `Arrangement.spacedBy(ListItemDefaults.SegmentedGap)`。不手写圆角、不用分割线。
-3. **行内排版是「标题在上、值在下」**，不是左标签右数值。
-4. **间距取 M3 spacing scale**（`space100 = 8dp`，低端 2/4/6 可用）；页面左右 **20dp**【自定义取值】。
+4. **行内排版是「标题在上、值在下」**，不是左标签右数值。
+5. **间距取 M3 spacing scale**（`space100 = 8dp`，低端 2/4/6 可用）；页面左右 **20dp**【自定义取值】。
    没有「M3 下限 16dp」这条官方规定。
-5. **最小触控 48×48dp**。
-6. **一页一个主操作**；危险操作用 `error` 语义色，永不做成最显眼的按钮。
-7. **实验性 API 必须 `@OptIn`**：`LoadingIndicator`、`ContainedLoadingIndicator`、`MaterialShapes`
+6. **最小触控 48×48dp**。
+7. **一页一个主操作**；危险操作用 `error` 语义色，永不做成最显眼的按钮。
+8. **实验性 API 必须 `@OptIn`**：`LoadingIndicator`、`ContainedLoadingIndicator`、`MaterialShapes`
    在 1.5.0 **仍是** `@ExperimentalMaterial3ExpressiveApi`；其余 Expressive 组件已 stable。
 
 ## 一行的规格（官方 segmented list）

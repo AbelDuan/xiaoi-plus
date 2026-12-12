@@ -127,11 +127,8 @@ fun SwitchRow(
         onCheckedChange = onCheckedChange,
         enabled = enabled,
         content = {
-            Text(
-                headline,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-            )
+            // 官方 ItemLabelTextFont = bodyLarge
+            Text(headline, style = MaterialTheme.typography.bodyLarge)
         },
         supportingContent = {
             Text(supporting, style = MaterialTheme.typography.bodyMedium)
@@ -144,37 +141,6 @@ fun SwitchRow(
         ),
         contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
     )
-}
-
-/** 图标 + 标题 + 值。信息卡的主要形态。 */
-@Composable
-fun IconInfoRow(icon: ImageVector, title: String, value: String, mono: Boolean = false) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(24.dp),
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-            )
-            Text(
-                value,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default,
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
 }
 
 /** 圆角提示横幅（tonal 底 + 前置图标）。 */
@@ -267,16 +233,6 @@ fun MonoText(text: String, modifier: Modifier = Modifier, color: Color? = null) 
     )
 }
 
-/** 次要说明文字。 */
-@Composable
-fun MutedText(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
 /** 紧凑的一行键值（用于工具数、字符数这类密集信息）。 */
 @Composable
 fun KeyValueRow(label: String, value: String, mono: Boolean = false) {
@@ -307,44 +263,6 @@ fun EmptyHint(text: String) {
         text,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-/**
- * 一级页里「点进去看详情」的一行。
- *
- * 复杂参数不在一级页铺开：一级只给摘要 + 入口，二级页才展开表单。
- * 这样一级页扫一眼就知道每块是什么状态，也不会因为表单太多而没法滚。
- */
-@Composable
-fun SettingsEntry(
-    title: String,
-    summary: String,
-    onClick: () -> Unit,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    ListItem(
-        headlineContent = { Text(title, style = MaterialTheme.typography.bodyLarge) },
-        supportingContent = {
-            Text(summary, style = MaterialTheme.typography.bodyMedium)
-        },
-        trailingContent = {
-            if (trailing != null) {
-                trailing()
-            } else {
-                Icon(
-                    Icons.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        },
-        colors = ListItemDefaults.colors(
-            containerColor = Color.Transparent,
-            headlineColor = MaterialTheme.colorScheme.onSurface,
-            supportingColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        ),
-        modifier = Modifier.clickable(onClick = onClick),
     )
 }
 
@@ -420,17 +338,19 @@ private fun SegmentedRow(
 
 @Composable
 private fun RowIcon(icon: ImageVector) {
+    // 官方 expressive list 的 leading icon 是 20dp（经典列表才是 24dp）
     Icon(
         icon,
         contentDescription = null,
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.size(24.dp),
+        modifier = Modifier.size(20.dp),
     )
 }
 
 @Composable
 private fun RowTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+    // 官方 ItemLabelTextFont = bodyLarge；不要再用手动加粗来造层级
+    Text(text, style = MaterialTheme.typography.bodyLarge)
 }
 
 @Composable
@@ -484,7 +404,7 @@ fun EntryCard(
                 Icons.Filled.KeyboardArrowRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(20.dp),
             )
         },
         headline = { RowTitle(title) },
