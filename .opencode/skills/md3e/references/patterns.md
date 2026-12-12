@@ -14,13 +14,14 @@ Scaffold(
             .padding(padding)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) { /* 行卡片 */ }
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) { /* 行卡片组 */ }
 }
 ```
 
 - 内容列左右 20dp，**不要**再给卡片额外 margin
-- 行与行 8dp（`spacedBy(8.dp)`）
+- 同一个卡组内部：`Column(spacedBy(2.dp))`，**2dp 缝隙**
+- 卡组与卡组（含单卡）之间：12dp
 - 分组之间靠 `SectionLabel` 的上下内边距隔开，不再额外加 Spacer
 - 页面底部留 16dp
 
@@ -72,11 +73,12 @@ SwitchEntryCard(
 ## 4. 信息行（标题在上，值在下）
 
 ```kotlin
-InfoCard(title = "能力桥端口", value = "8771")
+InfoCard(pos = rowPos(0, 2), title = "能力桥端口", value = "8771")
 ```
 
-- 标题 `titleLarge` + SemiBold
-- 值 `bodyLarge` + `onSurfaceVariant`
+- 标题 `titleMedium`(16) + Medium
+- 值 `bodyMedium`(14) + `onSurfaceVariant`
+- 信息行也是行卡片，所以**必须传 `RowPos`**，不然圆角不对
 - 值可能很长（模型名、包名），**必须允许换行**，所以不能做成左右分栏
 
 ## 5. 状态横幅
@@ -119,8 +121,8 @@ InfoCard(title = "能力桥端口", value = "8771")
 
 | ✅ Do | ❌ Don't |
 |---|---|
-| 一行一张卡 + 8dp 间隔 | 一张卡塞多行 + 分割线 |
-| 行标题 `titleLarge`(22) | 行标题 `titleMedium`(16)（显得小气） |
+| 一行一张卡 + 分段圆角（首尾 28 / 相接 6 / 缝隙 2dp） | 一张卡塞多行 + 分割线；或每行 28dp 圆角 + 8dp 缝隙 |
+| 行标题 `titleMedium`(16) + Medium | 行标题 `titleLarge`(22)（行高被撑到 90+，说明被挤掉） |
 | 标题在上、值在下 | 左标签右数值（长值会挤爆） |
 | 用 `surfaceContainer` 分层 | 纯黑/纯白卡片 |
 | 异常：中性底 + error 图标 | 整屏通红 |
