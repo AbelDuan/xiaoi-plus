@@ -13,21 +13,21 @@
 ## 排版
 
 - [ ] 只用 `MaterialTheme.typography.*`，没有 `fontSize` / `lineHeight` 手写值
-- [ ] 每屏只有一个 `displaySmall`/`headlineLarge` 级别标题
+- [ ] 一级页用 `MediumFlexibleTopAppBar`（滚动折叠），**没有**把 `displaySmall` 塞进 64dp 单行顶栏
 - [ ] 卡片内标题（`titleMedium`）与说明（`bodyMedium`）差一档，且说明用次要色
 - [ ] 卡外分组标题用 `titleSmall` + `onSurfaceVariant`
 
 ## 形状与间距
 
-- [ ] 单卡（横幅/数字卡/工具清单）用 `shapes.extraLarge`（28dp）；行卡片用 `SegmentedListItem`
-- [ ] 页面左右 20dp；卡片内 16–20dp；间距落在 M3 spacing scale 上（2/4/6/8/10/12/16…）
+- [ ] 分组卡用 `shapes.medium`（12dp）+ `surfaceContainerHighest` + 16dp 内边距；行用 `SegmentedListItem`
+- [ ] 页面左右 20dp；卡片内 16dp；卡片之间 8dp；间距落在 M3 spacing scale 上
 - [ ] 同一卡组内 2dp 缝隙（`SegmentedGap`），卡组之间 12dp（不是 0，也不是 24）
 - [ ] 页面底部留白，最后一张卡不贴底栏
 - [ ] 行卡片**没有手写圆角**：用的是 `segmentedShapes(index, count)`
 
 ## 组件
 
-- [ ] 顶栏：一级页大标题在左，动作在右；二级页有返回箭头且**无底栏**
+- [ ] 顶栏：一级页 flexible（大标题可折叠），二级页单行 + 返回箭头且**无底栏**
 - [ ] 底栏：3–5 项，`ShortNavigationBar`，选中项有胶囊
 - [ ] 行：24dp 图标 + `titleMedium` + `bodyMedium` 说明 + 尾部箭头/开关
 - [ ] 带开关的行：开关左侧整行可点（不是只有箭头可点）

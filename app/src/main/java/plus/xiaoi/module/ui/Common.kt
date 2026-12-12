@@ -47,7 +47,13 @@ import androidx.compose.ui.unit.dp
  * - 空态是「大圆 + 图标 + 标题 + 说明」，整块居中
  */
 
-/** 分组卡片。 */
+/**
+ * 分组卡片。
+ *
+ * 规格按官方 filled card 走（m3.material.io/components/cards/specs）：
+ * 圆角 `shapes.medium`(12dp)、容器 `surfaceContainerHighest`、内边距 16dp。
+ * 之前用的是 28dp + `surfaceContainer`，那是照抄系统设置页的观感，不是官方的值。
+ */
 @Composable
 fun SectionCard(
     title: String,
@@ -58,7 +64,7 @@ fun SectionCard(
 ) {
     val colors = when (tone) {
         CardTone.Neutral -> CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         )
         CardTone.Warn -> CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -71,12 +77,12 @@ fun SectionCard(
     }
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = MaterialTheme.shapes.medium,
         colors = colors,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
@@ -102,10 +108,11 @@ enum class CardTone { Neutral, Warn, Ok }
 /**
  * 带开关的一行（放在 `SectionCard` 内部用，不是列表行）。
  *
- * 两个坑都在这里处理：
- * 1. `ListItem` 默认给不透明 `surface` 底色，放进卡片会画出一块突兀的深色方块 —— 改透明；
- * 2. `ListItem` 自带 `ContentPadding`（左右 16dp），会和卡片的 20dp 内边距叠成 36dp，
- *    文字比卡片标题缩进一截 —— 左右清零，只留上下。
+ * 三件事都交给官方 `ListItem`：
+ * 1. 用 `checked + onCheckedChange` 重载，整行自带 toggleable 语义与热区，
+ *    不用自己拼「Row + Switch」再把无障碍补齐；
+ * 2. `Switch` 的 `onCheckedChange` 传 null —— 点击由整行处理，避免双触发；
+ * 3. `ContentPadding` 左右清零：`ListItem` 默认 16dp 会和卡片的 16dp 内边距叠加。
  */
 @Composable
 fun SwitchRow(
@@ -116,6 +123,9 @@ fun SwitchRow(
     enabled: Boolean = true,
 ) {
     ListItem(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        enabled = enabled,
         content = {
             Text(
                 headline,
@@ -126,9 +136,7 @@ fun SwitchRow(
         supportingContent = {
             Text(supporting, style = MaterialTheme.typography.bodyMedium)
         },
-        trailingContent = {
-            Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
-        },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
         colors = ListItemDefaults.colors(
             containerColor = Color.Transparent,
             headlineColor = MaterialTheme.colorScheme.onSurface,
@@ -180,7 +188,7 @@ fun InfoBanner(text: String, icon: ImageVector, warn: Boolean = false) {
         modifier = Modifier
             .fillMaxWidth()
             .background(container, MaterialTheme.shapes.large)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -523,7 +531,7 @@ fun SwitchEntryCard(
 fun ServiceMissingCard() {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         ),

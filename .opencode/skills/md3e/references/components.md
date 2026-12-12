@@ -7,23 +7,26 @@
 
 | 变体 | 高度 | 结构 | 状态 |
 |---|---|---|---|
-| small | 64dp | 一行：标题 + 左侧导航（可选）+ 右侧动作 | ✅ 推荐 |
-| medium | 112dp | 两行：动作行 + 标题 | ⚠️ Expressive 起 **no longer recommended** |
-| large | 152dp | 两行：动作行 + 标题 | ⚠️ 同上 |
-| medium/large **flexible** | 随内容 | 支持多行标题与主题图 | ✅ 官方新推荐 |
+| small | 64dp | 一行：标题 + 左侧导航（可选）+ 右侧动作 | ✅ 二级页 / 详情页用这个 |
+| **medium flexible** | 112dp ↔ 64dp | 两行：动作行 + 大标题，滚动时收成单行 | ✅ **本项目一级页用这个** |
+| **large flexible** | 152dp ↔ 64dp | 同上，留白更多 | ✅ 首页/顶层页可用 |
+| medium / large（旧） | 112 / 152 固定 | 不随滚动收缩 | ⚠️ 官方标为 no longer recommended |
 
-- **旧版 skill 的错误**：「large 必须有左侧导航图标」不是官方规则，官方 anatomy 里 leading button 是
-  可选项。本项目没有抽屉，所以用单行 `TopAppBar` + 大标题即可，不必凑 large。
-- 高度 64/112/152 来自 material-components-android 的 dimen token 与第三方 token 目录
-  （m3.material.io 改版后把尺寸放进可交互 token 表，正文抓不到），属**交叉印证**。
+- **别把大字号塞进单行顶栏**：`TopAppBar` 容器高度是 64dp 的固定 token，塞 `displaySmall`(36sp)
+  会超出规范（本项目早期就是这么干的，已改）。要大标题就用 flexible 变体，标题字号由组件按
+  expanded/collapsed 自己切。
+- 「large 必须有左侧导航图标」不是官方规则，官方 anatomy 里 leading button 是可选。
+- 折叠需要 `TopAppBarDefaults.exitUntilCollapsedScrollBehavior()` + `Scaffold` 的
+  `Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)`；切页/进出二级页要手动把
+  `scrollBehavior.state.heightOffset` 复位，否则会继承上一页的折叠高度。
 
 ```kotlin
-val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 Scaffold(
     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
     topBar = {
-        TopAppBar(
-            title = { Text("主页", style = MaterialTheme.typography.displaySmall) },
+        MediumFlexibleTopAppBar(
+            title = { Text("主页") },              // 字号由组件给，不要自己设 style
             actions = { IconButton(onClick = refresh) { Icon(Icons.Filled.Refresh, "刷新") } },
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = MaterialTheme.colorScheme.surface,
@@ -71,8 +74,9 @@ ShortNavigationBar {
 | 卡片之间 | **≤8dp** |
 | 内容内边距 | 16dp |
 
-本项目：分组卡 `shapes.extraLarge`(28dp) + `surfaceContainer` 底色、卡组之间 12dp、内边距 20dp
-—— 属**【自定义】**（对齐 HyperOS / InstallerX 观感），不是官方值。
+**本项目已改成官方值**（`Common.kt` 的 `SectionCard`）：`shapes.medium`(12dp) +
+`surfaceContainerHighest` + 内边距 16dp + 卡片之间 8dp。之前那版 28dp / `surfaceContainer` /
+20dp 是照抄 HyperOS 系设置页的观感，现在是纯官方。
 
 ## 行卡片（官方 segmented list）
 

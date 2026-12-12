@@ -55,7 +55,7 @@ fun BridgeCard(
         snapshot = BridgeRepo.snapshot(token)
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionLabel("开关")
         SectionCard(
             title = "能力桥",

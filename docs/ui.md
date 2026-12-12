@@ -100,9 +100,9 @@ foundations / components / patterns / expressive / checklist 五份参考。
 
 | 元素 | 用法 |
 |---|---|
-| 顶栏 | `TopAppBar` + `displaySmall`（36sp）**左对齐大标题**；`pinnedScrollBehavior` 让滚动时换 `scrolledContainerColor` |
+| 顶栏 | 一级页 `MediumFlexibleTopAppBar`：展开 112dp 大标题，滚动收成 64dp；二级页单行 `TopAppBar` + 返回箭头 |
 | 底栏 | `ShortNavigationBar`（Expressive）：选中项有胶囊指示器 |
-| 卡片 | 分组卡 `surfaceContainer` + `shapes.extraLarge`(28dp)，内边距 20dp，卡片之间 12dp |
+| 卡片 | 分组卡 `surfaceContainerHighest` + `shapes.medium`(12dp)，内边距 16dp，卡片之间 8dp（官方 filled card 规格） |
 | 列表 | **官方 `SegmentedListItem`**：首/末行外侧 16dp、相接边 4dp、缝隙 2dp（`SegmentedGap`），行内边距沿用官方 16/10；卡外 `SectionLabel` |
 | 信息行 | **标题在上、值在下**：titleMedium(16, Medium) + bodyMedium(14, onSurfaceVariant) |
 | 功能行 | 24dp 图标 + 标题/说明 + 右箭头 + 开关；`onClick` 给整行，开关自己消费点击 |

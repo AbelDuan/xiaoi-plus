@@ -26,7 +26,7 @@ and design tactics**」，官方给出的量级是 **14 个新增/更新组件**
 | 6 | **Leverage component flexibility** | 按上下文自适应：折叠屏/大屏用 canonical layouts 重排 |
 | 7 | **Combine tactics to create hero moments** | 一个产品只留 1–2 个 hero moment，多了反而淹没 |
 
-**本项目实际只用其中 3 条**：形状（圆润容器）、字体（displaySmall 大标题 + titleMedium/bodyMedium 阶梯）、
+**本项目实际只用其中 3 条**：形状（胶囊导航 + 分段行卡片）、字体（flexible 大标题 + titleMedium/bodyMedium 阶梯）、
 内容分区（卡外标题 + 卡组）。其余不硬上——设置页的主角是信息本身。
 
 ## 列表：官方到底怎么规定的
@@ -98,7 +98,7 @@ RowGroup {                                   // spacedBy(ListItemDefaults.Segmen
 ## 用 Expressive 时的红线
 
 - 动效可以弹，但**用户触发的转场别超过 600ms**（600–1000ms 只留给 ambient 动效）。
-- 圆角可以大，但**同一页只用两套角色**：分组卡 28dp（`extraLarge`）、行卡片 16/4dp（segmented）。
+- 圆角可以大，但**同一页只用两套角色**：分组卡 12dp（`medium`，官方 card）、行 16/4dp（segmented）。
   别再混第三种量级。
 - 颜色可以鲜，但**语义不能变**：error 永远是 error，别为了好看把告警涂成主色。
 - 形状变形只用于加载/状态切换/按压反馈，**不要给静态内容加呼吸动画**。
@@ -108,7 +108,7 @@ RowGroup {                                   // spacedBy(ListItemDefaults.Segmen
 系统应用的观感来自三件事，而不是某个特效：
 
 1. **分组**：卡外小标题 + 一组行容器（分段圆角、缝隙 2dp），板块之间靠留白隔开
-2. **留白**：行内边距 16dp 横 / 10dp 竖（官方 `ContentPadding`）、卡片内边距 20dp、页面左右 20dp
+2. **留白**：行内边距 16dp 横 / 10dp 竖（官方 `ContentPadding`）、卡片内边距 16dp、页面左右 20dp
 3. **层级**：页标题 36sp、行标题 16sp、说明 14sp 次要色
 
 Expressive 只是让这些在动效与圆角上更「软」一点。**先把这三件事做对，再谈动效。**

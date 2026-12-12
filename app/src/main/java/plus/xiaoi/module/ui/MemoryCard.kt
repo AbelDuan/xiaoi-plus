@@ -70,7 +70,7 @@ fun MemoryCard(
     // 没读到内容（报错 / 零小节）时不给编辑区：写了也只会报错，还容易误以为改成功了。
     val blocked = loadError.isNotEmpty() || sections.isEmpty()
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionLabel("内容")
 
         SectionCard(
@@ -181,7 +181,7 @@ fun MemoryCard(
             onDismissRequest = { pending = null },
             title = { Text(if (op == "append") "追加到「$section」？" else "替换「$section」整段？") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         "${text.length} 字符",
                         style = MaterialTheme.typography.bodyMedium,

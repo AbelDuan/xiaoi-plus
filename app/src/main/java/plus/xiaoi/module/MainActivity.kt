@@ -24,6 +24,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
@@ -33,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import plus.xiaoi.module.ui.AboutScreen
@@ -90,26 +91,27 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    // 内容滚到顶栏下面时顶栏换 container 色（MD3 的 scrolled 状态）
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    // 一级页用官方的可折叠大标题顶栏（expanded 112dp → 滚动后收成 64dp）
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     // 二级页按系统返回键应该回一级，而不是退出 App
     BackHandler(enabled = detail != null) { detail = null }
 
     val current = pages[pagerState.currentPage]
 
+    // 切页 / 进出二级页时把顶栏恢复成展开态，否则会继承上一页的折叠高度
+    LaunchedEffect(pagerState.currentPage, detail) {
+        scrollBehavior.state.heightOffset = 0f
+    }
+
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             if (detail == null) {
-                TopAppBar(
-                    title = {
-                        Text(
-                            current.label,
-                            style = MaterialTheme.typography.displaySmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    },
+                // 官方大标题模式：标题字号由组件自己按 expanded/collapsed 切换，
+                // 不要再往 64dp 的单行顶栏里塞 displaySmall（旧写法溢出了规范）。
+                MediumFlexibleTopAppBar(
+                    title = { Text(current.label) },
                     actions = {
                         IconButton(onClick = { reload++ }) {
                             Icon(Icons.Filled.Refresh, contentDescription = "刷新")
@@ -219,7 +221,7 @@ private fun DetailContent(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ModelCard(prefs = prefs, context = context, onMessage = onMessage)
         }
@@ -228,7 +230,7 @@ private fun DetailContent(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             MemoryCard(prefs = prefs, reloadKey = reloadKey, onMessage = onMessage)
         }
@@ -237,7 +239,7 @@ private fun DetailContent(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             BridgeCard(prefs = prefs, reloadKey = reloadKey, onMessage = onMessage)
         }

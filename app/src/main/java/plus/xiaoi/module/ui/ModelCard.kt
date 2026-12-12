@@ -92,7 +92,7 @@ fun ModelCard(
     val dirty = draft != baseline
 
     // 分组标题在卡外、卡片之间 12dp；一页只有一个主操作（保存）。
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionLabel("模型")
 
         SectionCard(
