@@ -80,6 +80,10 @@ McpClient.Result call = b.mcp().toolsCall("xiaoai_status", "{}");
 | `call(method, params)` / `call(…, profile)` | 任意 | 原始调用，返回含 `raw` 的 `Result` |
 | `Result.toolPayload()` | — | 把 `content[0].text` 解析成 JSON 对象（失败返回 null，不抛异常） |
 
+版本号：`plus.xiaoi.module.core.SdkInfo.VERSION`（如 `0.3.0`），`SdkInfo.display()` 给 `xiaoi-sdk 0.3.0`。
+界面与导出都读它，**不要在调用方写死版本号**；`SdkInfo.VERSION` 与 `gradle.properties` 的
+`sdkVersion` 不一致时，`ContractTest` 会直接失败。
+
 ### `HostTools`（7 个工具，0.3.0 新增）
 
 ```java

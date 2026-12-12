@@ -3,6 +3,7 @@ package plus.xiaoi.test;
 
 import plus.xiaoi.module.core.Contract;
 import plus.xiaoi.module.core.ErrorCatalog;
+import plus.xiaoi.module.core.SdkInfo;
 
 /**
  * 契约常量与错误码表的守护测试。
@@ -14,10 +15,47 @@ public final class ContractTest {
 
     private ContractTest() {}
 
+    /** 往上层目录找 gradle.properties，读一个 key；找不到返回空串。 */
+    private static String readGradleProperty(String key) {
+        java.io.File dir = new java.io.File(".").getAbsoluteFile();
+        for (int i = 0; i < 4 && dir != null; i++) {
+            java.io.File f = new java.io.File(dir, "gradle.properties");
+            if (f.isFile()) {
+                try {
+                    java.util.List<String> lines = java.nio.file.Files.readAllLines(
+                            f.toPath(), java.nio.charset.StandardCharsets.UTF_8);
+                    for (String line : lines) {
+                        String s = line.trim();
+                        if (s.startsWith(key + "=")) {
+                            return s.substring(key.length() + 1).trim();
+                        }
+                    }
+                } catch (Throwable ignored) {
+                    // 读不到就当作没有
+                }
+                return "";
+            }
+            dir = dir.getParentFile();
+        }
+        return "";
+    }
+
     public static int run() {
         // ---------------------------------------------------------- 端口与协议
         T.eq("BRIDGE_PORT", Integer.valueOf(8771), Contract.BRIDGE_PORT);
         T.eq("MCP_PROTOCOL", "2025-03-26", Contract.MCP_PROTOCOL);
+
+        // ---------------------------------------------------------- SDK 版本号
+        T.ok("SdkInfo.VERSION 非空", SdkInfo.VERSION.length() > 0);
+        T.eq("SdkInfo 与 Contract 的协议一致", Contract.MCP_PROTOCOL, SdkInfo.MCP_PROTOCOL);
+        T.eq("display() 形如 xiaoi-sdk x.y.z", "xiaoi-sdk " + SdkInfo.VERSION, SdkInfo.display());
+        // 与 gradle.properties 的 sdkVersion 比对：改了一个忘了另一个，这里会失败
+        String declared = readGradleProperty("sdkVersion");
+        if (declared.length() > 0) {
+            T.eq("SdkInfo.VERSION 与 gradle.properties 一致", declared, SdkInfo.VERSION);
+        } else {
+            System.out.println("  --   跳过 sdkVersion 比对（找不到 gradle.properties）");
+        }
 
         // ---------------------------------------------------------- HTTP 上限
         T.ok("MAX_BODY_BYTES 为正", Contract.MAX_BODY_BYTES > 0);

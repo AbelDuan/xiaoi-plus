@@ -33,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import plus.xiaoi.module.core.Contract
+import plus.xiaoi.module.core.SdkInfo
 import plus.xiaoi.module.core.config.ModelPreferences
 import plus.xiaoi.module.hook.NativeCore
 
@@ -89,16 +90,13 @@ fun AboutScreen(
 
         SectionLabel("版本")
         RowGroup {
-            InfoCard(0, 5, "APK 版本", apkVersion)
-            InfoCard(
-                1,
-                5,
-                "Rust 内核",
-                coreVersion,
-            )
-            InfoCard(2, 5, "能力桥端口", "${Contract.BRIDGE_PORT}")
-            InfoCard(3, 5, "写 relay 端口", "${Contract.RELAY_PORT}")
-            InfoCard(4, 5, "MCP 协议", Contract.MCP_PROTOCOL)
+            InfoCard(0, 6, "APK 版本", apkVersion)
+            // 版本号不写死：直接读 SDK 的常量（SdkInfo 与 gradle.properties 由测试保证一致）
+            InfoCard(1, 6, "SDK 版本", SdkInfo.display())
+            InfoCard(2, 6, "Rust 内核", coreVersion)
+            InfoCard(3, 6, "能力桥端口", "${Contract.BRIDGE_PORT}")
+            InfoCard(4, 6, "写 relay 端口", "${Contract.RELAY_PORT}")
+            InfoCard(5, 6, "MCP 协议", Contract.MCP_PROTOCOL)
         }
 
         SectionLabel("已适配的小爱版本")

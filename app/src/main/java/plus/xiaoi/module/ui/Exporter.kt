@@ -61,6 +61,8 @@ object Exporter {
         sb.line("## 1. 环境")
         sb.line()
         sb.line("- 应用：小爱plus ${appVersion(context)}")
+        // 版本不写死：SDK 版本直接读常量，界面与导出口径一致
+        sb.line("- SDK：${plus.xiaoi.module.core.SdkInfo.display()}")
         sb.line(
             "- 设备：${Build.BRAND} ${Build.MODEL}（Android ${Build.VERSION.RELEASE} / " +
                 "API ${Build.VERSION.SDK_INT}）",
