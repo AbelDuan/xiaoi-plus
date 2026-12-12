@@ -28,6 +28,8 @@ rootProject.name = "xiaoi-plus"
 // plus.xiaoi:xiaoi-sdk-protocol / :xiaoi-sdk-client，不必拉整个模块。
 include(":sdk-protocol")
 include(":sdk-client")
+// 小爱宿主适配层：配置文件（单文件 JSON）+ 安装角色协商（纯 JVM）
+include(":sdk-xiaoi")
 
 // ---- 宿主实现（GPL-3.0） ----
 include(":hook")   // libxposed API 102

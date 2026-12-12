@@ -140,6 +140,9 @@ XiaoiPlus.observe(listener)                   // 配置变化回调
 
 ## 8. 实施步骤
 
+> 进度：**P1 已完成**（`sdk-xiaoi` 模块：`XiaoiConfig` / `ConfigStore` / `Owner` / `Negotiation`，45 条纯 JVM 断言）。
+> 下一阶段：把 hook 的配置读写切到 `ConfigStore` 并删掉 relay。
+
 | 阶段 | 内容 | 交付物 |
 |---|---|---|
 | **P1** | `ConfigStore`：JSON 配置文件（原子写 / 0600 / `.bak` / 从旧 prefs 迁移 / 热更新），替换 relay 写路径 | `sdk-xiaoi` 雏形 + 单元测试 |

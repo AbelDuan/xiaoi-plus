@@ -22,6 +22,7 @@ javac -nowarn -source 8 -target 8 -d "$OUT/protocol-only" \
 javac -nowarn -source 8 -target 8 -d "$OUT" \
     $(find "$ROOT/sdk-protocol/src/main/java" \
             "$ROOT/sdk-client/src/main/java" \
+            "$ROOT/sdk-xiaoi/src/main/java" \
             "$ROOT/hook/src/main/java/plus/xiaoi/module/hook/bridge" \
             "$ROOT/tests/src" -name '*.java')
 

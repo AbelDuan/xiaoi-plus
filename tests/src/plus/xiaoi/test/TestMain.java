@@ -18,6 +18,13 @@ public final class TestMain {
         failed += run("ContractTest", ContractTest::run);
         failed += run("ConfigPortTest", ConfigPortTest::run);
         failed += run("BridgeTest", BridgeTest::run);
+        failed += run("ConfigStoreTest", () -> {
+            try {
+                return ConfigStoreTest.run();
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
         failed += run("MemoryDocTest", MemoryDocTest::run);
         failed += run("SdkClientTest", () -> {
             try {
