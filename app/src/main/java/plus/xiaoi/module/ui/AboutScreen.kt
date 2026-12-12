@@ -51,6 +51,9 @@ fun AboutScreen(
 ) {
     val context = LocalContext.current
     val apkVersion = remember(context) { versionName(context) }
+    // JNI 读内核版本/映射表：放到 remember 里，别每次重组都跨一次 JNI。
+    val coreVersion = remember { NativeCore.version().ifEmpty { "未加载（${NativeCore.loadError()}）" } }
+    val supportedList = remember { NativeCore.safeSupportedList() }
     val token = prefs?.getString(ModelPreferences.TOKEN, "").orEmpty()
     val scope = rememberCoroutineScope()
     var pendingExport by remember { mutableStateOf<String?>(null) }
@@ -91,7 +94,7 @@ fun AboutScreen(
                 1,
                 5,
                 "Rust 内核",
-                NativeCore.version().ifEmpty { "未加载（${NativeCore.loadError()}）" },
+                coreVersion,
             )
             InfoCard(2, 5, "能力桥端口", "${Contract.BRIDGE_PORT}")
             InfoCard(3, 5, "写 relay 端口", "${Contract.RELAY_PORT}")
@@ -107,10 +110,10 @@ fun AboutScreen(
             ),
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                val list = NativeCore.safeSupportedList()
+                val list = supportedList
                     .split(',')
                     .map { it.trim() }
                     .filter { it.isNotEmpty() }

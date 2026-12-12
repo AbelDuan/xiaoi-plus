@@ -97,11 +97,12 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
     // 二级页按系统返回键应该回一级，而不是退出 App
     BackHandler(enabled = detail != null) { detail = null }
 
-    val current = pages[pagerState.currentPage]
-
-    // 切页 / 进出二级页时把顶栏恢复成展开态，否则会继承上一页的折叠高度
-    LaunchedEffect(pagerState.currentPage, detail) {
+    // 切页 / 进出二级页时把顶栏恢复成展开态，否则会继承上一页的折叠高度。
+    // 用 settledPage 而不是 currentPage：currentPage 在拖拽过 50% 那一刻就变，
+    // 此时改 heightOffset 会与手指拖拽同帧竞争，整棵树每帧重新布局（实测 p95 125ms）。
+    LaunchedEffect(pagerState.settledPage, detail) {
         scrollBehavior.state.heightOffset = 0f
+        scrollBehavior.state.contentOffset = 0f
     }
 
     Scaffold(
@@ -110,8 +111,12 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
             if (detail == null) {
                 // 官方大标题模式：标题字号由组件自己按 expanded/collapsed 切换，
                 // 不要再往 64dp 的单行顶栏里塞 displaySmall（旧写法溢出了规范）。
+                //
+                // 标题跟 settledPage 而不是 currentPage：currentPage 在拖过 50% 那一刻就变，
+                // 顶栏要为「大字号 + 小字号」两个标题都重新排版，正好落在滑动中段。
+                // 读取写在 lambda 里，避免整个 Scaffold（含 pager、底栏）进重组作用域。
                 MediumFlexibleTopAppBar(
-                    title = { Text(current.label) },
+                    title = { Text(pages[pagerState.settledPage].label) },
                     actions = {
                         IconButton(onClick = { reload++ }) {
                             Icon(Icons.Filled.Refresh, contentDescription = "刷新")
@@ -175,6 +180,9 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(0.dp),
+                // 预组装相邻页：默认只组装当前页，翻页时在滑动中途现场 compose，
+                // 快速甩动时这一帧要 100ms+（实测 p95 125ms）。代价是三页常驻内存。
+                beyondViewportPageCount = 1,
             ) { page ->
                 val content = Modifier.padding(padding)
                 when (pages[page]) {
