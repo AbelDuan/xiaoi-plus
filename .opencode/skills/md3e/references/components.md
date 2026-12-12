@@ -12,6 +12,10 @@
 | **large flexible** | 152dp ↔ 64dp | 同上，留白更多 | ✅ 首页/顶层页可用 |
 | medium / large（旧） | 112 / 152 固定 | 不随滚动收缩 | ⚠️ 官方标为 no longer recommended |
 
+- **二级页的 small 顶栏必须用 `pinnedScrollBehavior`，不能复用一级页那个 `exitUntilCollapsed`**：
+  复用会让 64dp 的 bar 被折叠状态推走，滚动后**整条顶栏（返回箭头/标题/动作）全部消失**，
+  用户只剩手势返回（真机踩过）。两条 behavior 各自持有 state，`Modifier.nestedScroll`
+  按当前显示的是哪条顶栏选择对应连接。
 - **别把大字号塞进单行顶栏**：`TopAppBar` 容器高度是 64dp 的固定 token，塞 `displaySmall`(36sp)
   会超出规范（本项目早期就是这么干的，已改）。要大标题就用 flexible 变体，标题字号由组件按
   expanded/collapsed 自己切。

@@ -72,7 +72,10 @@
   （`TopAppBarDefaults.exitUntilCollapsedScrollBehavior()` + `Scaffold` 的
   `nestedScroll`）。**只在回到一级页时**复位 `heightOffset`——进二级页时顶栏本来就换成了
   small `TopAppBar`，那一帧再改高度会让整棵树重排（实测 150ms）。
-- **二级页顶栏**：`TopAppBar`（small，64dp）+ 返回箭头，**底部不放 `ShortNavigationBar`**。
+- **二级页顶栏**：`TopAppBar`（small，64dp）+ 返回箭头，**固定不折叠**（`pinnedScrollBehavior`），
+  只在滚到内容下方时换底色。**不能复用一级页那个 `exitUntilCollapsed`**——64dp 的 bar 会被
+  折叠状态推走，滚动后整条顶栏消失（只有手势能返回）。`Scaffold` 的 `nestedScroll` 按当前
+  显示的是哪条顶栏接对应 connection。
 - **返回走预测性返回**：`PredictiveBackHandler` 跟手势实时把二级页右移+淡出，
   松手完成才真的退出，取消则回弹（见 §7.1）。
 - **右上角两个动作**在一级页和二级页都在：⚙ 设置（左）、↻ 重启超级小爱（右）。

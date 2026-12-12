@@ -114,6 +114,10 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
     val context = LocalContext.current
     // 一级页用官方的可折叠大标题顶栏（expanded 112dp → 滚动后收成 64dp）
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    // 二级页是固定的小顶栏：**不能复用上面那个可折叠 behavior**。
+    // 复用会让 64dp 的 small bar 被折叠状态推上去，滚动后整条顶栏（返回箭头/标题/动作）
+    // 全部消失，只剩手势返回（真机踩过）。pinned 只负责滚到内容下方时换底色。
+    val detailScrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     // 预测性返回：跟着手势实时把二级页往右推、淡出；松手完成才真的退出二级页。
     // 取消手势由 PredictiveBackHandler 自己回滚——我们只需在 finally 里复位进度。
@@ -144,6 +148,10 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
         if (detail == null) {
             scrollBehavior.state.heightOffset = 0f
             scrollBehavior.state.contentOffset = 0f
+        } else {
+            // 新开的二级页从「未滚动」状态开始，否则会带着上次的底色
+            detailScrollBehavior.state.heightOffset = 0f
+            detailScrollBehavior.state.contentOffset = 0f
         }
     }
 
@@ -169,7 +177,14 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
     }
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        // 只有可见的那条顶栏参与嵌套滚动：二级页用 pinned，一级页用可折叠，两者互不污染
+        modifier = Modifier.nestedScroll(
+            if (detail == null) {
+                scrollBehavior.nestedScrollConnection
+            } else {
+                detailScrollBehavior.nestedScrollConnection
+            },
+        ),
         topBar = {
             if (detail == null) {
                 // 官方大标题模式：标题字号由组件自己按 expanded/collapsed 切换，
@@ -214,7 +229,7 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
                         containerColor = MaterialTheme.colorScheme.surface,
                         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                     ),
-                    scrollBehavior = scrollBehavior,
+                    scrollBehavior = detailScrollBehavior,
                 )
             }
         },
