@@ -26,7 +26,7 @@ APK 只是壳、只与 SDK 交互，版本号与 SDK 独立演进：
 | 层 | 许可证 | 说明 |
 |---|---|---|
 | `rust/xiaoi-core` `rust/xiaoi-jni` | **Apache-2.0** | 版本映射与决策，纯逻辑，无 Android 依赖 |
-| `:sdk-protocol` `:sdk-client` `:sdk-xiaoi` `:sdk-native` | **Apache-2.0** | 引擎：协议 + 客户端 + 宿主适配 + Rust 内核（AAR 自带 .so），可按坐标独立发布 |
+| `:sdk-protocol` `:sdk-client` `:sdk-xiaoi` `:sdk-server` `:sdk-native` | **Apache-2.0** | 引擎：协议 + 客户端 + 宿主适配 + MCP 服务端 + Rust 内核（AAR 自带 .so），可按坐标独立发布 |
 | `:hook` `:app` | **GPL-3.0** | Xposed 实现与设置界面 |
 
 ---
@@ -202,7 +202,7 @@ Gradle 会自动定位 `~/.cargo/bin/cargo.exe` 与 NDK 路径；换机器时改
 
 ```bash
 cargo test --manifest-path rust/Cargo.toml   # 40 项（Rust 内核）
-bash tests/run.sh                            # 394 项（Java 侧，含能力桥、配置文件、记忆与协商）
+bash tests/run.sh                            # 398 项（Java 侧，含协议层、工具注册表、配置文件与协商）+ 可运行示例
 ```
 
 `tests/run.sh` 直接按源码编译 `sdk-protocol` + `sdk-client` + 能力桥纯逻辑 + 测试，

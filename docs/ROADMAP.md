@@ -4,7 +4,8 @@
 
 ## 当前状态：APK 1.0.1（三页界面 + 7 个工具 + 单文件配置 + 热切换 + 数据导出）
 
-> 0.3.1（`feat/sdk-xiaoi`）：配置写改为直落 `config.json`，8772 relay 已删除；
+> 0.3.1–0.5.0（`feat/sdk-xiaoi`）：配置写直落 `config.json`（relay 已删）、Rust 内核抽成 `sdk-native`、
+> 协议层抽成 `sdk-server`（工具注册表）、安装协商接入 `XiaoiPlus`、补 `docs/sdk-integration.md` + 可运行示例；
 
 v0.1 的模型重定向链路保持不变，v0.2 在同一条安装流程上追加三个能力：
 

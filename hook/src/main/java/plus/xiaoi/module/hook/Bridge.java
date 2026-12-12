@@ -5,9 +5,11 @@ import io.github.libxposed.api.XposedModule;
 import plus.xiaoi.module.core.Contract;
 import plus.xiaoi.module.core.config.TargetConfig;
 import plus.xiaoi.module.hook.bridge.BridgeLog;
-import plus.xiaoi.module.hook.bridge.BridgeServer;
-import plus.xiaoi.module.hook.bridge.McpBridge;
-import plus.xiaoi.module.hook.bridge.StatsCounter;
+import plus.xiaoi.module.hook.bridge.XiaoiHost;
+import plus.xiaoi.module.hook.bridge.XiaoiToolSet;
+import plus.xiaoi.sdk.server.BridgeServer;
+import plus.xiaoi.sdk.server.McpBridge;
+import plus.xiaoi.sdk.server.StatsCounter;
 import plus.xiaoi.sdk.kernel.XiaoiCore;
 
 /**
@@ -72,7 +74,8 @@ final class Bridge {
         configPort.probe();
 
         HostTools tools = new HostTools(module, config, STATS, configPort);
-        McpBridge mcp = new McpBridge(tools, STATS, config.token, XiaoiCore.version());
+        XiaoiHost host = new XiaoiHost(tools, XiaoiCore.version());
+        McpBridge mcp = new McpBridge(XiaoiToolSet.build(tools), host, STATS, config.token);
         BridgeServer server = new BridgeServer(mcp, BridgeLog.ring(), Bridge::log,
                 Contract.BRIDGE_PORT);
         int port = server.start();
@@ -143,6 +146,12 @@ final class Bridge {
             } catch (Throwable ignored) {
             }
         }
+    }
+
+    /** 是否小爱主进程（进程名等于包名，或取不到进程名时按主进程处理）。 */
+    static boolean isMainProcess() {
+        String name = processName();
+        return name == null || name.length() == 0 || name.equals(ConfigScope.DEFAULT_TARGET);
     }
 
     /** 当前进程名；取不到返回空串（视为主进程，宁可多试也不要完全不起）。 */

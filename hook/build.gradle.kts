@@ -38,6 +38,8 @@ dependencies {
     implementation(project(":sdk-client"))
     // Rust 内核（JNI 入口 + .so）现在是 SDK 的一部分，.so 由它的 AAR 带进来
     implementation(project(":sdk-native"))
+    // MCP 服务端（HTTP/协议/注册表）：我们只登记自己的工具
+    implementation(project(":sdk-server"))
     // SDK 的宿主适配层：配置文件（ConfigStore / XiaoiConfig）与角色协商
     implementation(project(":sdk-xiaoi"))
 

@@ -23,8 +23,14 @@ javac -nowarn -source 8 -target 8 -d "$OUT" \
     $(find "$ROOT/sdk-protocol/src/main/java" \
             "$ROOT/sdk-client/src/main/java" \
             "$ROOT/sdk-xiaoi/src/main/java" \
+            "$ROOT/sdk-server/src/main/java" \
+            "$ROOT/examples/sdk-demo/src" \
             "$ROOT/hook/src/main/java/plus/xiaoi/module/hook/bridge" \
             "$ROOT/tests/src" -name '*.java')
 
 # SdkClientTest 用 com.sun.net.httpserver，需要 jdk.httpserver 模块
 java --add-modules jdk.httpserver -cp "$OUT" plus.xiaoi.test.TestMain
+
+# 可运行示例：第三方模块用 SDK 起一个 MCP 服务端（纯 JVM，真起端口）
+echo "==> 示例（examples/sdk-demo）"
+java --add-modules jdk.httpserver -cp "$OUT" plus.xiaoi.example.DemoServer | tail -1

@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0 */
 package plus.xiaoi.module.hook.bridge;
 
+import plus.xiaoi.sdk.server.LogRing;
+
 import plus.xiaoi.module.core.Contract;
 
 /**

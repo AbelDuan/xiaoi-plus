@@ -136,22 +136,33 @@ public final class ConfigStoreTest {
             Owner.resetForTest();
 
             // ---------------------------------------------------------- 协商矩阵
+            // decide 只回答「本进程装不装 hook」：不支持 / 关掉 / 抢没抢到。
             T.eq("不支持 → UNSUPPORTED", Negotiation.Role.UNSUPPORTED,
-                    Negotiation.decide(false, true, false, true, true));
+                    Negotiation.decide(false, true, true));
             T.eq("关掉 → DISABLED", Negotiation.Role.DISABLED,
-                    Negotiation.decide(true, false, false, true, true));
-            T.eq("桥已可连 → CLIENT", Negotiation.Role.CLIENT,
-                    Negotiation.decide(true, true, true, true, true));
-            T.eq("非主进程 → CLIENT", Negotiation.Role.CLIENT,
-                    Negotiation.decide(true, true, false, true, false));
+                    Negotiation.decide(true, false, true));
             T.eq("抢到 → PROVIDER", Negotiation.Role.PROVIDER,
-                    Negotiation.decide(true, true, false, true, true));
+                    Negotiation.decide(true, true, true));
             T.eq("没抢到 → CLIENT", Negotiation.Role.CLIENT,
-                    Negotiation.decide(true, true, false, false, true));
+                    Negotiation.decide(true, true, false));
             T.eq("只有 PROVIDER 装 hook", Boolean.TRUE,
                     Boolean.valueOf(Negotiation.installsHook(Negotiation.Role.PROVIDER)));
             T.eq("CLIENT 不装 hook", Boolean.FALSE,
                     Boolean.valueOf(Negotiation.installsHook(Negotiation.Role.CLIENT)));
+            T.eq("DISABLED 不装 hook", Boolean.FALSE,
+                    Boolean.valueOf(Negotiation.installsHook(Negotiation.Role.DISABLED)));
+
+            // startsBridge 单独判断：主进程 + 配置了 + 端口没被占。与 enabled 无关。
+            T.eq("主进程且端口空闲 → 起桥", Boolean.TRUE,
+                    Boolean.valueOf(Negotiation.startsBridge(true, true, false)));
+            T.eq("非主进程 → 不起桥", Boolean.FALSE,
+                    Boolean.valueOf(Negotiation.startsBridge(true, false, false)));
+            T.eq("端口被占 → 不起桥", Boolean.FALSE,
+                    Boolean.valueOf(Negotiation.startsBridge(true, true, true)));
+            T.eq("桥没配好 → 不起桥", Boolean.FALSE,
+                    Boolean.valueOf(Negotiation.startsBridge(false, true, false)));
+            T.eq("关掉重定向但配了桥 → 仍起桥（诊断通道）", Boolean.TRUE,
+                    Boolean.valueOf(Negotiation.startsBridge(true, true, false)));
         } finally {
             deleteTree(tmp.toFile());
         }

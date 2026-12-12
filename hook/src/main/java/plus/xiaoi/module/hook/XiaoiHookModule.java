@@ -164,12 +164,20 @@ public final class XiaoiHookModule extends XposedModule {
             plus.xiaoi.sdk.xiaoi.XiaoiConfig xcfg = ConfigFile.load(fields);
             TargetConfig config = ConfigFile.toTarget(xcfg);
 
-            // 能力桥独立于模型重定向：先起桥，让「重定向坏掉」时仍有诊断通道。
-            // 这里的失败绝不影响后续 hook 安装。
-            try {
-                Bridge.ensureStarted(this, config);
-            } catch (Throwable t) {
-                log(Log.WARN, "能力桥启动异常（已忽略）：" + t);
+            // 协商：先算「本进程起不起桥 / 装不装 hook」，再动手。顺序不能反——
+            // 先起桥的话，探测会把自己刚起的端口当成「已有人提供」，于是永远不装 hook。
+            XiaoiPlus.Result nx = XiaoiPlus.negotiate(this, xcfg, true);
+
+            // 能力桥独立于模型重定向：配置里开着就起（诊断通道不该依赖被诊断的链路）。
+            // 只在小爱主进程起，且 8771 没被别人占。失败绝不影响后续 hook 安装。
+            if (nx.startsBridge) {
+                try {
+                    Bridge.ensureStarted(this, config);
+                } catch (Throwable t) {
+                    log(Log.WARN, "能力桥启动异常（已忽略）：" + t);
+                }
+            } else if (config.bridge) {
+                log(Log.INFO, "本进程不起能力桥（非主进程或端口已被占用）");
             }
 
             if (!XiaoiCore.safeIsActive(config.enabled, config.baseUrl, config.model)) {
@@ -211,7 +219,10 @@ public final class XiaoiHookModule extends XposedModule {
                 return;
             }
 
-
+            if (!nx.installsHook) {
+                log(Log.INFO, "本进程不装 hook：" + nx.reason);
+                return;
+            }
 
             log(Log.INFO, "目标版本 " + version + "，开始安装"
                     + (force && !XiaoiCore.safeIsSupported(version) ? "（手动模式）" : ""));

@@ -12,15 +12,17 @@ import java.util.Map;
 
 import plus.xiaoi.module.Json;
 import plus.xiaoi.module.core.Contract;
-import plus.xiaoi.module.hook.bridge.BridgeServer;
 import plus.xiaoi.module.hook.bridge.InboundRegistration;
-import plus.xiaoi.module.hook.bridge.LogRing;
 import plus.xiaoi.module.hook.bridge.ConfigWrite;
-import plus.xiaoi.module.hook.bridge.McpBridge;
 import plus.xiaoi.module.hook.bridge.MemoryDoc;
-import plus.xiaoi.module.hook.bridge.ToolProfile;
-import plus.xiaoi.module.hook.bridge.WriteGate;
-import plus.xiaoi.module.hook.bridge.StatsCounter;
+import plus.xiaoi.module.hook.bridge.XiaoiHost;
+import plus.xiaoi.module.hook.bridge.XiaoiToolSet;
+import plus.xiaoi.sdk.server.BridgeServer;
+import plus.xiaoi.sdk.server.LogRing;
+import plus.xiaoi.sdk.server.McpBridge;
+import plus.xiaoi.sdk.server.ToolProfile;
+import plus.xiaoi.sdk.server.WriteGate;
+import plus.xiaoi.sdk.server.StatsCounter;
 import plus.xiaoi.sdk.BridgeClient;
 
 /**
@@ -150,7 +152,7 @@ public final class BridgeTest {
 
     private static void protocol() {
         StatsCounter stats = new StatsCounter();
-        McpBridge bridge = new McpBridge(new FakeTools(), stats, TOKEN, "0.3.0-test");
+        McpBridge bridge = bridge(new FakeTools(), stats, TOKEN, "0.4.0-test");
 
         // initialize
         Map<?, ?> init = (Map<?, ?>) Json.read(bridge.handle(
@@ -214,7 +216,7 @@ public final class BridgeTest {
         T.eq("错误令牌拒绝", false, bridge.authorized("Bearer nope"));
         T.eq("缺头拒绝", false, bridge.authorized(null));
         T.eq("空令牌一律拒绝", false,
-                new McpBridge(new FakeTools(), null, "", "x").authorized("Bearer "));
+                bridge(new FakeTools(), null, "", "x").authorized("Bearer "));
 
         // /health 与 SDK 的解析器兼容
         Map<String, String> kv = BridgeClient.Health.parseKeyValue(
@@ -239,8 +241,8 @@ public final class BridgeTest {
 
         WriteGate gate = new WriteGate(8);
         FakeTools fake = new FakeTools();
-        McpBridge full = new McpBridge(fake, new StatsCounter(), gate, TOKEN, "0.3.0-test");
-        McpBridge ro = new McpBridge(fake, new StatsCounter(), gate, TOKEN, "0.3.0-test");
+        McpBridge full = withGate(fake, gate);
+        McpBridge ro = withGate(fake, gate);
 
         T.eq("只读档工具数", 5, ro.toolCount(ToolProfile.READONLY_PROFILE));
         T.eq("完整档工具数", 7, full.toolCount(ToolProfile.FULL_PROFILE));
@@ -390,7 +392,7 @@ public final class BridgeTest {
         // 工具路径：两步确认
         WriteGate gate = new WriteGate(8);
         FakeTools fake = new FakeTools();
-        McpBridge full = new McpBridge(fake, new StatsCounter(), gate, TOKEN, "0.3.0-test");
+        McpBridge full = withGate(fake, gate);
 
         Map<String, Object> args = Json.obj();
         args.put("model", "deepseek-chat");
@@ -428,7 +430,7 @@ public final class BridgeTest {
         T.ok("写 bridge 被拒", err(full, call("xiaoai_switch_model", bridgeOnly)));
 
         // 只读档：看不到也调不了
-        McpBridge ro = new McpBridge(fake, new StatsCounter(), gate, TOKEN, "0.3.0-test");
+        McpBridge ro = withGate(fake, gate);
         Map<?, ?> denied = (Map<?, ?>) Json.read(ro.handle(
                 call("xiaoai_switch_model", Json.obj()), ToolProfile.READONLY_PROFILE));
         T.ok("只读档拒绝配置写", denied.get("error") != null);
@@ -482,7 +484,7 @@ public final class BridgeTest {
 
     private static void transport() {
         int base = 18771;
-        McpBridge bridge = new McpBridge(new FakeTools(), new StatsCounter(), TOKEN, "0.3.0-test");
+        McpBridge bridge = bridge(new FakeTools(), new StatsCounter(), TOKEN, "0.4.0-test");
         BridgeServer server = new BridgeServer(bridge, new LogRing(8), null, base);
         int port = server.start();
         T.ok("服务端起来了", port > 0);
@@ -536,7 +538,19 @@ public final class BridgeTest {
 
     // ------------------------------------------------------------- 测试替身
 
-    private static final class FakeTools implements McpBridge.Tools {
+    /** 按小爱这套工具 + 宿主信息组装协议层（测试里唯一需要知道细节的地方）。 */
+    private static McpBridge bridge(FakeTools tools, StatsCounter stats, String token,
+                                    String version) {
+        return new McpBridge(XiaoiToolSet.build(tools), new XiaoiHost(tools, version), stats, token);
+    }
+
+    /** 带指定写闸门（测确认令牌复用/失效时用）。 */
+    private static McpBridge withGate(FakeTools tools, WriteGate gate) {
+        return new McpBridge(XiaoiToolSet.build(tools), new XiaoiHost(tools, "0.4.0-test"),
+                new StatsCounter(), gate, TOKEN);
+    }
+
+    private static final class FakeTools implements plus.xiaoi.module.hook.bridge.XiaoiTools {
         static final java.util.concurrent.atomic.AtomicReference<String> LAST_WRITE =
                 new java.util.concurrent.atomic.AtomicReference<String>();
 

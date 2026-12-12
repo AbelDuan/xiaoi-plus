@@ -11,11 +11,10 @@ import plus.xiaoi.module.core.config.ModelPreferences;
 import plus.xiaoi.module.core.config.TargetConfig;
 import plus.xiaoi.module.hook.bridge.BridgeLog;
 import plus.xiaoi.module.hook.bridge.ConfigWrite;
-import plus.xiaoi.module.hook.bridge.LogRing;
-import plus.xiaoi.module.hook.bridge.McpBridge;
+import plus.xiaoi.sdk.server.LogRing;
 import plus.xiaoi.module.hook.bridge.MemoryDoc;
 import plus.xiaoi.sdk.xiaoi.XiaoiConfig;
-import plus.xiaoi.module.hook.bridge.StatsCounter;
+import plus.xiaoi.sdk.server.StatsCounter;
 import plus.xiaoi.sdk.kernel.XiaoiCore;
 
 /**
@@ -27,7 +26,7 @@ import plus.xiaoi.sdk.kernel.XiaoiCore;
  * <p>脱敏规则（沿用全局约定）：端点只给 host，密钥只给长度。工具输出会被
  * 模型看到，也可能被日志留下，任何一处泄露都是不可逆的。</p>
  */
-final class HostTools implements McpBridge.Tools {
+final class HostTools implements plus.xiaoi.module.hook.bridge.XiaoiTools {
 
     private final XposedModule module;
     private final TargetConfig fallback;

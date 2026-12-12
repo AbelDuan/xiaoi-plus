@@ -154,18 +154,24 @@ XiaoiPlus.observe(listener)                   // 配置变化回调
 > （`PrefsRelay` / `RelayServer` / `ConfigRelay`）已删除；`ConfigWrite` 白名单按信任级别分档。
 > 一个关键结论：**通道自己的开关不能放在通道后面**——`bridge` / `token` 留在 App 侧 prefs，
 > 由 `ConfigChannel.overlay` 在读的时候覆盖文件值，从桥里写这两个键一律拒绝。
-> **P4 部分完成**（0.4.0）：内核已抽成 `sdk-native`（AAR，`plus.xiaoi.sdk.kernel.XiaoiCore`），
-> JNI 符号前缀随之改为 `Java_plus_xiaoi_sdk_kernel_XiaoiCore_`；`app` 里不再有任何 `hook` 层引用，
-> 壳与宿主实现在代码上分开了。还没做的是 `XiaoiPlus.install()`（P2 第二步）与 `sdk-server`（P3）。
-> 下一阶段：P2 第二步（安装协商接 `XiaoiPlus.install()`）。
+> **P2 / P3 / P4 / P5 已完成**（0.5.0）：
+> - P4（0.4.0）：内核抽成 `sdk-native`（AAR，`plus.xiaoi.sdk.kernel.XiaoiCore`），
+>   JNI 符号前缀随之改为 `Java_plus_xiaoi_sdk_kernel_XiaoiCore_`；`app` 里不再有任何 `hook` 层引用。
+> - P3（0.5.0）：协议层抽成 `sdk-server`，`McpBridge` 改工具注册表（宿主登记 `McpTool`），
+>   小爱的七个工具搬到 `XiaoiToolSet`，150 条协议断言原样通过——行为没变，只是搬了家。
+> - P2（0.5.0）：`XiaoiPlus` 收口协商输入并接进 `onPackageReady`。关键修正：**hook 是每进程判断，
+>   桥才是全局一个**——旧规则「8771 可连 → CLIENT」会让非主进程不装 hook，已删。
+> - P5（0.5.0）：`docs/sdk-integration.md` + `examples/sdk-demo`（可运行、进 CI）。
+>
+> 剩下的只有「第二家宿主」的验证：协商在多模块并存时才真正被检验，本项目只有一个模块。
 
 | 阶段 | 内容 | 交付物 |
 |---|---|---|
 | **P1** | `ConfigStore`：JSON 配置文件（原子写 / 0600 / `.bak` / 从旧 prefs 迁移 / 热更新），替换 relay 写路径 | `sdk-xiaoi` 雏形 + 单元测试 |
-| P2 | 安装协商：`System.setProperty` + 8771 探测 + 主进程判定 | `XiaoiPlus.install()` |
-| P3 | 抽出 `sdk-server`（hook/bridge 13 个类 + `McpBridge` 改工具注册表） | Apache jar + 现有 148 条断言迁移 |
+| P2 | 安装协商：`System.setProperty` + 端口探测 + 主进程判定 | `XiaoiPlus`（✅ 0.5.0） |
+| P3 | 抽出 `sdk-server` + `McpBridge` 改工具注册表 | ✅ 0.5.0（150 条协议断言原样通过） |
 | P4 | 抽出 `sdk-native` / `sdk-xiaoi`，`hook` 变薄，`app` 只留 UI | 模块重排（`sdk-native` ✅ 0.4.0） |
-| P5 | 示例模块 + 文档 + 版本对照表 | `docs/sdk-integration.md` |
+| P5 | 示例模块 + 文档 + 版本对照表 | ✅ `docs/sdk-integration.md` + `examples/sdk-demo` |
 
 ## 9. 风险
 

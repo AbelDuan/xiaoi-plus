@@ -96,7 +96,7 @@ Rust crate 自己的 `version`（当前 0.2.0）只是构建产物内部的实�
 | 项 | 内容 |
 |---|---|
 | 职责 | 收字节、验令牌、路由、分发 JSON-RPC、回字节 |
-| 关键类 | `HttpServer`（监听/线程/超时）· `HttpIo`（HTTP 解析与回包）· `BridgeServer`（8771 路由）· `McpBridge`（方法分发/工具表/参数校验）· `LogRing` + `BridgeLog` |
+| 关键类 | `HttpServer`（监听/线程/超时）· `HttpIo`（HTTP 解析与回包）· `BridgeServer`（路由）· `McpBridge`（方法分发 + 工具注册表）· `ToolRegistry` / `McpTool` / `Host`（宿主接口）· `LogRing` + `BridgeLog` —— 前四者与注册表发布为 `sdk-server` |
 | 输入 → 输出 | `String body + profile` → `String response`；HTTP 层：`Socket` → `Socket` |
 | 状态 | ✅ 只绑 `127.0.0.1`，`Connection: close`，无 SSE/keep-alive |
 | 能单测吗 | ✅ **含真实 socket**（`BridgeTest` 跑 `ServerSocket` + `HttpURLConnection`） |
@@ -106,7 +106,7 @@ Rust crate 自己的 `version`（当前 0.2.0）只是构建产物内部的实�
 | 项 | 内容 |
 |---|---|
 | 职责 | 谁能调什么、写操作怎么确认、写了留什么痕、数值上限 |
-| 关键类 | `ToolProfile`（档位）· `WriteGate`（参数指纹 + 一次性令牌 + 60s TTL + 审计）· `ConfigWrite`（可写键白名单与取值校验）· `StatsCounter` · `MemoryDoc` · `InboundRegistration` |
+| 关键类 | `ToolProfile`（档位）· `WriteGate`（参数指纹 + 一次性令牌 + 60s TTL + 审计，随 `sdk-server` 发布）· `ConfigWrite`（可写键白名单与取值校验）· `StatsCounter` · `MemoryDoc` · `InboundRegistration` |
 | 状态 | ✅ 只读档 5 工具 / 完整档 7 工具；写操作两步确认 |
 | 能单测吗 | ✅ 全部（`BridgeTest` 113 + `MemoryDocTest` 32） |
 | 已知缺口 | 幂等键未实现（当前无幂等动作）；记忆写无文件锁（last-write-wins） |

@@ -1,5 +1,5 @@
-/* SPDX-License-Identifier: GPL-3.0 */
-package plus.xiaoi.module.hook.bridge;
+/* SPDX-License-Identifier: Apache-2.0 */
+package plus.xiaoi.sdk.server;
 
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -23,12 +23,12 @@ import plus.xiaoi.module.core.Contract;
  * 也可能调写工具；一次确认把「模型的意图」和「用户的意图」对齐，而且令牌里带着
  * 当时的参数，改参数就得重新确认。</p>
  *
- * <h3>为什么暂时没有幂等键</h3>
+ * <h2>为什么暂时没有幂等键</h2>
  *
  * <p>当前唯一的写操作是「记忆追加/替换」。追加本身有内容去重（同一段文字不会写
  * 两遍），替换是幂等的，所以重放不会造成二次伤害。真正需要幂等键的是
  * <b>非幂等动作</b>（发通知、开应用、打电话）——那批工具上线时必须先补
- * {@link #idempotent} 这套机制。</p>
+ * “幂等键”这套机制。</p>
  */
 public final class WriteGate {
 

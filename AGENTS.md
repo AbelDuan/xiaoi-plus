@@ -23,7 +23,7 @@
 
 # 测试
 cargo test --manifest-path rust/Cargo.toml   # 40 项，Rust 内核
-bash tests/run.sh                            # 394 项，Java 侧（含能力桥、配置文件与协商）
+bash tests/run.sh                            # 398 项，Java 侧（含协议层、工具注册表、配置文件与协商）+ 示例
 ```
 
 ### SDK 模块的定位
@@ -52,10 +52,12 @@ Rust 不在默认 PATH，用 `$env:USERPROFILE\.cargo\bin\cargo.exe`。
 sdk-protocol     协议契约 / ConfigProvider / TargetConfig / ModelPreferences / Json（Apache-2.0）
 sdk-client       McpClient / HttpTransport / ClientConfig / HostTools（Apache-2.0，零第三方依赖）
 sdk-xiaoi        小爱宿主适配层：XiaoiConfig / ConfigStore（单文件配置）+ Owner / Negotiation（Apache-2.0，纯 JVM）
+sdk-server       MCP 服务端：HTTP + JSON-RPC 分发 + 工具注册表 + 写闸门（Apache-2.0，纯 JVM）
 sdk-native       Rust 内核的 JNI 入口 XiaoiCore + 预编译 .so（Apache-2.0，AAR，自带 3 个 ABI）
 rust/xiaoi-core   版本映射表 + 改写决策 + 提示词合并（纯逻辑，零依赖，cargo test）
 rust/xiaoi-jni    JNI 桥 → libxiaoi_jni.so（cdylib）
-hook             libxposed 实现 + 能力桥（8771 只读 MCP）；内核调用一律走 sdk-native 的 XiaoiCore
+hook             libxposed 实现 + 小爱的工具定义（XiaoiToolSet/XiaoiHost）；协议走 sdk-server，内核走 sdk-native
+examples/sdk-demo  可运行的最小示例：第三方模块用 SDK 起一个 MCP 服务端（纯 JVM，tests/run.sh 会跑）
 app              Compose 设置页（Material 3 Expressive，五页：概览/配置/能力桥/日志/关于）
 tests            纯 JVM 断言（无 JUnit）
 ```
@@ -146,11 +148,13 @@ tests            纯 JVM 断言（无 JUnit）
 - `docs/architecture.md` — 分层（L0–L7）、依赖方向、能力矩阵；改代码前先看它
 - `docs/sdk.md` — SDK 使用手册（对外 API、坐标、限制）
 - `docs/sdk-xiaoi.md` — **小爱能力 SDK 设计稿**：配置文件由 SDK 管、重复安装自动协商、Rust/Java 分工、实施步骤
+- `docs/sdk-integration.md` — **集成指南**：拿哪些坐标、怎么起工具服务端、写操作两步确认、协商顺序、硬约束与检查表
 - `docs/ui.md` — 页面结构与数据来源；**UI 与动效规范统一看 `.opencode/skills/md3e/`**
 - `docs/release-1.0.0.md` — 1.0.0 发布说明（校验和、签名密钥位置、升级注意）
 - `docs/release-1.0.1.md` — 1.0.1：8.2.90 适配、未适配版本手动安装、数据导出
 - `docs/release-1.0.2.md` — 1.0.2：配置落单文件（relay 删除）、类名指纹版本判定
 - `docs/release-1.0.3.md` — 1.0.3：Rust 内核抽成 `sdk-native`（AAR）、壳与宿主实现分离
+- `docs/release-1.0.4.md` — 1.0.4：`sdk-server` 抽出、安装协商接入、集成指南与可运行示例
 - `.opencode/skills/md3e/` — **改 UI 必读**：M3 Expressive 规范（行用官方 `SegmentedListItem` 16/4/2dp；卡用官方 filled card 12dp；一级页用 `MediumFlexibleTopAppBar`）、组件规格、检查表
 - `.opencode/skills/perf-compose/` — **改界面/查卡顿必读**：先按 `references/measure.md` 用 gfxinfo 实测，同一构建类型前后对比，结论用 release；含本机基线与 5 个实测案例
 - `docs/bridge.md` — 能力桥（8771）档位、工具、写闸门、注册机制、限制

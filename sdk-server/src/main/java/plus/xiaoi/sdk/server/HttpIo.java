@@ -1,5 +1,5 @@
-/* SPDX-License-Identifier: GPL-3.0 */
-package plus.xiaoi.module.hook.bridge;
+/* SPDX-License-Identifier: Apache-2.0 */
+package plus.xiaoi.sdk.server;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
