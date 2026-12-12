@@ -135,6 +135,7 @@ tests            纯 JVM 断言（无 JUnit）
 - `docs/ui.md` — 页面结构与数据来源；**UI 与动效规范统一看 `.opencode/skills/md3e/`**
 - `docs/release-1.0.0.md` — 1.0.0 发布说明（校验和、签名密钥位置、升级注意）
 - `docs/release-1.0.1.md` — 1.0.1：8.2.90 适配、未适配版本手动安装、数据导出
+- `docs/release-1.0.2.md` — 1.0.2：配置落单文件（relay 删除）、类名指纹版本判定
 - `.opencode/skills/md3e/` — **改 UI 必读**：M3 Expressive 规范（行用官方 `SegmentedListItem` 16/4/2dp；卡用官方 filled card 12dp；一级页用 `MediumFlexibleTopAppBar`）、组件规格、检查表
 - `.opencode/skills/perf-compose/` — **改界面/查卡顿必读**：先按 `references/measure.md` 用 gfxinfo 实测，同一构建类型前后对比，结论用 release；含本机基线与 5 个实测案例
 - `docs/bridge.md` — 能力桥（8771）档位、工具、写闸门、注册机制、限制
