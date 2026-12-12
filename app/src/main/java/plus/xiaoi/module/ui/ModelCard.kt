@@ -91,90 +91,111 @@ fun ModelCard(
         else TargetConfig.MODE_APPEND, prefs.getBoolean(ModelPreferences.FORCE_UNSUPPORTED, false))
     val dirty = draft != baseline
 
-    SectionCard(
-        title = "第三方大模型",
-        subtitle = "小爱 ${targetVersionLabel(context)} · 保存后重启小爱生效",
-    ) {
-        SwitchRow(
-            headline = "启用重定向",
-            supporting = "关掉即回到小爱官方模型，已填内容保留",
-            checked = enabled,
-            onCheckedChange = { enabled = it },
-        )
-        OutlinedTextField(
-            value = baseUrl,
-            onValueChange = { baseUrl = it },
-            label = { Text("端点 Base URL") },
-            placeholder = { Text("https://api.example.com/v1") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = apiKey,
-            onValueChange = { apiKey = it },
-            label = { Text("API Key") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = model,
-            onValueChange = { model = it },
-            label = { Text("模型名") },
-            placeholder = { Text("例如 deepseek-chat") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        SwitchRow(
-            headline = "请求头标识",
-            supporting = "在 X-Model-Provider-Id 里标记第三方模型",
-            checked = marker,
-            onCheckedChange = { marker = it },
-        )
-        SwitchRow(
-            headline = "未适配版本手动安装",
-            supporting = "小爱升级后映射可能失效。打开后用最新一条已适配的混淆名去尝试；" +
-                "名字没变就能直接用，变了的槽位会各自失败并记日志（不会乱 hook）",
-            checked = force,
-            onCheckedChange = { force = it },
-        )
+    // 分组标题在卡外、卡片之间 12dp；一页只有一个主操作（保存）。
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionLabel("模型")
 
-        Text("系统提示词", style = MaterialTheme.typography.labelLarge)
-        SwitchRow(
-            headline = "整段覆盖原生提示词",
-            supporting = "关闭＝追加到末尾（推荐）；开启＝覆盖（风险更高）",
-            checked = promptMode == TargetConfig.MODE_REPLACE,
-            onCheckedChange = {
-                promptMode = if (it) TargetConfig.MODE_REPLACE else TargetConfig.MODE_APPEND
-            },
-            enabled = promptText.isNotBlank(),
-        )
-        OutlinedTextField(
-            value = promptText,
-            onValueChange = { promptText = it.take(PROMPT_MAX) },
-            label = { Text("提示词正文（可选）") },
-            placeholder = { Text("例如：今天是 {{date}}，回答尽量简洁。") },
-            minLines = 3,
-            maxLines = 8,
-            supportingText = {
-                Text("${promptText.length} / $PROMPT_MAX · 支持 {{date}} {{time}} {{model}} {{device}}")
-            },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        if (promptText.isNotBlank()) {
-            val preview = remember(promptText, model) { previewPrompt(promptText, model) }
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                ),
-            ) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("注入预览", style = MaterialTheme.typography.labelMedium)
-                    Text(preview, style = MaterialTheme.typography.bodySmall)
+        SectionCard(
+            title = "第三方大模型",
+            subtitle = "小爱 ${targetVersionLabel(context)} · 保存后重启小爱生效",
+        ) {
+            SwitchRow(
+                headline = "启用重定向",
+                supporting = "关掉即回到小爱官方模型，已填内容保留",
+                checked = enabled,
+                onCheckedChange = { enabled = it },
+            )
+            OutlinedTextField(
+                value = baseUrl,
+                onValueChange = { baseUrl = it },
+                label = { Text("端点 Base URL") },
+                placeholder = { Text("https://api.example.com/v1") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = apiKey,
+                onValueChange = { apiKey = it },
+                label = { Text("API Key") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = model,
+                onValueChange = { model = it },
+                label = { Text("模型名") },
+                placeholder = { Text("例如 deepseek-chat") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            SwitchRow(
+                headline = "请求头标识",
+                supporting = "在 X-Model-Provider-Id 里标记第三方模型",
+                checked = marker,
+                onCheckedChange = { marker = it },
+            )
+            SwitchRow(
+                headline = "未适配版本手动安装",
+                supporting = "小爱升级后映射可能失效。打开后用最新一条已适配的混淆名去尝试；" +
+                    "名字没变就能直接用，变了的槽位会各自失败并记日志（不会乱 hook）",
+                checked = force,
+                onCheckedChange = { force = it },
+            )
+        }
+
+        SectionLabel("系统提示词")
+
+        SectionCard(
+            title = "系统提示词",
+            subtitle = "占位符 {{date}} {{time}} {{model}} {{device}} 在注入那一刻渲染",
+        ) {
+            SwitchRow(
+                headline = "整段覆盖原生提示词",
+                supporting = "关闭＝追加到末尾（推荐）；开启＝覆盖（风险更高）",
+                checked = promptMode == TargetConfig.MODE_REPLACE,
+                onCheckedChange = {
+                    promptMode = if (it) TargetConfig.MODE_REPLACE else TargetConfig.MODE_APPEND
+                },
+                enabled = promptText.isNotBlank(),
+            )
+            OutlinedTextField(
+                value = promptText,
+                onValueChange = { promptText = it.take(PROMPT_MAX) },
+                label = { Text("提示词正文（可选）") },
+                placeholder = { Text("例如：今天是 {{date}}，回答尽量简洁。") },
+                minLines = 3,
+                maxLines = 8,
+                supportingText = {
+                    Text("${promptText.length} / $PROMPT_MAX · 支持 {{date}} {{time}} {{model}} {{device}}")
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (promptText.isNotBlank()) {
+                val preview = remember(promptText, model) { previewPrompt(promptText, model) }
+                // 预览只是「注入后长什么样」的示意，底色比卡片再降一级才分得开。
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    ),
+                    shape = MaterialTheme.shapes.large,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            "注入预览",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(preview, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
 
+        // 页面级主操作：放在卡片外，全宽；险操作不跟它并排。
         Button(
             onClick = {
                 saving = true
@@ -196,34 +217,43 @@ fun ModelCard(
             Text(if (dirty) "保存" else "已保存")
         }
 
-        Button(
-            onClick = {
-                scope.launch {
-                    val ok = withContext(Dispatchers.IO) {
-                        runCatching {
-                            prefs.edit()
-                                .putBoolean(ModelPreferences.ENABLED, false)
-                                .putLong(ModelPreferences.REV, System.currentTimeMillis())
-                                .commit()
-                        }.getOrDefault(false)
+        SectionLabel("危险操作")
+
+        SectionCard(title = "恢复官方模型", tone = CardTone.Warn) {
+            Text(
+                "停用只改开关：端点、密钥、提示词都会保留，随时可以再打开。" +
+                    "停用后重启小爱即回到官方模型。",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Button(
+                onClick = {
+                    scope.launch {
+                        val ok = withContext(Dispatchers.IO) {
+                            runCatching {
+                                prefs.edit()
+                                    .putBoolean(ModelPreferences.ENABLED, false)
+                                    .putLong(ModelPreferences.REV, System.currentTimeMillis())
+                                    .commit()
+                            }.getOrDefault(false)
+                        }
+                        if (ok) {
+                            enabled = false
+                            rev += 1
+                            onMessage("已停用重定向，重启小爱后恢复官方模型")
+                        } else {
+                            onMessage("停用失败，请检查配置服务连接")
+                        }
                     }
-                    if (ok) {
-                        enabled = false
-                        rev += 1
-                        onMessage("已停用重定向，重启小爱后恢复官方模型")
-                    } else {
-                        onMessage("停用失败，请检查配置服务连接")
-                    }
-                }
-            },
-            enabled = !saving,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.error,
-                contentColor = MaterialTheme.colorScheme.onError,
-            ),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("立即停用并恢复官方模型")
+                },
+                enabled = !saving,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("立即停用并恢复官方模型")
+            }
         }
     }
 }
