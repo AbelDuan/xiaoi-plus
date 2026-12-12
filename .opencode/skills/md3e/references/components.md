@@ -1,16 +1,21 @@
 # M3 组件规格与 Compose 落地
 
+> 标注约定：**【官方】**= Google 明文；**【通行】**= 业界普遍；**【自定义】**= 本项目自定。
+> 版本基准：`androidx.compose.material3:material3:1.5.0`（本项目实际版本）。
+
 ## 顶栏 Top app bar
 
-| 变体 | 高度 | 结构 | 什么时候用 |
+| 变体 | 高度 | 结构 | 状态 |
 |---|---|---|---|
-| small | 64dp | 一行：标题（`titleLarge`）+ 左侧导航图标 + 右侧动作 | 内容页、频繁滚动页（本项目**标签页**用这个 + 大标题） |
-| medium | 112dp | 两行：动作行 + 标题（`headlineSmall`） | — |
-| large | 152dp | 两行：动作行 + 标题（`headlineMedium`） | 首页/顶层页，且**必须有左侧导航图标** |
+| small | 64dp | 一行：标题 + 左侧导航（可选）+ 右侧动作 | ✅ 推荐 |
+| medium | 112dp | 两行：动作行 + 标题 | ⚠️ Expressive 起 **no longer recommended** |
+| large | 152dp | 两行：动作行 + 标题 | ⚠️ 同上 |
+| medium/large **flexible** | 随内容 | 支持多行标题与主题图 | ✅ 官方新推荐 |
 
-**坑**：`LargeTopAppBar` 的第一行是放导航图标的。没有导航图标时那一行会空着，
-看起来像断了一截。本项目没有抽屉，所以用单行 `TopAppBar` + 大标题，
-或 `TopAppBar` + `scrollBehavior`。
+- **旧版 skill 的错误**：「large 必须有左侧导航图标」不是官方规则，官方 anatomy 里 leading button 是
+  可选项。本项目没有抽屉，所以用单行 `TopAppBar` + 大标题即可，不必凑 large。
+- 高度 64/112/152 来自 material-components-android 的 dimen token 与第三方 token 目录
+  （m3.material.io 改版后把尺寸放进可交互 token 表，正文抓不到），属**交叉印证**。
 
 ```kotlin
 val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -32,11 +37,15 @@ Scaffold(
 
 ## 底栏 Navigation bar
 
-- 3–5 个目的地，**不要超过 5**
-- 每项：图标 24dp + 文字 `labelMedium`；选中项有胶囊指示器
-- 高度 80dp（含系统手势区由 insets 处理）
-- Expressive 版本：`ShortNavigationBar` + `ShortNavigationBarItem`
-  （胶囊包住图标，文字在下方；不要自己画胶囊）
+| 变体 | 高度 | 说明 |
+|---|---|---|
+| `NavigationBar`（baseline） | **80dp** | 经典款 |
+| `ShortNavigationBar`（Expressive） | **64dp** | **本项目用这个**，胶囊包住图标，文字在下方 |
+
+- 目的地数：**3–5**（baseline KDoc）；`ShortNavigationBar` 源码注释允许中屏 3–6。本项目 3 项。
+- 每项：图标 24dp + 文字 `labelMedium`；选中项有胶囊指示器。
+- 高度不含系统手势区，由 insets 处理。
+- 不要自己画胶囊。
 
 ```kotlin
 ShortNavigationBar {
@@ -53,68 +62,130 @@ ShortNavigationBar {
 
 ## 卡片 Card
 
-三种：`filled`（默认，`surfaceContainerHighest`）、`elevated`、`outlined`。
-本项目用 **filled + `surfaceContainer*`**，圆角 `shapes.extraLarge`。
+三种：`filled`（默认）、`elevated`、`outlined`。**官方数值**：
 
-尺寸：
-- 内容内边距 16dp（密集列表可以只给行内边距，卡片本身 padding 0）
-- 卡片之间 8–12dp
-- 卡片宽度 = 屏宽 − 32dp（左右各 16dp）
+| 项 | 官方 |
+|---|---|
+| filled 容器色 | `surfaceContainerHighest` |
+| 圆角 | **12dp（`shapes.medium`）** |
+| 卡片之间 | **≤8dp** |
+| 内容内边距 | 16dp |
+
+本项目：分组卡 `shapes.extraLarge`(28dp) + `surfaceContainer` 底色、卡组之间 12dp、内边距 20dp
+—— 属**【自定义】**（对齐 HyperOS / InstallerX 观感），不是官方值。
 
 ## 行卡片（分段圆角）
 
-**一行一张卡；相接的边小圆角（6dp）、缝隙 2dp；首行顶边与末行底边大圆角（28dp）。**
+**官方有等价组件，而且 1.5.0 已 stable：**
 
-| 位置 | 上 | 下 |
+```kotlin
+// 官方写法：形状交给 segmentedShapes，缝隙交给 SegmentedGap
+Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+    items.forEachIndexed { i, item ->
+        SegmentedListItem(
+            shapes = ListItemDefaults.segmentedShapes(index = i, count = items.size),
+            onClick = { … },
+            leadingContent = { Icon(item.icon, null) },
+            headlineContent = { Text(item.title) },
+            supportingContent = { Text(item.subtitle) },
+            trailingContent = { Icon(Icons.Filled.KeyboardArrowRight, null) },
+        )
+    }
+}
+```
+
+**官方默认值（`androidx` token 源码）**：
+
+| 项 | 官方值 |
+|---|---|
+| 缝隙 | `ListItemDefaults.SegmentedGap` = **2dp** |
+| 首/末行外侧圆角 | `ListTokens.ContainerShape` = `CornerLarge` = **16dp** |
+| 中间行圆角 | `ListItemDefaults.ItemContainerExpressiveShape` = `CornerExtraSmall` = **4dp** |
+| 选中态圆角 | `CornerLarge` = **16dp** |
+| 交互时形状变形 | pressed/focused/dragged/selected → 16dp，hovered → 12dp |
+| 行内边距 | 上下各 **10dp**（`ItemTopSpace`/`ItemBottomSpace` = space125）、左右各 16dp |
+| 行高 | 单行 56 / 双行 72 / 三行 88dp |
+| 列表图标 | expressive 变体 **20dp**（经典 24dp） |
+| 图标颜色 | `onSurfaceVariant` |
+| 标题 / 说明 | `bodyLarge` / `bodyMedium`（`ItemLabelTextFont` / `ItemSupportingTextFont`） |
+
+**本项目取值（【自定义】）**：
+
+| 位置 | 上圆角 | 下圆角 |
 |---|---|---|
 | 首行 | 28 | 6 |
 | 中间 | 6 | 6 |
 | 末行 | 6 | 28 |
 | 单行 | 28 | 28 |
 
-| 项 | 值 |
-|---|---|
-| 内边距 | 20dp 横 / 16dp 竖 |
-| 行间 | 2dp |
-| 图标 | 24dp `onSurfaceVariant` |
-| 标题 | `titleMedium`(16) + Medium |
-| 说明 | `bodyMedium`(14) + `onSurfaceVariant` |
-| 底 | `surfaceContainer` |
+缝隙 2dp（与官方一致）、内边距 20dp 横 / 16dp 竖、图标 24dp、标题 `titleMedium`(16) + Medium、
+说明 `bodyMedium`(14) + `onSurfaceVariant`、底色 `surfaceContainer`。
 
-> `ListItem` 默认给不透明 `surface` 底色，放进卡片会画出深色方块；本项目自己用 `Row` 拼。
+**为什么要说明这一点**：官方是 16/4、我们是 28/6。两者都成立，但**只有「结构」是规范的，
+「数值」是本项目选型**。任何人拿这份 skill 去对外说「Google 规定行卡片首尾 28dp」都是错的。
+
+**代价**：手写 `RowPos` + `RoundedCornerShape` 不会像官方组件那样在 pressed/selected 时做形状变形。
+如果哪天要对齐官方，直接换 `SegmentedListItem` 即可，不用改业务代码。
+
+> `ListItem` 默认给不透明 `surface` 底色（`ListTokens.ItemContainerColor = Surface`），
+> 放进自定义卡片会画出深色方块；`SegmentedListItem` 自己带容器，没有这个问题。
+
 ## Switch
 
-- 轨道 52×32dp，滑块 24dp（选中 28dp）
+- 轨道 **52×32dp**，描边 2dp
+- 滑块：未选中 **16dp**、选中 **24dp**、按下 **28dp**（带图标时 24dp）
+- state layer 40dp、触控目标 48dp（Compose 的 `Switch` 已处理）
 - 语义色：选中 `primary`，未选 `surfaceContainerHighest` + `outline`
-- 触控区域 48dp 高（Compose 的 `Switch` 已处理）
 - **必须配文字**：只放开关不配说明，等于让人猜
 
 ## 按钮 Button
 
 | 类型 | 高度 | 圆角 | 用途 |
 |---|---|---|---|
-| `Button`（filled） | 40dp | 全圆角 | 页面主操作 |
-| `FilledTonalButton` | 40dp | 全圆角 | 次要操作 |
-| `OutlinedButton` | 40dp | 全圆角 | 备选操作 |
-| `TextButton` | 40dp | 全圆角 | 对话框按钮 |
-| `AssistChip` / `FilterChip` | 32dp | 全圆角 | 快速筛选、小动作 |
+| `Button`（filled，Small=默认） | 40dp | resting `full`，**按下会变形**（S 8dp） | 页面主操作 |
+| `FilledTonalButton` | 40dp | 同上 | 次要操作 |
+| `OutlinedButton` | 40dp | 同上 | 备选操作 |
+| `TextButton` | 40dp | 同上 | 对话框按钮 |
 
-危险操作用 `error` / `onError` 作容器与内容色，**不要**和主按钮抢位置。
+- 1.5.0 起按钮有 **XS / S(默认) / M / L / XL** 五档尺寸，按 `Shape morph` 表按下会收小圆角
+  （XS/S→8、M→12、L/XL→16）。本项目只用默认档，够用。
+- 危险操作用 `error` / `onError` 作容器与内容色，**不要**和主按钮抢位置。
+
+## Chip【注意：assist 已不推荐】
+
+| 类型 | 高度 | 圆角 | 状态 |
+|---|---|---|---|
+| `FilterChip` / `InputChip` | 32dp | **baseline 8dp / Expressive 12dp（不是全圆角）** | ✅ |
+| `AssistChip` / `SuggestionChip` | 32dp | — | ⚠️ M3E 起 **no longer recommended**，官方建议换 XS button |
 
 ## 对话框 / Snackbar
 
-- 对话框：圆角 `shapes.extraLarge`（28dp），最小宽 280dp，标题 `headlineSmall`，
-  正文 `bodyMedium`，按钮在右下（`TextButton`）
-- Snackbar：`inverseSurface` 底 + `inverseOnSurface` 文字，4dp 圆角
+- 对话框【官方】：圆角 `shapes.extraLarge` 28dp、**最小宽 280dp、最大 560dp**、四边 padding 24dp、
+  按钮间距 8dp、标题→正文 16dp、正文→按钮 24dp、按钮右下 `TextButton`。
+- Snackbar：`inverseSurface` 底 + `inverseOnSurface` 文字（4dp 圆角属【通行】，本次未从官方测量表核实）。
 
 ## 输入框 TextField
 
 - 两种：`OutlinedTextField`（本项目用它，边界清楚）/ `TextField`（filled）
-- 单行高度 56dp；标签在边框上（outlined）
+- 单行容器高 56dp 属【通行】值（官方测量表本次未拉到，不作规范引用）
+- 标签在边框上（outlined）
 - 错误用 `isError` + `supportingText` 说明原因，不要只变红
+
+## 横幅 Banner
+
+两种语义、两种底色，**不要混用**：
+
+| 场景 | 底色 | 内容色 |
+|---|---|---|
+| 行内一句话提醒（`InfoBanner(warn = true)`） | `errorContainer` | `onErrorContainer` |
+| **页级状态横幅**（整卡大块） | `surfaceContainerHighest`（中性） | `error` 图标 + 标题 |
+
+页级不要铺满 `errorContainer`：整块红会压过页面其它信息。行内单行提醒则可以用 `errorContainer`
+（项目 `Common.kt` 现在就是这么分的，与规范一致）。
 
 ## 图标
 
-- 尺寸 24dp（列表/动作）、28–40dp（强调）、96dp 圆盘（空态）
+- 尺寸：列表/行卡片 **24dp**（官方 expressive list 用 20dp，本项目取 24 属自定义）；
+  横幅内 20dp；强调 28–40dp；空态 96dp 圆盘
 - 颜色 `onSurfaceVariant`（弱）/ `primary`（强调）/ `error`（告警）
 - 只引 `material-icons-core`（约 1 MB）；`-extended` 是几十 MB，不值得

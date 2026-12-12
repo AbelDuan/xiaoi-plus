@@ -1,68 +1,115 @@
 # Material 3 Expressive
 
-> 「Introducing Material 3 Expressive」的要点，以及本项目实际用到的那几条。
+> 官方原文：<https://m3.material.io/blog/building-with-m3-expressive>（2026-12 核对）
+> 组件稳定性基准：Compose Material3 **1.5.0** 发布说明。
 
-M3 Expressive 不是新主题，而是 M3 的**表现力加强版**：同样的组件、同样的语义色，
-但允许更明确的层级、更圆润的形状、更有弹性的动效。目标是在「一眼看懂」之上再加
-「一眼记住」。
+## 它是什么
 
-## 四条被广泛引用的原则
+M3E **不是 M4**，而是 M3 的一次大版本增强。官方措辞是「**a set of new features, updated components,
+and design tactics**」，官方给出的量级是 **14 个新增/更新组件**、vibrant 配色方案、
+**emphasized 字体样式**、**springs 动效**、**10 档形状**。
 
-1. **强调（Emphasis）**：页面上要有明确的视觉主角。层级靠字号跳跃与颜色，不靠堆边框。
-2. **弹性（Springy motion）**：动效带过冲/回弹，传递「活着的界面」。曲线由
-   `MotionScheme.expressive()` 统一提供，不要手写 `tween`。
-3. **形状（Shapes）**：更大胆的圆角与形状变化（加载态尤其明显）。
-4. **自适应（Adaptive）**：同一套组件在手机/折叠/平板上改变的是布局密度，不是风格。
+**旧版 skill 的错话**：「同样的组件、同样的语义色」——语义色确实沿用，但组件与字体是实打实扩了。
 
-## Expressive 与经典 M3 最容易搞混的一条
+## 官方 7 条 design tactics
 
-经典 M3 列表：**一张卡装多行，行间用分割线**。
-M3 Expressive：**每行一张卡，用分段圆角 + 2dp 缝隙区分**——首行顶边与末行底边
-大圆角（28dp），相接的边小圆角（6dp），像是「一整块被切成几片」。
+旧版 skill 的「四条原则（Emphasis / Springy / Shapes / Adaptive）」是二手归纳，**不是官方说法**，
+而且漏掉了颜色、containment、hero moment。官方原文是 7 条：
 
-这不是审美偏好，是规范给出的两套不同做法。本项目按 Expressive：
-一行一张卡、缝隙 2dp、首尾 28dp 圆角、行标题 16sp、说明 14sp、行高 ~76dp、页面边距 20dp。
-## 本项目已落地
-
-| 项 | 实现 |
-|---|---|
-| 主题 | `MaterialExpressiveTheme` + `MotionScheme.expressive()`（`ui/theme/XiaoiTheme.kt`） |
-| 大标题 | `displaySmall`（36sp）单行顶栏，左对齐 |
-| 圆润容器 | 分组卡 `shapes.extraLarge`（28dp），对话框同 |
-| 底栏 | `ShortNavigationBar`（Expressive 变体，胶囊指示器） |
-| 加载态 | `LoadingIndicator`（形状变化的加载器，替换普通转圈） |
-| 色调分层 | `surfaceContainer*` 分层，异常态不铺满红底 |
-
-## Compose 1.5 里可用的 Expressive 组件
-
-| 组件 | 用途 | 备注 |
+| # | Tactic | 要点 |
 |---|---|---|
-| `MaterialExpressiveTheme` | 主题入口，带 `MotionScheme` | 已在用 |
-| `MotionScheme.expressive()` | 弹性曲线 | 已在用 |
-| `ShortNavigationBar` / `ShortNavigationBarItem` | 底栏 | 已在用 |
-| `LoadingIndicator` / `ContainedLoadingIndicator` | 形状变形加载 | 可用 |
-| `ButtonGroup` | 成组按钮 | 未用（本页面没有并列动作） |
-| `SplitButton` | 主动作 + 下拉次动作 | 未用 |
-| `FloatingToolbar` | 悬浮工具栏 | 未用（设置页不适合） |
-| `MaterialShapes` | 一套预置形状（Cookie、Clover…） | 可用于装饰性图形 |
-| `ToggleButton` | 图标切换按钮 | 未用 |
+| 1 | **Use a variety of shapes** | 混用形状与圆角半径制造张力或统一感；有形状库 + 新圆角档位 |
+| 2 | **Apply rich and nuanced colors** | 用 surface 色调建层级，用 primary/secondary/tertiary 拉开对比 |
+| 3 | **Guide attention with typography** | 用 emphasized 样式：更重字重、更大字号、颜色、间距 |
+| 4 | **Contain content for emphasis** | 把内容分成逻辑分组/容器，容器用最亮的 surface 映射 |
+| 5 | **Add fluid and natural motion** | 形状变形、surface 效果、expressive motion springs |
+| 6 | **Leverage component flexibility** | 按上下文自适应：折叠屏/大屏用 canonical layouts 重排 |
+| 7 | **Combine tactics to create hero moments** | 一个产品只留 1–2 个 hero moment，多了反而淹没 |
 
-**不要为了「看起来很 Expressive」而硬塞组件。** 设置页的主角是信息本身；
-`ButtonGroup` / `FloatingToolbar` 这类组件在没有对应交互需求时加上去只会更乱。
+**本项目实际只用其中 3 条**：形状（圆润容器）、字体（displaySmall 大标题 + titleMedium/bodyMedium 阶梯）、
+内容分区（卡外标题 + 卡组）。其余不硬上——设置页的主角是信息本身。
+
+## 列表：官方到底怎么规定的
+
+这是最容易搞混、也最容易把「项目选型」误当成「Google 规范」的一条。
+
+### 官方的两套列表样式
+
+> "The **standard** and **segmented** styles are a visual choice, and don't affect a list's behavior."
+> "An expressive list has a segmented style and round corners."
+> — m3.material.io/components/lists/specs
+
+所以官方讲的是**同一套 expressive list 里的两个 style**，不是「经典 M3 = 分割线、Expressive = 分段圆角」。
+baseline list 也确实有「不加 divider、靠间距分组」的写法。
+
+### 官方的 segmented 数值（我们没照抄）
+
+| 项 | 官方 |
+|---|---|
+| 缝隙 | 2dp（`ListItemDefaults.SegmentedGap`） |
+| 首/末行外侧圆角 | **16dp** |
+| 中间行圆角 | **4dp** |
+| 选中态 | **16dp** |
+| 交互 | pressed/focused/dragged/selected 变形到 16dp，hovered 12dp |
+
+### 本项目的数值（自定义）
+
+**28dp / 6dp / 2dp**。结构借了官方 segmented list 的思路，**数值是本项目选的**，
+对齐的是 HyperOS / InstallerX 这类系统设置页更圆润的观感。
+
+> **对外表述纪律**：可以说「按 M3 Expressive 的 segmented list 结构」，**不能说**
+> 「Google 规定行卡片首尾 28dp」。原句「这不是审美偏好，是规范给出的两套不同做法」已删除。
+
+### 想严格贴规范时
+
+直接换成官方组件，一行圆角都不用算：
+
+```kotlin
+Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+    items.forEachIndexed { i, item ->
+        SegmentedListItem(
+            shapes = ListItemDefaults.segmentedShapes(index = i, count = items.size),
+            /* … */
+        )
+    }
+}
+```
+
+## Compose 1.5.0 里可用的 Expressive 组件（**带稳定性**）
+
+⚠️ 旧版 skill 的表没有稳定性列，照它去用 `MaterialShapes` 会**编译失败**。
+
+| 组件 | 稳定性 | 备注 |
+|---|---|---|
+| `MaterialExpressiveTheme` | **stable**（1.5.0 已 graduate） | 本项目在用；`@OptIn` 已冗余，不报错 |
+| `MotionScheme.expressive()` | **stable** | 本项目在用；`LocalMotionScheme` 已弃用，用 `MaterialTheme.motionScheme` |
+| `ShortNavigationBar` / `ShortNavigationBarItem` | **stable** | 本项目在用；`@OptIn` 冗余 |
+| `SegmentedListItem` + `ListItemDefaults.segmentedShapes()` / `SegmentedGap` | **stable**（1.5.0 新增） | 官方「分段圆角行」实现，本项目未用（自己写了 `RowPos`） |
+| `ButtonGroup` / `SplitButton` | **stable** | 未用（本项目没有并列动作） |
+| `FloatingToolbar` / `HorizontalFloatingToolbar` | **stable** | 未用（设置页不适合） |
+| `ToggleButton` 家族 | **stable** | 未用 |
+| `LoadingIndicator` / `ContainedLoadingIndicator` | **`@ExperimentalMaterial3ExpressiveApi`** | ⚠️ 1.5.0 明确 "Revert promotions to stable"，**必须 `@OptIn`**；本项目已在用且加了 |
+| `MaterialShapes` + `toShape` / `toPath` | **`@ExperimentalMaterial3ExpressiveApi`** | ⚠️ 35 个预置形状（Cookie、Clover…），**必须 `@OptIn`**；本项目未用 |
+| `AppBarWithSearch`、`Modifier.carouselParallaxScrollEffect`、static `BottomSheet` | experimental | 未用 |
+
+**判断规则**：1.5.0 发布说明的 *Remaining experimental APIs* 名单之外的 Expressive 组件都是 stable。
+
+**不要为了「看起来很 Expressive」硬塞组件。** 设置页的主角是信息本身；
+`ButtonGroup` / `FloatingToolbar` 在没有对应交互需求时加上去只会更乱。
 
 ## 用 Expressive 时的红线
 
-- 动效可以弹，但**不能拖**：超过 400ms 的转场会让人觉得卡。
+- 动效可以弹，但**用户触发的转场别超过 600ms**（600–1000ms 只留给 ambient 动效）。
 - 圆角可以大，但**同一页只用一个量级**：卡片 28dp 就一路 28dp，别再混 20/24。
 - 颜色可以鲜，但**语义不能变**：error 永远是 error，别为了好看把告警涂成主色。
-- 形状变形只用于加载/状态切换，**不要给静态内容加呼吸动画**。
+- 形状变形只用于加载/状态切换/按压反馈，**不要给静态内容加呼吸动画**。
 
 ## 与本项目参考稿（InstallerX 等系统应用）的关系
 
 系统应用的观感来自三件事，而不是某个特效：
 
-1. **分组**：卡外小标题 + 一组行卡片（分段圆角、缝隙 2dp），板块之间靠留白隔开
-2. **留白**：行内边距 20dp 横 / 16dp 竖，卡片内边距 20dp，页面左右 20dp
+1. **分组**：卡外小标题 + 一组行容器（分段圆角、缝隙 2dp），板块之间靠留白隔开
+2. **留白**：行内边距 20dp 横 / 16dp 竖、卡片内边距 20dp、页面左右 20dp
 3. **层级**：页标题 36sp、行标题 16sp、说明 14sp 次要色
 
 Expressive 只是让这些在动效与圆角上更「软」一点。**先把这三件事做对，再谈动效。**

@@ -43,18 +43,23 @@ Scaffold(
 └──────────────────────┘
 ```
 
-| 位置 | 上圆角 | 下圆角 |
-|---|---|---|
-| 首行 | 28 | 6 |
-| 中间 | 6 | 6 |
-| 末行 | 6 | 28 |
-| 单行 | 28 | 28 |
+| 位置 | 上圆角（本项目） | 下圆角（本项目） | 官方值 |
+|---|---|---|---|
+| 首行 | 28 | 6 | 16 / 4 |
+| 中间 | 6 | 6 | 4 / 4 |
+| 末行 | 6 | 28 | 4 / 16 |
+| 单行 | 28 | 28 | 16 / 16 |
 
 行内：20dp 横 / 16dp 竖内边距；图标 24dp；标题 `titleMedium`(16) + Medium；
 说明 `bodyMedium`(14) + `onSurfaceVariant`；尾部箭头或开关。
+（官方 `SegmentedListItem` 是 16/10 内边距、20dp 图标、`bodyLarge` 标题——数值差异属项目选型。）
 
-**不要**把多行合并成一张卡再用分割线（那是经典 M3，不是 Expressive）；
-也**不要**每行都用 28dp 圆角 + 8dp 缝隙（那样的行看起来互不相干）。
+**不要**把多行合并成一张卡再用分割线；也**不要**每行都 28dp 圆角 + 8dp 缝隙
+（那样看起来互不相干，整块关系丢了）。
+
+> 官方等价实现：`SegmentedListItem(shapes = ListItemDefaults.segmentedShapes(index, count))`
+> + `Arrangement.spacedBy(ListItemDefaults.SegmentedGap)`（material3 1.5.0，stable）。
+> 官方组件还会在 pressed/selected 时做形状变形，手写 `RowPos` 不会。
 ## 3. 带开关的功能行
 
 ```kotlin
@@ -95,7 +100,9 @@ InfoCard(pos = rowPos(0, 2), title = "能力桥端口", value = "8771")
 └────────────────────────────────────┘
 ```
 
-异常态**不要**铺满 `errorContainer`：整块红会压过页面其它信息。
+**页级**异常态不要铺满 `errorContainer`：整块红会压过页面其它信息。
+但**行内一句话提醒**（`InfoBanner(warn = true)`）用 `errorContainer` 是可以的——
+小块红有警示作用且不抢版面。两者的分界是「占多少屏」，不是「是不是错误」。
 
 ## 6. 数字卡
 
@@ -129,4 +136,6 @@ InfoCard(pos = rowPos(0, 2), title = "能力桥端口", value = "8771")
 | 分组标题放卡外 | 把标题塞进卡片第一行 |
 | 开关 + 行点击并存 | 开关和入口拆成两行 |
 | 图标统一 24dp | 18/20/22dp 混用 |
-| 间距都是 4 的倍数 | 随手 10dp、14dp |
+| 间距落在 M3 spacing scale（2/4/6/8/10/12/16…） | 随手 14dp、18dp 这种不在 scale 上的值 |
+| 说明差异时写「本项目取值」 | 声称 28/6 是 Google 规范值（官方是 16/4） |
+| 关键路径用官方组件（`SegmentedListItem`） | 手写一遍还宣称「和官方一样」 |

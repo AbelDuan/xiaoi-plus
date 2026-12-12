@@ -20,9 +20,10 @@
 ## 形状与间距
 
 - [ ] 单卡（横幅/数字卡/工具清单）用 `shapes.extraLarge`（28dp）；行卡片按 `RowPos` 分段圆角
-- [ ] 页面左右 20dp；卡片内 16–20dp；间距都是 4 的倍数
+- [ ] 页面左右 20dp；卡片内 16–20dp；间距落在 M3 spacing scale 上（2/4/6/8/10/12/16…）
 - [ ] 同一卡组内 2dp 缝隙，卡组之间 12dp（不是 0，也不是 24）
 - [ ] 页面底部留白，最后一张卡不贴底栏
+- [ ] 28/6 圆角在注释或文档里标明了是**本项目取值**（官方 16/4），没被写成 Google 规范
 
 ## 组件
 
@@ -35,6 +36,9 @@
 - [ ] 行标题 `titleMedium`(16) + Medium，说明 `bodyMedium`(14) 次要色
 - [ ] 按钮高度 40dp；危险操作 `error` 色且不是主按钮
 - [ ] 开关都配了说明文字
+- [ ] 用到 `LoadingIndicator` / `ContainedLoadingIndicator` / `MaterialShapes` 的地方都有
+      `@OptIn(ExperimentalMaterial3ExpressiveApi::class)`（其余 Expressive 组件 1.5.0 已 stable）
+- [ ] 芯片没用 `AssistChip` / `SuggestionChip`（M3E 起不推荐，改用 XS button）；`FilterChip` 圆角不是全圆角
 
 ## 状态与可读性
 
