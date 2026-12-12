@@ -137,6 +137,10 @@ verticalAlignment, colors, elevation, contentPadding, content)`；
 - 滑块：未选中 **16dp**、选中 **24dp**、按下 **28dp**（带图标时 24dp）
 - state layer 40dp、触控目标 48dp（Compose 的 `Switch` 已处理）
 - 语义色：选中 `primary`，未选 `surfaceContainerHighest` + `outline`
+- ⚠️ **别用 `ListItem(checked = …)` 的默认颜色画开关**：那个重载内部把 `checked` 当成
+  **selected**，开关一开整行会被涂成 `selectedContainerColor`（`secondaryContainer`），
+  在卡片里看起来像一块莫名的高亮底（真机踩过）。要么把 `selected*` 系列颜色压成
+  `Color.Transparent`/正文色，要么自己拼 `Row + Switch`。
 - **必须配文字**：只放开关不配说明，等于让人猜
 
 ## 按钮 Button

@@ -109,10 +109,13 @@ enum class CardTone { Neutral, Warn, Ok }
  * 带开关的一行（放在 `SectionCard` 内部用，不是列表行）。
  *
  * 三件事都交给官方 `ListItem`：
- * 1. 用 `checked + onCheckedChange` 重载，整行自带 toggleable 语义与热区，
- *    不用自己拼「Row + Switch」再把无障碍补齐；
+ * 1. 用 `checked + onCheckedChange` 重载，整行自带 toggleable 语义与热区；
  * 2. `Switch` 的 `onCheckedChange` 传 null —— 点击由整行处理，避免双触发；
- * 3. `ContentPadding` 左右清零：`ListItem` 默认 16dp 会和卡片的 16dp 内边距叠加。
+ * 3. `ContentPadding` 左右清零：`ListItem` 默认 16dp 会和卡片的内边距叠加。
+ *
+ * ⚠️ 颜色必须把 `selected*` 也压成透明：`checked` 重载内部把 checked 当成 **selected**，
+ * 开关一开，组件就会给整行涂 `selectedContainerColor`（`secondaryContainer`），
+ * 在卡片里看起来像一块莫名的高亮底（真机踩过）。我们只是「开/关」，不是「选中」。
  */
 @Composable
 fun SwitchRow(
@@ -122,6 +125,7 @@ fun SwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true,
 ) {
+    val scheme = MaterialTheme.colorScheme
     ListItem(
         checked = checked,
         onCheckedChange = onCheckedChange,
@@ -136,8 +140,17 @@ fun SwitchRow(
         trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
         colors = ListItemDefaults.colors(
             containerColor = Color.Transparent,
-            headlineColor = MaterialTheme.colorScheme.onSurface,
-            supportingColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            contentColor = scheme.onSurface,
+            supportingContentColor = scheme.onSurfaceVariant,
+            leadingContentColor = scheme.onSurfaceVariant,
+            trailingContentColor = scheme.onSurfaceVariant,
+            // 不画「选中」态：开关不是选中
+            selectedContainerColor = Color.Transparent,
+            selectedContentColor = scheme.onSurface,
+            selectedSupportingContentColor = scheme.onSurfaceVariant,
+            selectedLeadingContentColor = scheme.onSurfaceVariant,
+            selectedTrailingContentColor = scheme.onSurfaceVariant,
+            disabledContainerColor = Color.Transparent,
         ),
         contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
     )

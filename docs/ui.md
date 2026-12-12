@@ -55,6 +55,7 @@
 | 自绘对话框 | `AlertDialog` |
 | 自绘输入框边框 | `OutlinedTextField` |
 | `AssistChip` / `SuggestionChip` | `Button`（XS 尺寸）或 `FilledTonalButton` |
+| 用 `ListItem(checked=…)` 的默认颜色当开关 | 把 `selected*` 颜色压平（`checked` 被当成 selected 会染色） |
 
 ## 3. 页面结构
 
