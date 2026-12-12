@@ -148,6 +148,62 @@ janky 38% · p50 8ms · p95 18ms
 
 ---
 
+## 案例 6：日志页 `Column → LazyColumn`（性能债 #1）
+
+### 症状
+
+日志页最多显示 150 条，`Column(verticalScroll)` 会把全部条目一次性组合 + 测量，
+条目越多组合树越大；即使只有 6 条也白付了整页测量的代价。
+
+### 改法
+
+整页换成 `LazyColumn`，一条日志一个 `SegmentedListItem`（`shapes = segmentedShapes(index, count)`），
+`key = seq`；时间戳与级别在**拉取时**预格式化成不可变 `LogRow`；`AssistChip` → 官方 XS `Button`
+（`ButtonDefaults.ExtraSmallContainerHeight` + `ExtraSmallContentPadding`）。
+
+### 诚实交代
+
+本机日志环只有 **6 条真实日志**，没能造出 150 条做前后对比（要造数据得改服务端日志环，
+属于越界）。所以这条**没有数字**，只有结构正确性（组合量从 O(N) 降到 O(视口)）+ 真机目视确认。
+下次真机上攒够日志后补测：滚动前后各一次 `dumpsys gfxinfo`，对比 `Number Slow UI thread`。
+
+---
+
+## 案例 7：Baseline Profile（性能债 #2）
+
+### 做法
+
+`:baselineprofile` 模块（`com.android.test`，`targetProjectPath = ":app"`）+
+app 的 `benchmark` 变体（`initWith(release)`、非 debuggable、`isMinifyEnabled = false`、同签名）。
+采集用例只覆盖两条热路径：冷启动进主页、一级页来回切两轮 + 纵向滚一次。
+
+Gradle 的 `:app:generateBaselineProfile` 在 AGP 9 上跑不起来（变体属性错配），所以手动：
+
+```
+assembleBenchmark ×2 → adb install ×2 → am instrument -w <runner> → adb pull <profile>
+```
+
+产出：`app/src/main/baseline-prof.txt`，17196 条规则（本包 66 条），1.7 MB。
+
+### A/B 实测（release，`cmd package compile -m speed-profile -f` 后各 3 次）
+
+| 版本 | TotalTime（ms） | 中位 |
+|---|---|---|
+| 只有库自带 profile | 196 / 171 / 171 | **171** |
+| 加上 app 自己的 profile | 137 / 138 / 145 | **138** |
+
+**约 -19%**（官方说首次启动约 -30%，本机没那么多，别照抄官方数字）。
+
+### 教训
+
+- 采集产物必须落到 **`app/src/main/baseline-prof.txt`**（源码目录），构建时才会被编译进
+  `assets/dexopt/baseline.prof`；只留在 build 输出里等于没加。
+- 验证「到底有没有生效」看 APK：`baseline.prof` 从 11.1KB 涨到 14.2KB、多了 `baseline.profm`。
+- 测试模块的 APK **默认未签名**，且 `signingConfigs` 必须写在 `buildTypes` 之前——
+  这两个坑都不会在构建时报错，只在装机时炸。
+
+---
+
 ## 两次猜错，比结论更有用
 
 | # | 我当时的假设 | 实测 | 为什么错 |

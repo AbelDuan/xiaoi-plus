@@ -290,7 +290,7 @@ fun RowGroup(content: @Composable () -> Unit) {
  * 2dp 缝隙就看不出来了）。颜色以外的几何全部走官方。
  */
 @Composable
-private fun rowColors(): ListItemColors = ListItemDefaults.segmentedColors(
+internal fun rowColors(): ListItemColors = ListItemDefaults.segmentedColors(
     containerColor = MaterialTheme.colorScheme.surfaceContainer,
     contentColor = MaterialTheme.colorScheme.onSurface,
     supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -33,3 +33,5 @@ include(":sdk-client")
 include(":hook")   // libxposed API 102
 include(":app")    // 设置页 + 模块入口
 include(":tests")
+// baseline profile 采集模块（com.android.test）：不打包、不出产物，只用来跑出 profile
+include(":baselineprofile")

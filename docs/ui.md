@@ -35,7 +35,7 @@
 | 对话框 | `AlertDialog` | 覆盖/替换确认 |
 | 反馈 | `SnackbarHost` + `SnackbarHostState` | 所有操作结果 |
 | 加载 | `LoadingIndicator`（`@OptIn(ExperimentalMaterial3ExpressiveApi::class)`） | 首屏、日志拉取 |
-| 分隔 | `HorizontalDivider` | 日志卡内逐条分隔 |
+| 分隔 | `HorizontalDivider` | 卡内确实要分隔时才用；日志页已改成列表形式，行间靠 2dp 缝隙 |
 | 主题 | `MaterialExpressiveTheme` + `MotionScheme.expressive()` | `ui/theme/XiaoiTheme.kt` |
 | 图标 | `material-icons-core` 的 `Icons.Filled.*` | 行图标、尾部箭头、动作 |
 
@@ -167,7 +167,7 @@ Pattern ≠ 组件：它们只是官方原语的布局组合，**不引入任何
 | 操作成功/失败 | `SnackbarHost` | 不静默成功，也不弹 Toast |
 | 危险确认（整段替换、停用） | `AlertDialog` | 正文说明后果；替换用 `error` 色提示 |
 | 加载 | `LoadingIndicator` | 不用 `CircularProgressIndicator` |
-| 日志逐条 | `HorizontalDivider` | 卡内长列表才用分隔线；行与行之间用 2dp 缝隙 |
+| 日志逐条 | `SegmentedListItem` + `ListItemDefaults.SegmentedGap` | 整页是 `LazyColumn`，一条一个分段行，不用分隔线 |
 | 无数据 | pattern 空态 | 说「为什么空、怎么才会出现」，不说「暂无数据」 |
 | 读失败 | 原文错误 + 下一步 | 不显示假数据 |
 
@@ -188,10 +188,17 @@ Pattern ≠ 组件：它们只是官方原语的布局组合，**不引入任何
 
 | 位置 | 现状 | 官方要求 | 计划 |
 |---|---|---|---|
-| 日志页列表 | `Column` 全量 compose | 官方列表指南要求 `LazyColumn` | 需整页重构（现在套在 `verticalScroll` 内，直接嵌会抛异常） |
-| 令牌两个动作 | `AssistChip` | 官方建议 XS `Button` | 下次改 MCP 页时替换 |
+| 令牌两个动作 | `AssistChip` | 官方建议 XS `Button` | 下次改 MCP 页时替换（日志页已换成 XS `Button`） |
 | API Key / 令牌字段 | `OutlinedTextField` + `PasswordVisualTransformation` | `OutlinedSecureTextField`（`TextFieldState`） | 需迁移状态管理 |
 | 行容器色 | `surfaceContainer` | `surface` | **有意覆盖**，见 §5.4 |
+
+已完成（保留记录，别再往回改）：
+
+| 位置 | 之前 | 现在 |
+|---|---|---|
+| 日志页列表 | `Column` 全量 compose，最多 150 条全进组合树 | **`LazyColumn`** + 一条一个 `SegmentedListItem`，只组合视口内的行 |
+| 日志行时间戳 | 每次重组都跑 `SimpleDateFormat.format` | 拉取时预格式化成不可变 `LogRow` |
+| 日志页动作按钮 | `AssistChip` | `Button` + `ButtonDefaults.ExtraSmall*` |
 
 ## 10. 还没做的（1.0 之后）
 

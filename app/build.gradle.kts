@@ -3,6 +3,7 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.androidx.baselineprofile)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.compose.multiplatform)
 }
@@ -68,6 +69,20 @@ android {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
+        // baseline profile 采集专用（:baselineprofile 模块跑在它上面）。
+        // 三条硬要求：非 debuggable、与 release 同签名（否则装不上/被拒），
+        // 且 `isMinifyEnabled = false`——profile 里的方法签名必须与这里编出来的一致。
+        create("benchmark") {
+            initWith(getByName("release"))
+            isMinifyEnabled = false
+            isDebuggable = false
+            signingConfig = if (releaseKeyProps.isNotEmpty()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+            matchingFallbacks += listOf("release")
+        }
     }
 
     packaging {
@@ -96,4 +111,9 @@ dependencies {
 
     compileOnly(libs.libxposed.api)
     implementation("io.github.libxposed:service:102.0.0")
+
+    // 把 baseline-prof.txt 装进 ART（API 26–32 需要；高版本系统也会用它做增量优化）
+    implementation(libs.androidx.profileinstaller)
+    // 采集模块：只在跑 generateBaselineProfile 时参与，不进 APK
+    baselineProfile(project(":baselineprofile"))
 }

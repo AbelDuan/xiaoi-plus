@@ -54,18 +54,33 @@
 - [ ] 至少重复 4–6 次，不是单次样本
 - [ ] 结果记进 `case-studies.md`（症状→测量→根因→改法→数字），包括失败的尝试
 
-## G. 日志页 `Column → LazyColumn` 迁移清单（已知性能债 #1）
+## G. 日志页（已完成迁移，保留回归检查点）
 
-现在：`LogsScreen` 的 `Column(verticalScroll)` → `SectionCard` → `Column { entries.forEachIndexed { LogRow } }`。
-直接换 `LazyColumn` 会抛"同方向嵌套滚动"，所以要按下面拆：
+2026-12-12 已从 `Column(verticalScroll)` + `SectionCard` 改成整页 `LazyColumn`：
 
-1. 整页改成 `LazyColumn`，去掉外层 `verticalScroll(rememberScrollState())`。
-2. 「自动刷新与手动刷新」那块 `SectionCard` 变成 `item { … }`（保留 `SwitchRow` 与 chips）。
-3. 「运行记录」的标题/状态行变成 `item { … }`（只用 `SectionLabel` + 小字，不要再套 `SectionCard`）。
-4. 日志行改成 `items(entries.asReversed(), key = { it.seq }) { LogRow(it) }`，
-   分割线放进 `LogRow` 内部（或用 `contentType`），不要单独的 `HorizontalDivider` item。
-5. 空态 / loading / 错误文案变成 `item { }` 分支。
-6. **验证**：造 150 条日志，纵向滚动前后各测一次 `dumpsys gfxinfo`，
-   确认 `Number Slow UI thread` 下降且 janky 不升。
-7. 若视觉上必须保留卡片包裹（圆角/底色），再评估"卡片只包标题、日志行裸排"的方案——
-   **不要**为了保持外观而回到 `Column`。
+```
+LazyColumn(
+  contentPadding = 20/4dp,
+  verticalArrangement = spacedBy(ListItemDefaults.SegmentedGap),
+) {
+  if (prefs == null) item { ServiceMissingCard() }
+  item { SectionLabel("刷新与清理") }
+  item { SectionCard(…) }                       // 自动刷新开关 + XS Button 刷新/清空
+  item { SectionLabel("运行记录") }
+  when {                                        // 空态/错误/加载各一个 item
+    …
+    else -> {
+      item { Text(recordSummary) }
+      itemsIndexed(rows, key = { _, r -> r.seq }) { i, r -> LogItem(r, i, rows.size) }
+    }
+  }
+}
+```
+
+回归检查点（改动这个页面前逐条确认）：
+
+- [ ] 外层**没有** `verticalScroll`（同方向嵌套非法，会抛异常）
+- [ ] 日志行的 `key` 是 `seq`（Long），不是下标
+- [ ] 时间戳在拉取时预格式化（`remember(entries)`），不在 item 里跑 `SimpleDateFormat`
+- [ ] 空态 / 错误 / 加载各自是 `item { }`，不是一整张卡里 `when`
+- [ ] 造 150 条日志后纵向滚动，`Number Slow UI thread` 不高于改造前

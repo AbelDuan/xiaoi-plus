@@ -43,24 +43,62 @@ release {
 官方：Baseline Profile 把关键路径 AOT 编译，**首次启动约提速 30%**，并减少交互 jank。
 <https://developer.android.com/topic/performance/baselineprofiles/overview>
 
-本项目现状：
+### 本项目现状（2026-12-12 已接入）
 
-- **app 模块没有自己的 baseline profile**（`app/src/main` 下无 `baseline-prof.txt`，
-  也没有 `baselineprofile` 模块）。
-- 但 **Compose 库自带 profile**：`tmp/m3aar/baseline-prof.txt` 这类文件就是库随 AAR 发的，
-  官方也说明 "Compose includes a default profile" 但仍建议做 app 自己的。
-- 也没有 Macrobenchmark 模块（`com.android.test`），所以既没有 `FrameTimingMetric`
-  也没有 `StartupTimingMetric` 的可重复数字。
+| 项 | 状态 |
+|---|---|
+| 采集模块 | ✅ `:baselineprofile`（`com.android.test`，`targetProjectPath = ":app"`） |
+| 采集用例 | ✅ `BaselineProfileGenerator`：冷启动进主页 + 一级页来回切两轮 + 纵向滚一次 |
+| app 变体 | ✅ `benchmark`（`initWith(release)`、`isDebuggable = false`、`isMinifyEnabled = false`、与 release 同签名） |
+| 规则文件 | ✅ `app/src/main/baseline-prof.txt`（1.7 MB / 17196 条，本包 66 条） |
+| 实机收益 | ✅ 冷启动 `am start -W` 中位数 **171ms → 138ms（-19%）** |
 
-要加的话最小路径（**本项目待办，不要顺手改构建**）：
+### 怎么采（Gradle 插件这条路在本机不通，用手动方式）
 
-1. 新建 `:baselineprofile` 模块（`com.android.test`），target 指向 `:app`。
-2. 给 app 加 `profileable`（非 debuggable）变体，例如 `benchmark { initWith(release) }`。
-3. 用 `BaselineProfileRule` 采集两条旅程：**冷启动进主页** + **快速左右甩页**。
-   官方样例：<https://developer.android.com/topic/performance/baselineprofiles/overview#profile-generation-example>
-4. 关键坑：**生成 profile 的变体必须 `isMinifyEnabled = false`**（否则规则与方法签名对不上），
-   而**发布 APK 必须 `isMinifyEnabled = true`**，由 R8 负责把规则重写成混淆后的签名。
-   同一份官方页写得很清楚，别搞反。
+`./gradlew :app:generateBaselineProfile` 在 **AGP 9.5.1** 下会把消费端配成
+`BuildTypeAttr=release`，而测试模块只有 `benchmark`/`debug` 变体 → 报
+`No matching variant of project ':baselineprofile'`。所以按下面手动跑（已验证可行）：
+
+```powershell
+# 1) 编两个 APK（app 的 benchmark 变体 + 采集测试 APK）
+.\gradlew.bat :app:assembleBenchmark :baselineprofile:assembleBenchmark
+
+# 2) 装上（测试 APK 必须签名，否则 INSTALL_PARSE_FAILED_NO_CERTIFICATES）
+adb -s 192.168.0.118:5555 install -r app\build\outputs\apk\benchmark\app-benchmark.apk
+adb -s 192.168.0.118:5555 install -r baselineprofile\build\outputs\apk\benchmark\baselineprofile-benchmark.apk
+
+# 3) 跑采集（约 47 秒，1 个用例）
+adb -s 192.168.0.118:5555 shell am instrument -w plus.xiaoi.module.baselineprofile/androidx.test.runner.AndroidJUnitRunner
+
+# 4) 取回并落到源码目录
+adb -s 192.168.0.118:5555 pull "/storage/emulated/0/Android/media/plus.xiaoi.module.baselineprofile/BaselineProfileGenerator_generate-baseline-prof.txt" app\src\main\baseline-prof.txt
+
+# 5) 重新打 release，确认 assets/dexopt/baseline.prof 变大（14.2KB）且 baseline.profm 存在
+```
+
+**三个坑（都真实踩过）**：
+1. `com.android.test` 产出的 APK **默认未签名** → 装不上。要在测试模块里配 `signingConfig`
+   （复用 `.secrets/keystore.properties`），且 **`signingConfigs` 必须写在 `buildTypes` 之前**，
+   否则报 `SigningConfig with name … not found`。
+2. AGP 9 起 **不能再 apply `org.jetbrains.kotlin.android`**（"no longer required since AGP 9.0"），
+   测试模块只留 `com.android.test`。
+3. **别用 `beforeVariants { it.enable = it.buildType == "benchmark" }` 过滤测试模块变体**：
+   AGP 9 下会把所有变体都禁用，连 `connectedBenchmarkAndroidTest` 都不生成。改成在测试模块里
+   显式 `buildTypes { create("benchmark") { … } }`。
+
+> 还有一条环境坑：本机只有 **TCP 设备**（序列号 `192.168.0.118:5555` 带冒号），
+> AGP 写 `androidTest-results\…\<serial>\test-result.pb` 时在 Windows 上非法，
+> 所以 `connected*AndroidTest` 即使测试跑完也会报错。手动 `am instrument` 绕开这一层。
+
+### 改 profile 之后怎么验证收益
+
+```powershell
+# A/B 两次：一次不含 app 规则，一次含；都必须 release + 同签名
+adb -s 192.168.0.118:5555 install -r <release.apk>
+adb -s 192.168.0.118:5555 shell cmd package compile -m speed-profile -f plus.xiaoi.module
+adb -s 192.168.0.118:5555 shell am force-stop plus.xiaoi.module
+adb -s 192.168.0.118:5555 shell am start -W -n plus.xiaoi.module/.MainActivity   # 读 TotalTime，重复 3 次取中位
+```
 
 ## 3. JNI 调用频率与批量化（本项目核心关切）
 
