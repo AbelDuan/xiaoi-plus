@@ -239,6 +239,33 @@ assembleBenchmark ×2 → adb install ×2 → am instrument -w <runner> → adb 
 
 ---
 
+## 案例 9：一级 ↔ 二级转场的几何与时长（2026-12-12）
+
+### 症状
+
+release 下不掉帧，但「进二级页」体感偏拖。
+
+### 测量
+
+- 用 `defaultSpatialSpec()`（Expressive 默认弹簧）时，一次转场 44 帧 @60Hz ≈ **0.73s**；
+  M3 的 medium 时长档是 **250–400ms**。
+- 几何用的是整屏 `fadeIn + scaleIn(0.94)`：位移语义缺失，而且整屏缩放会生成离屏层。
+
+### 改法
+
+shared axis X（新页 `slideInHorizontally { it/3 } + fadeIn`，旧页退 1/6 并淡出）+ **fast spec**
+（`fastSpatialSpec` / `fastEffectsSpec`，约 150–250ms），去掉整屏 scale。
+
+改后 release（120Hz）：进设置 84 帧、janky 4.8%、p95 9ms、missed vsync 0；
+返回 80 帧、janky 10%、p95 20ms、missed vsync 0；切页 1.4%、p95 6ms。
+
+### 教训
+
+- **「慢」和「卡」要分开量**：这里没有掉帧（p95 9ms），问题只是曲线和时长选错。
+- 帧数÷刷新率只能粗估时长：这台机器会在 60/120Hz 之间自己切换，必须同时读 `renderFrameRate`。
+
+---
+
 ## 两次猜错，比结论更有用
 
 | # | 我当时的假设 | 实测 | 为什么错 |
