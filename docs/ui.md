@@ -206,7 +206,7 @@ Pattern ≠ 组件：它们只是官方原语的布局组合，**不引入任何
 
 | 场景 | 做法 |
 |---|---|
-| 一级 ↔ 二级切换 | `AnimatedContent`：进页 `fadeIn(effectsSpec) + scaleIn(spatialSpec, 0.94)`，退页 `fadeOut + scaleOut(0.94)`。**spec 在组合期取一次**（`transitionSpec` 不是 `@Composable`，不能在里面读 `MaterialTheme`） |
+| 一级 ↔ 二级切换 | `AnimatedContent` + **shared axis X**：新页 `slideInHorizontally(fastSpatialSpec) { it/3 } + fadeIn(fastEffectsSpec)`，旧页反向退 1/6 并淡出。**不要整屏 scale**（离屏层 + 非 M3 空间隐喻）；spec 在组合期取一次（`transitionSpec` 不是 `@Composable`） |
 | 预测性返回 | `PredictiveBackHandler(enabled = detail != null)` + `progress.collect { ... }` 把进度写进 state；绘制用 `Modifier.graphicsLayer { translationX/alpha/scale }`，**只在 Draw 阶段读状态**。手势完成才 `detail = null`；取消（`CancellationException`）把进度归零 |
 | 预测性返回开关 | `AndroidManifest` 的 `<application android:enableOnBackInvokedCallback="true">`，否则系统仍然走旧返回、没有跟手动画 |
 | 进度初值 | **必须 0**（0=静止，1=完全退出）。写成 1 会让页面静止时也保持「半退出」（内容右移、发灰、右侧被裁）——踩过 |

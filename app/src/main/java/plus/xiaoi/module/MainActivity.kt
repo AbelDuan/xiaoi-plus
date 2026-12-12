@@ -10,8 +10,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -53,6 +54,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -239,20 +241,26 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
     ) { padding ->
         val toast: (String) -> Unit = { msg -> scope.launch { snackbar.showSnackbar(msg) } }
 
-        // 一级 ↔ 二级的切换按 Material 3 的 motion：空间类动画用 spatial spec（带弹性），
-        // 透明度用 effects spec。不要自己写 tween，MotionScheme 已经按 Expressive 调好。
-        // 曲线在组合期取一次（transitionSpec 不是 @Composable，不能在里面读 MaterialTheme）。
-        val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-        val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        // 一级 ↔ 二级用 Material 的 shared axis X：进入时二级页从右侧滑入 30% 并淡入，
+        // 一级页向左退 15%；返回时反向。**不要缩放整屏**——那会生成离屏层，M3 的空间转场
+        // 靠位移表达层级，不靠 scale。
+        //
+        // 时长用 fast spec：Expressive 的 default spec 太软，实测一次转场 44 帧 ≈ 0.73s，
+        // 而 M3 的 medium 时长是 250–400ms。fast 约 150–250ms，观感才跟手。
+        // spec 必须在这里取（transitionSpec 不是 @Composable，读不了 MaterialTheme）。
+        val spatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>()
+        val effectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
         AnimatedContent(
             targetState = detail,
             transitionSpec = {
                 if (targetState != null) {
-                    (fadeIn(effectsSpec) + scaleIn(spatialSpec, initialScale = 0.94f))
-                        .togetherWith(fadeOut(effectsSpec))
+                    // 进入二级页：新页从右滑入，旧页稍微左移
+                    (slideInHorizontally(spatialSpec) { it / 3 } + fadeIn(effectsSpec))
+                        .togetherWith(slideOutHorizontally(spatialSpec) { -it / 6 } + fadeOut(effectsSpec))
                 } else {
-                    (fadeIn(effectsSpec) + scaleIn(spatialSpec, initialScale = 0.98f))
-                        .togetherWith(fadeOut(effectsSpec) + scaleOut(spatialSpec, targetScale = 0.94f))
+                    // 回一级：旧页向右滑出，一级页从左侧回来
+                    (slideInHorizontally(spatialSpec) { -it / 6 } + fadeIn(effectsSpec))
+                        .togetherWith(slideOutHorizontally(spatialSpec) { it / 3 } + fadeOut(effectsSpec))
                 }
             },
             label = "detail",

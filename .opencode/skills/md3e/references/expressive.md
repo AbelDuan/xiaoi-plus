@@ -95,6 +95,20 @@ RowGroup {                                   // spacedBy(ListItemDefaults.Segmen
 **不要为了「看起来很 Expressive」硬塞组件。** 设置页的主角是信息本身；
 `ButtonGroup` / `FloatingToolbar` 在没有对应交互需求时加上去只会更乱。
 
+## 转场（一级 ↔ 二级）
+
+Material 的空间转场靠**位移**表达层级，不靠缩放。一级（列表/概览）→ 二级（详情）用
+**shared axis X**：新页从右侧滑入约 30% 并淡入，旧页向左退 15% 并淡出；返回时反向。
+
+| 项 | 规则 | 为什么 |
+|---|---|---|
+| 转场类型 | shared axis X（`slideInHorizontally` + `fadeIn`） | M3 的 top-level → detail 就是同一根轴上的位移 |
+| 缩放 | **不要**对整屏做 `scaleIn`/`scaleOut` | 整屏缩放会生成离屏层，GPU 成本高，且不是 M3 的空间隐喻 |
+| 时长 | **fast spec**（`MotionScheme.fastSpatialSpec()` / `fastEffectsSpec()`，约 150–250ms） | `default`（Expressive 默认弹簧）实测一次转场 ≈0.7s，偏拖；M3 medium 档是 250–400ms |
+| spec 取值位置 | 在组合期取一次，通过闭包传进 `transitionSpec` | `transitionSpec` 不是 `@Composable`，里面读不了 `MaterialTheme` |
+| 预测性返回 | `PredictiveBackHandler` 驱动同一条轴（右移 + 淡出），进度只在 `graphicsLayer` 里读 | 手势方向和转场方向必须一致，否则松手会「跳一下」 |
+| 手势取消 | 进度归零（不能停在中间） | 初值/复位写错会让页面静止时也「半退出」（发灰、右移、被裁）——踩过 |
+
 ## 用 Expressive 时的红线
 
 - 动效可以弹，但**用户触发的转场别超过 600ms**（600–1000ms 只留给 ambient 动效）。

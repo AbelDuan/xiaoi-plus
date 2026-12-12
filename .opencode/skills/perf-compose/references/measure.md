@@ -126,6 +126,9 @@ composable 省下的时间远小于把快速变化的状态读取推迟到 Layou
 3. **`screencap` / 录屏期间数字不作数**（编码抢 GPU/CPU）。
 4. **单次样本不成立**：一次 `input swipe` 只产生几十帧，百分比抖动极大；重复 4–6 次。
 5. **`reset` 只清本包**，别指望它清掉别的进程。
-6. **改完代码要确认真的装上了**：debug 包与 release 包共用同一把钥匙（见 `app/build.gradle.kts`），
+6. **刷新率会动态变**：这台机器（MP 屏）在 60Hz / 120Hz 之间自动切换，`dumpsys display | grep renderFrameRate`
+   可能每次都不一样。帧数和百分位必须结合当前刷新率解读（120Hz 的预算只有 8.3ms，
+   `Janky frames (legacy)` 的 16.6ms 阈值在 120Hz 下也不成立）。所以在报告里**永远带上刷新率**。
+7. **改完代码要确认真的装上了**：debug 包与 release 包共用同一把钥匙（见 `app/build.gradle.kts`），
    `install -r` 可互相覆盖，切换构建类型不会清数据——但也意味着**很容易测到旧包**。
    养成先 `adb install -r` 再重置计数器的习惯。
