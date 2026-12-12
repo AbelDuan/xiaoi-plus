@@ -22,8 +22,8 @@
 ./gradlew :sdk-protocol:publishToMavenLocal              # → ~/.m2
 
 # 测试
-cargo test --manifest-path rust/Cargo.toml   # 39 项，Rust 内核
-bash tests/run.sh                            # 317 项，Java 侧（含能力桥、记忆与写 relay）
+cargo test --manifest-path rust/Cargo.toml   # 40 项，Rust 内核
+bash tests/run.sh                            # 394 项，Java 侧（含能力桥、配置文件与协商）
 ```
 
 ### SDK 模块的定位
