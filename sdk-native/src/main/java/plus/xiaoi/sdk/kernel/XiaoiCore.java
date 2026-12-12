@@ -1,5 +1,5 @@
-/* SPDX-License-Identifier: GPL-3.0 */
-package plus.xiaoi.module.hook;
+/* SPDX-License-Identifier: Apache-2.0 */
+package plus.xiaoi.sdk.kernel;
 
 import android.os.Build;
 
@@ -12,7 +12,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * Rust 内核的 JNI 入口。
+ * Rust 内核的 JNI 入口（SDK 的一部分，随 SDK 一起发版）。
  *
  * <p>版本映射表与改写决策在 {@code rust/xiaoi-core}（Rust），通过
  * {@code libxiaoi_jni.so} 暴露给这里。Java 侧只做三件事：
@@ -33,9 +33,9 @@ import java.util.zip.ZipFile;
  * <p>提取或加载失败时 {@link #available()} 为 false，调用方必须放弃安装 hook
  * 并保持小爱默认行为——绝不能因为内核加载失败就崩掉宿主。</p>
  */
-public final class NativeCore {
+public final class XiaoiCore {
 
-    private NativeCore() {}
+    private XiaoiCore() {}
 
     /** 混淆名槽位，与 Rust 侧 {@code xiaoi_core::Slot} 严格一一对应。 */
     public static final int SLOT_CONFIG = 0;
@@ -174,7 +174,7 @@ public final class NativeCore {
     // ------------------------------------------------------------- native
     //
     // ⚠️ 方法名必须与 Rust 的导出符号严格对应：
-    //   Java  `nativeVersion()` → Rust `Java_plus_xiaoi_module_hook_NativeCore_nativeVersion`
+    //   Java  `nativeVersion()` → Rust `Java_plus_xiaoi_sdk_kernel_XiaoiCore_nativeVersion`
     // 早前把 Java 方法写成 `version()` 而 Rust 导出 `nativeVersion`，
     // 结果库能加载但符号找不到，报 "No implementation found"。
 
@@ -266,7 +266,7 @@ public final class NativeCore {
         }
     }
 
-    static String safeClassFor(String versionName, int slot) {
+    public static String safeClassFor(String versionName, int slot) {
         if (!sLoaded || versionName == null) return "";
         try {
             String v = nativeClassFor(versionName, slot);
@@ -281,7 +281,7 @@ public final class NativeCore {
      *
      * @return 需要替换的值；{@code null} = 不改写（含内核不可用）
      */
-    static String safeOverride(boolean enabled, String configured) {
+    public static String safeOverride(boolean enabled, String configured) {
         if (!sLoaded) return null;
         try {
             return nativeOverride(enabled, configured);
@@ -301,7 +301,7 @@ public final class NativeCore {
     }
 
     /** 是否声明支持看图；内核不可用时 false（不覆盖小爱判断）。 */
-    static boolean safeSupportsVision(boolean enabled) {
+    public static boolean safeSupportsVision(boolean enabled) {
         if (!sLoaded) return false;
         try {
             return nativeSupportsVision(enabled);
@@ -311,7 +311,7 @@ public final class NativeCore {
     }
 
     /** provider 标识；null = 不改写。 */
-    static String safeProviderId(boolean enabled, boolean marker, String id) {
+    public static String safeProviderId(boolean enabled, boolean marker, String id) {
         if (!sLoaded) return null;
         try {
             return nativeProviderId(enabled, marker, id);
@@ -321,7 +321,7 @@ public final class NativeCore {
     }
 
     /** 合并系统提示词；null = 内核不可用，调用方保持原值。 */
-    static String safePromptMerge(String current, String addition, String mode) {
+    public static String safePromptMerge(String current, String addition, String mode) {
         if (!sLoaded) return null;
         try {
             return nativePromptMerge(current, addition, mode);
@@ -336,7 +336,7 @@ public final class NativeCore {
      * <p>返回原文而不是 null：占位符渲染是「锦上添花」，失败不该让整段
      * 提示词注入跳过。</p>
      */
-    static String safePromptRender(String text, String date, String time,
+    public static String safePromptRender(String text, String date, String time,
                                    String model, String device) {
         if (!sLoaded || text == null) return text;
         try {
@@ -351,7 +351,7 @@ public final class NativeCore {
         return s == null ? "" : s;
     }
 
-    static int safePromptExitCount(String versionName) {
+    public static int safePromptExitCount(String versionName) {
         if (!sLoaded || versionName == null) return 0;
         try {
             return nativePromptExitCount(versionName);
@@ -360,7 +360,7 @@ public final class NativeCore {
         }
     }
 
-    static String safePromptExitClass(String versionName, int index) {
+    public static String safePromptExitClass(String versionName, int index) {
         if (!sLoaded || versionName == null) return "";
         try {
             String v = nativePromptExitClass(versionName, index);
@@ -370,7 +370,7 @@ public final class NativeCore {
         }
     }
 
-    static String safePromptExitMethod(String versionName, int index) {
+    public static String safePromptExitMethod(String versionName, int index) {
         if (!sLoaded || versionName == null) return "";
         try {
             String v = nativePromptExitMethod(versionName, index);
@@ -386,7 +386,7 @@ public final class NativeCore {
      * <p>未适配的新版本可以用它当「手动模式」的兜底映射：名字对不上时各槽位
      * 会各自失败并记日志，不会乱 hook；名字恰好没变（常见于小版本升级）就正好能用。</p>
      */
-    static String safeNewestVersion() {
+    public static String safeNewestVersion() {
         String list = safeSupportedList();
         if (list.length() == 0) return "";
         String[] parts = list.split(",");

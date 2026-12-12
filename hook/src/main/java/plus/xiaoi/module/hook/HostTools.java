@@ -16,6 +16,7 @@ import plus.xiaoi.module.hook.bridge.McpBridge;
 import plus.xiaoi.module.hook.bridge.MemoryDoc;
 import plus.xiaoi.sdk.xiaoi.XiaoiConfig;
 import plus.xiaoi.module.hook.bridge.StatsCounter;
+import plus.xiaoi.sdk.kernel.XiaoiCore;
 
 /**
  * 工具的数据来源：把「模块自己知道的事」整理成 JSON。
@@ -77,15 +78,15 @@ final class HostTools implements McpBridge.Tools {
     public Map<String, Object> status() {
         TargetConfig c = live();
         Map<String, Object> m = Json.obj();
-        String core = NativeCore.version();
+        String core = XiaoiCore.version();
         m.put("coreVersion", core.length() == 0 ? "unavailable" : core);
-        m.put("coreError", core.length() == 0 ? NativeCore.loadError() : "");
+        m.put("coreError", core.length() == 0 ? XiaoiCore.loadError() : "");
         m.put("hooksActive", HookInstaller.coreActive());
         m.put("prefsWritable", prefsWritable());
         m.put("prefsError", port == null ? "能力桥未启动" : port.error());
-        m.put("redirectActive", NativeCore.safeIsActive(c.enabled, c.baseUrl, c.model));
+        m.put("redirectActive", XiaoiCore.safeIsActive(c.enabled, c.baseUrl, c.model));
         m.put("enabled", c.enabled);
-        m.put("supportedVersions", NativeCore.safeSupportedList());
+        m.put("supportedVersions", XiaoiCore.safeSupportedList());
         m.put("bridgePort", Bridge.port());
         m.put("bridgeRunning", Bridge.running());
         m.put("note", HookInstaller.coreActive()

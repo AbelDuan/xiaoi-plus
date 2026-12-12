@@ -11,6 +11,7 @@ import io.github.libxposed.api.XposedModuleInterface;
 
 import plus.xiaoi.module.core.config.ModelPreferences;
 import plus.xiaoi.module.core.config.TargetConfig;
+import plus.xiaoi.sdk.kernel.XiaoiCore;
 
 /**
  * 模块入口（libxposed modern API 102）。
@@ -21,7 +22,7 @@ import plus.xiaoi.module.core.config.TargetConfig;
  *   <li>{@code onPackageReady} —— 目标包（小爱）类加载完成，识别版本并安装 hook</li>
  * </ol>
  *
- * <p>版本匹配与改写决策都在 Rust 内核（{@link NativeCore}）；这里只做编排与日志。</p>
+ * <p>版本匹配与改写决策都在 Rust 内核（{@link XiaoiCore}）；这里只做编排与日志。</p>
  */
 public final class XiaoiHookModule extends XposedModule {
 
@@ -33,13 +34,13 @@ public final class XiaoiHookModule extends XposedModule {
         // 必须从模块 APK 里提出来再按绝对路径加载。
         String apk = moduleApkPath();
         File work = workDir();
-        boolean ok = NativeCore.load(apk, work);
+        boolean ok = XiaoiCore.load(apk, work);
 
-        String core = ok ? ("ok v" + safeVersion()) : ("unavailable（" + NativeCore.loadError() + "）");
+        String core = ok ? ("ok v" + safeVersion()) : ("unavailable（" + XiaoiCore.loadError() + "）");
         log(Log.INFO, "模块已加载 api=" + getApiVersion()
                 + " framework=" + getFrameworkName() + " " + getFrameworkVersion()
                 + " 内核=" + core
-                + " 已适配=" + NativeCore.safeSupportedList());
+                + " 已适配=" + XiaoiCore.safeSupportedList());
     }
 
     /** 模块自己的 APK 路径。 */
@@ -96,13 +97,13 @@ public final class XiaoiHookModule extends XposedModule {
      * @return 命中的版本名；都不命中返回空串
      */
     private static String probeVersion(ClassLoader loader) {
-        String list = NativeCore.safeSupportedList();
+        String list = XiaoiCore.safeSupportedList();
         if (list.length() == 0 || loader == null) return "";
         String best = "";
         for (String raw : list.split(",")) {
             String v = raw.trim();
             if (v.length() == 0) continue;
-            String cls = NativeCore.safeClassFor(v, NativeCore.SLOT_CONFIG);
+            String cls = XiaoiCore.safeClassFor(v, XiaoiCore.SLOT_CONFIG);
             if (cls.length() == 0) continue;
             try {
                 Class.forName(cls, false, loader);
@@ -139,7 +140,7 @@ public final class XiaoiHookModule extends XposedModule {
 
     private String safeVersion() {
         try {
-            return NativeCore.version();
+            return XiaoiCore.version();
         } catch (Throwable t) {
             return "?";
         }
@@ -153,7 +154,7 @@ public final class XiaoiHookModule extends XposedModule {
             // 先定下配置目录：onPackageReady 早于 Application 创建，等 Context 会读不到配置。
             ConfigFile.init(param.getApplicationInfo().dataDir);
 
-            if (!NativeCore.available()) {
+            if (!XiaoiCore.available()) {
                 log(Log.WARN, "Rust 内核不可用，保持小爱默认行为");
                 return;
             }
@@ -171,7 +172,7 @@ public final class XiaoiHookModule extends XposedModule {
                 log(Log.WARN, "能力桥启动异常（已忽略）：" + t);
             }
 
-            if (!NativeCore.safeIsActive(config.enabled, config.baseUrl, config.model)) {
+            if (!XiaoiCore.safeIsActive(config.enabled, config.baseUrl, config.model)) {
                 log(Log.INFO, "配置未启用或不完整，保持默认行为");
                 return;
             }
@@ -187,7 +188,7 @@ public final class XiaoiHookModule extends XposedModule {
             String installed = installedVersion();
             boolean force = xcfg.forceUnsupported;
 
-            String version = NativeCore.safeEnsureVersion(installed);
+            String version = XiaoiCore.safeEnsureVersion(installed);
             if (version.length() == 0) {
                 // 版本号常常读不到（packageReady 太早、ApplicationInfo 已无 versionName 字段）：
                 // 改用类名指纹判定映射表。
@@ -198,7 +199,7 @@ public final class XiaoiHookModule extends XposedModule {
                 }
             }
             if (version.length() == 0 && force) {
-                version = NativeCore.safeNewestVersion();
+                version = XiaoiCore.safeNewestVersion();
                 if (version.length() > 0) {
                     log(Log.WARN, "目标版本 " + installed + " 未适配，手动模式：按 "
                             + version + " 的映射尝试");
@@ -213,7 +214,7 @@ public final class XiaoiHookModule extends XposedModule {
 
 
             log(Log.INFO, "目标版本 " + version + "，开始安装"
-                    + (force && !NativeCore.safeIsSupported(version) ? "（手动模式）" : ""));
+                    + (force && !XiaoiCore.safeIsSupported(version) ? "（手动模式）" : ""));
             HookInstaller.install(this, param.getClassLoader(), version, config);
         } catch (Throwable t) {
             // 任何异常都不能抛回小爱

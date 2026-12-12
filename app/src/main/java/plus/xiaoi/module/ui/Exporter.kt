@@ -5,7 +5,7 @@ import android.content.Context
 import android.os.Build
 import androidx.annotation.WorkerThread
 import plus.xiaoi.module.core.Contract
-import plus.xiaoi.module.hook.NativeCore
+import plus.xiaoi.sdk.kernel.XiaoiCore
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -69,8 +69,8 @@ object Exporter {
         )
         sb.line("- 架构：${Build.SUPPORTED_ABIS.joinToString(", ")}")
         sb.line("- 小爱：${targetVersion(context)}")
-        sb.line("- Rust 内核：${NativeCore.version().ifEmpty { "未加载（${NativeCore.loadError()}）" }}")
-        sb.line("- 已适配的小爱版本：${NativeCore.safeSupportedList().ifEmpty { "（读不到）" }}")
+        sb.line("- Rust 内核：${XiaoiCore.version().ifEmpty { "未加载（${XiaoiCore.loadError()}）" }}")
+        sb.line("- 已适配的小爱版本：${XiaoiCore.safeSupportedList().ifEmpty { "（读不到）" }}")
         sb.line("- MCP 协议：${Contract.MCP_PROTOCOL}")
         sb.line()
     }
@@ -175,6 +175,6 @@ object Exporter {
     private fun targetVersion(context: Context): String = runCatching {
         val info = context.packageManager
             .getPackageInfo(plus.xiaoi.module.core.config.ConfigProvider.Scope.DEFAULT_TARGET, 0)
-        "${info.versionName}（${if (NativeCore.safeIsSupported(info.versionName)) "已适配" else "未适配"}）"
+        "${info.versionName}（${if (XiaoiCore.safeIsSupported(info.versionName)) "已适配" else "未适配"}）"
     }.getOrDefault("未安装")
 }

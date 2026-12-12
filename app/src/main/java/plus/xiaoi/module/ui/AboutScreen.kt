@@ -35,7 +35,7 @@ import kotlinx.coroutines.withContext
 import plus.xiaoi.module.core.Contract
 import plus.xiaoi.module.core.SdkInfo
 import plus.xiaoi.module.core.config.ModelPreferences
-import plus.xiaoi.module.hook.NativeCore
+import plus.xiaoi.sdk.kernel.XiaoiCore
 
 /**
  * 关于：版本、适配列表、数据入口（日志 / 导出）、作者与许可。
@@ -53,7 +53,7 @@ fun AboutScreen(
     val context = LocalContext.current
     val apkVersion = remember(context) { versionName(context) }
     // 映射表内容要跨 JNI 读，放到 remember 里，别每次重组都读一遍。
-    val supportedList = remember { NativeCore.safeSupportedList() }
+    val supportedList = remember { XiaoiCore.safeSupportedList() }
     val token = prefs?.getString(ModelPreferences.TOKEN, "").orEmpty()
     val scope = rememberCoroutineScope()
     var pendingExport by remember { mutableStateOf<String?>(null) }

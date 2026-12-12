@@ -26,7 +26,7 @@ APK 只是壳、只与 SDK 交互，版本号与 SDK 独立演进：
 | 层 | 许可证 | 说明 |
 |---|---|---|
 | `rust/xiaoi-core` `rust/xiaoi-jni` | **Apache-2.0** | 版本映射与决策，纯逻辑，无 Android 依赖 |
-| `:sdk-protocol` `:sdk-client` `:sdk-xiaoi` | **Apache-2.0** | 引擎：协议 + 客户端 + 宿主适配（单文件配置 / 角色协商），纯 JVM，可按坐标独立发布 |
+| `:sdk-protocol` `:sdk-client` `:sdk-xiaoi` `:sdk-native` | **Apache-2.0** | 引擎：协议 + 客户端 + 宿主适配 + Rust 内核（AAR 自带 .so），可按坐标独立发布 |
 | `:hook` `:app` | **GPL-3.0** | Xposed 实现与设置界面 |
 
 ---
@@ -53,7 +53,7 @@ sdk-protocol        Java 8    协议契约、ConfigProvider、TargetConfig、JSO
 sdk-client          Java 8    MCP 客户端，零第三方依赖
 rust/xiaoi-core     Rust      版本映射表 + 改写决策 + 提示词合并（纯逻辑，进 .so）
 rust/xiaoi-jni      Rust      JNI 桥 → libxiaoi_jni.so
-hook                Java 17   libxposed 实现 + NativeCore（调 Rust）+ 能力桥（8771）
+hook                Java 17   libxposed 实现 + 能力桥（8771）；内核调用走 sdk-native
 app                 Kotlin    设置页（Material 3 Expressive）
 tests               纯 JVM    Java 侧断言
 ```
@@ -190,7 +190,7 @@ HTTP 接口**，所以「界面正常」本身就是桥可用的一条证据；�
 |---|---|---|
 | JDK 21 | 构建（目标字节码 17） | 编不过 |
 
-| Rust stable + Android targets | 编译内核 | `:hook:buildRust` 报错 |
+| Rust stable + Android targets | 编译内核 | `:sdk-native:buildRust` 报错 |
 | Android NDK 27.2 | 交叉编译链接器 | 同上 |
 | mingw-w64 | Windows 上的 Rust 链接器 | 编不过 |
 

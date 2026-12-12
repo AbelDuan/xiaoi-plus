@@ -8,6 +8,7 @@ import plus.xiaoi.module.hook.bridge.BridgeLog;
 import plus.xiaoi.module.hook.bridge.BridgeServer;
 import plus.xiaoi.module.hook.bridge.McpBridge;
 import plus.xiaoi.module.hook.bridge.StatsCounter;
+import plus.xiaoi.sdk.kernel.XiaoiCore;
 
 /**
  * 能力桥的生命周期（起/停/注册）。
@@ -71,7 +72,7 @@ final class Bridge {
         configPort.probe();
 
         HostTools tools = new HostTools(module, config, STATS, configPort);
-        McpBridge mcp = new McpBridge(tools, STATS, config.token, NativeCore.version());
+        McpBridge mcp = new McpBridge(tools, STATS, config.token, XiaoiCore.version());
         BridgeServer server = new BridgeServer(mcp, BridgeLog.ring(), Bridge::log,
                 Contract.BRIDGE_PORT);
         int port = server.start();

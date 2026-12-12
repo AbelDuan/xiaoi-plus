@@ -30,6 +30,8 @@ include(":sdk-protocol")
 include(":sdk-client")
 // 小爱宿主适配层：配置文件（单文件 JSON）+ 安装角色协商（纯 JVM）
 include(":sdk-xiaoi")
+// Rust 内核的 JNI 入口 + 预编译 .so（AAR）。宿主与壳都用它，所以留在 SDK 侧。
+include(":sdk-native")
 
 // ---- 宿主实现（GPL-3.0） ----
 include(":hook")   // libxposed API 102

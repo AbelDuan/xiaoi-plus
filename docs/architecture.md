@@ -39,11 +39,10 @@ Rust crate 自己的 `version`（当前 0.2.0）只是构建产物内部的实�
 **APP 是壳**：界面只做交互与展示，配置与工具调用全部经由 SDK
 （`BridgeRepo` → `sdk-client.HostTools` / `McpClient`），不自己拼 HTTP、不自己解析 JSON。
 
-> **遗留（P4 要清）**：`ModuleApplication` / `AboutScreen`（映射表） / `Exporter` /
-> `ModelCard` / `DebugConfigReceiver` 仍直接 `import plus.xiaoi.module.hook.NativeCore`
-> 来读内核版本与映射表——那是 JNI，属于 hook 层。彻底「APP 仅与 SDK 交互」需要把这块
-> 下沉成 `sdk-native`（P4），或者改成向能力桥要 `xiaoai_status`。目前它只读、不出网，
-> 所以先记在这里，不假装已经完成。
+> **0.4.0 已收口**：内核搬进 `sdk-native`（AAR，包 `plus.xiaoi.sdk.kernel`，
+> 类 `XiaoiCore`，自带 3 个 ABI 的 `libxiaoi_jni.so`）。`app` 里已经没有任何
+> `plus.xiaoi.module.hook.*` 引用——壳与宿主实现彻底分开；`app` 仍然依赖 `:hook`，
+> 但那只是为了把这个 Xposed 模块的入口打进同一个 APK，代码里不 import 它。
 
 ---
 
@@ -63,7 +62,7 @@ Rust crate 自己的 `version`（当前 0.2.0）只是构建产物内部的实�
 | 项 | 内容 |
 |---|---|
 | 职责 | 「什么版本对应什么混淆名」「该不该改写」「提示词怎么合并、占位符怎么渲染」 |
-| 关键类 | `version.rs`（3 个 Profile + 提示词出口表）· `policy.rs` · `prompt.rs`（merge + render）· `xiaoi-jni/lib.rs`（JNI 边界） |
+| 关键类 | `version.rs`（版本映射表 + 提示词出口表，当前 4 个小爱版本）· `policy.rs` · `prompt.rs`（merge + render）· `xiaoi-jni/lib.rs`（JNI 边界，符号前缀 `Java_plus_xiaoi_sdk_kernel_XiaoiCore_`）· 发布为 `sdk-native` AAR |
 | 输入 → 输出 | 版本名 / 布尔 / 字符串 → 类名 / 布尔 / 改写值 / 新字符串 |
 | 状态 | ✅ 986 行，40 项 cargo test |
 | 能单测吗 | ✅ 纯函数，秒级验证 |
@@ -79,7 +78,7 @@ Rust crate 自己的 `version`（当前 0.2.0）只是构建产物内部的实�
 | 子项 | 翻译什么 | 关键类 | 状态 |
 |---|---|---|---|
 | hook 安装 | 映射表 → 真实 `hook()` 调用 | `HookInstaller`（438 行） | ✅ 3 getter 原子安装 + 视觉/标识/提示词独立降级 |
-| JNI 边界 | Java 调用 → Rust 决策 | `NativeCore`（344 行） | ✅ .so 从 APK 提取、安全降级 |
+| JNI 边界 | Java 调用 → Rust 决策 | `XiaoiCore`（`sdk-native`，344 行） | ✅ AAR 自带 .so、失败安全降级 |
 | 数据整理 | 配置/日志/统计 → 工具 JSON | `HostTools`（222 行） | ✅ 含脱敏（host / 长度） |
 | 配置写入 | 单文件 `config.json` | `ConfigStore`（SDK，原子写/备份/迁移）+ `ConfigFile`（宿主胶水）+ `ConfigPort`（可写性自检） | ✅ 直接落盘，写后热更新 |
 | 记忆文件 | `files/memory/*.md` | `MemoryFiles`（110 行） | ✅ 原子写 |

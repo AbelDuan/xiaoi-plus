@@ -1,22 +1,24 @@
 # SDK 使用手册
 
-> 2026-12-12 · 对应 `0.3.1`（0.3.0 起有 `HostTools` / 工具档位 / `toolPayload()` / `ToolCatalog`；
-> 0.3.1 起配置落到小爱侧单文件 `config.json`，`sdk-xiaoi` 单独发一个宿主适配包）
+> 2026-12-12 · 对应 `0.4.0`（0.3.0 起有 `HostTools` / 工具档位 / `toolPayload()` / `ToolCatalog`；
+> 0.4.0 起配置落到小爱侧单文件 `config.json`，`sdk-xiaoi` / `sdk-native` 各自单独发布）
 
-三个可发布模块，都走 **Apache-2.0**、纯 JVM、零第三方依赖：
+四个可发布模块，都走 **Apache-2.0**；前三个纯 JVM，`sdk-native` 是 AAR（里面装 .so）：
 
 | 坐标 | 内容 | 体积 |
 |---|---|---|
-| `plus.xiaoi:xiaoi-sdk-protocol:0.3.1` | 契约常量、`ToolCatalog`（工具名/参数/档位）、配置端口、JSON、错误目录、`SdkInfo` | ~17 KB |
-| `plus.xiaoi:xiaoi-sdk-client:0.3.1` | MCP JSON-RPC 客户端 + `HostTools`（7 个工具的强类型封装） | ~18 KB |
-| `plus.xiaoi:xiaoi-sdk-xiaoi:0.3.1` | 小爱宿主适配层：单文件配置（`XiaoiConfig` / `ConfigStore`）+ 安装角色协商（`Owner` / `Negotiation`），纯 JVM | ~10 KB |
+| `plus.xiaoi:xiaoi-sdk-protocol:0.4.0` | 契约常量、`ToolCatalog`（工具名/参数/档位）、配置端口、JSON、错误目录、`SdkInfo` | ~17 KB |
+| `plus.xiaoi:xiaoi-sdk-client:0.4.0` | MCP JSON-RPC 客户端 + `HostTools`（7 个工具的强类型封装） | ~18 KB |
+| `plus.xiaoi:xiaoi-sdk-xiaoi:0.4.0` | 小爱宿主适配层：单文件配置（`XiaoiConfig` / `ConfigStore`）+ 安装角色协商（`Owner` / `Negotiation`），纯 JVM | ~10 KB |
+| `plus.xiaoi:xiaoi-sdk-native:0.4.0` | Rust 内核的 JNI 入口 `plus.xiaoi.sdk.kernel.XiaoiCore` + 预编译 `libxiaoi_jni.so`（3 个 ABI） | ~0.4 MB |
 
 `xiaoi-sdk-client` 传递依赖 `xiaoi-sdk-protocol`，所以只用客户端时引一个就够。
 `sdk-xiaoi` 是「宿主怎么存配置、多个模块谁做主」那一层，自己写宿主时可以照抄或直接用。
+`sdk-native` **自带 .so，集成方不需要 NDK**；只有改本仓库 Rust 时才要。
 
 ## 版本约定：SDK 就是引擎
 
-三个模块一起发**一个**版本号：`gradle.properties` 的 `sdkVersion`，运行时读 `SdkInfo.VERSION`
+四个模块一起发**一个**版本号：`gradle.properties` 的 `sdkVersion`，运行时读 `SdkInfo.VERSION`
 （`ContractTest` 保证两者一致）。Rust 内核（`libxiaoi_jni.so`）跟着 SDK 一起发，
 它的 crate 版本只在诊断输出里出现，**不作为对外版本、也不单独展示**——否则集成方会以为
 有两样东西要分别升级。
@@ -31,7 +33,7 @@ repositories {
 }
 
 dependencies {
-    implementation("plus.xiaoi:xiaoi-sdk-client:0.3.1")
+    implementation("plus.xiaoi:xiaoi-sdk-client:0.4.0")
 }
 ```
 

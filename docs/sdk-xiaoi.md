@@ -154,6 +154,9 @@ XiaoiPlus.observe(listener)                   // 配置变化回调
 > （`PrefsRelay` / `RelayServer` / `ConfigRelay`）已删除；`ConfigWrite` 白名单按信任级别分档。
 > 一个关键结论：**通道自己的开关不能放在通道后面**——`bridge` / `token` 留在 App 侧 prefs，
 > 由 `ConfigChannel.overlay` 在读的时候覆盖文件值，从桥里写这两个键一律拒绝。
+> **P4 部分完成**（0.4.0）：内核已抽成 `sdk-native`（AAR，`plus.xiaoi.sdk.kernel.XiaoiCore`），
+> JNI 符号前缀随之改为 `Java_plus_xiaoi_sdk_kernel_XiaoiCore_`；`app` 里不再有任何 `hook` 层引用，
+> 壳与宿主实现在代码上分开了。还没做的是 `XiaoiPlus.install()`（P2 第二步）与 `sdk-server`（P3）。
 > 下一阶段：P2 第二步（安装协商接 `XiaoiPlus.install()`）。
 
 | 阶段 | 内容 | 交付物 |
@@ -161,7 +164,7 @@ XiaoiPlus.observe(listener)                   // 配置变化回调
 | **P1** | `ConfigStore`：JSON 配置文件（原子写 / 0600 / `.bak` / 从旧 prefs 迁移 / 热更新），替换 relay 写路径 | `sdk-xiaoi` 雏形 + 单元测试 |
 | P2 | 安装协商：`System.setProperty` + 8771 探测 + 主进程判定 | `XiaoiPlus.install()` |
 | P3 | 抽出 `sdk-server`（hook/bridge 13 个类 + `McpBridge` 改工具注册表） | Apache jar + 现有 148 条断言迁移 |
-| P4 | 抽出 `sdk-native` / `sdk-xiaoi`，`hook` 变薄，`app` 只留 UI | 模块重排 |
+| P4 | 抽出 `sdk-native` / `sdk-xiaoi`，`hook` 变薄，`app` 只留 UI | 模块重排（`sdk-native` ✅ 0.4.0） |
 | P5 | 示例模块 + 文档 + 版本对照表 | `docs/sdk-integration.md` |
 
 ## 9. 风险

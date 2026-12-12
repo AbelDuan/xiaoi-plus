@@ -41,7 +41,7 @@ fn from_jstring(env: &mut JNIEnv, value: &JString) -> Option<String> {
 ///
 /// 返回 core 的语义版本，供 Java 侧核对 .so 与 Java 代码是否配套。
 #[no_mangle]
-pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeVersion(
+pub extern "system" fn Java_plus_xiaoi_sdk_kernel_XiaoiCore_nativeVersion(
     mut env: JNIEnv,
     _class: JClass,
 ) -> jstring {
@@ -52,7 +52,7 @@ pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeVersion(
 ///
 /// 逗号分隔的已适配版本，用于日志与界面展示。
 #[no_mangle]
-pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeSupportedList(
+pub extern "system" fn Java_plus_xiaoi_sdk_kernel_XiaoiCore_nativeSupportedList(
     mut env: JNIEnv,
     _class: JClass,
 ) -> jstring {
@@ -63,7 +63,7 @@ pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeSupportedLis
 ///
 /// 精确匹配（含小版本号）。未知版本返回 false，Java 侧应据此放弃安装 hook。
 #[no_mangle]
-pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeIsSupported(
+pub extern "system" fn Java_plus_xiaoi_sdk_kernel_XiaoiCore_nativeIsSupported(
     mut env: JNIEnv,
     _class: JClass,
     version: JString,
@@ -81,7 +81,7 @@ pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeIsSupported(
 /// `slot` 的取值见 `xiaoi_core::Slot`：0=Config, 1=SystemPrompt, 2=Vision,
 /// 3=RequestBuilder, 4=LlmClient, 5=Facade, 6=AgentDefinition, 7=CliService。
 #[no_mangle]
-pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeClassFor(
+pub extern "system" fn Java_plus_xiaoi_sdk_kernel_XiaoiCore_nativeClassFor(
     mut env: JNIEnv,
     _class: JClass,
     version: JString,
@@ -99,7 +99,7 @@ pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeClassFor(
 /// 返回「用于匹配的版本名」：精确命中则回原值，宽松命中回表中的版本名，
 /// 都不命中返回空串。让 Java 侧能区分「精确适配」与「仅前缀相似」。
 #[no_mangle]
-pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeEnsureVersion(
+pub extern "system" fn Java_plus_xiaoi_sdk_kernel_XiaoiCore_nativeEnsureVersion(
     mut env: JNIEnv,
     _class: JClass,
     version: JString,
@@ -120,7 +120,7 @@ pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeEnsureVersio
 ///
 /// 这是「暂停不等于清空」和「空值不覆盖」两条规则的唯一实现点。
 #[no_mangle]
-pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeOverride(
+pub extern "system" fn Java_plus_xiaoi_sdk_kernel_XiaoiCore_nativeOverride(
     mut env: JNIEnv,
     _class: JClass,
     enabled: jboolean,
@@ -137,7 +137,7 @@ pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeOverride(
 ///
 /// 整体是否生效：显式开启且端点、模型齐全。
 #[no_mangle]
-pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeIsActive(
+pub extern "system" fn Java_plus_xiaoi_sdk_kernel_XiaoiCore_nativeIsActive(
     mut env: JNIEnv,
     _class: JClass,
     enabled: jboolean,
@@ -157,7 +157,7 @@ pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeIsActive(
 ///
 /// 槽位总数，让 Java 侧不用硬编码 8。
 #[no_mangle]
-pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeSlotCount(
+pub extern "system" fn Java_plus_xiaoi_sdk_kernel_XiaoiCore_nativeSlotCount(
     _env: JNIEnv,
     _class: JClass,
 ) -> jint {
@@ -168,7 +168,7 @@ pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeSlotCount(
 ///
 /// 第三方模型是否支持看图。暂停态返回 false，让小爱保留它自己的判断。
 #[no_mangle]
-pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeSupportsVision(
+pub extern "system" fn Java_plus_xiaoi_sdk_kernel_XiaoiCore_nativeSupportsVision(
     _env: JNIEnv,
     _class: JClass,
     enabled: jboolean,
@@ -184,7 +184,7 @@ pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeSupportsVisi
 ///
 /// 请求头 `X-Model-Provider-Id` 的取值；null 表示不改写。
 #[no_mangle]
-pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeProviderId(
+pub extern "system" fn Java_plus_xiaoi_sdk_kernel_XiaoiCore_nativeProviderId(
     mut env: JNIEnv,
     _class: JClass,
     enabled: jboolean,
@@ -206,7 +206,7 @@ pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeProviderId(
 ///
 /// 幂等合并系统提示词；原样返回时 Java 侧可直接跳过 setResult。
 #[no_mangle]
-pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativePromptMerge(
+pub extern "system" fn Java_plus_xiaoi_sdk_kernel_XiaoiCore_nativePromptMerge(
     mut env: JNIEnv,
     _class: JClass,
     current: JString,
@@ -225,7 +225,7 @@ pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativePromptMerge(
 /// 渲染提示词模板里的 `{{date}}/{{time}}/{{model}}/{{device}}`。
 /// 一次性扫描，未知占位符原样保留。
 #[no_mangle]
-pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativePromptRender(
+pub extern "system" fn Java_plus_xiaoi_sdk_kernel_XiaoiCore_nativePromptRender(
     mut env: JNIEnv,
     _class: JClass,
     text: JString,
@@ -252,7 +252,7 @@ pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativePromptRender
 ///
 /// 该版本的系统提示词注入出口数量；未知版本返回 0。
 #[no_mangle]
-pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativePromptExitCount(
+pub extern "system" fn Java_plus_xiaoi_sdk_kernel_XiaoiCore_nativePromptExitCount(
     mut env: JNIEnv,
     _class: JClass,
     version: JString,
@@ -266,7 +266,7 @@ pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativePromptExitCo
 ///
 /// 第 `index` 个出口的类名；越界或未知版本返回空串。
 #[no_mangle]
-pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativePromptExitClass(
+pub extern "system" fn Java_plus_xiaoi_sdk_kernel_XiaoiCore_nativePromptExitClass(
     mut env: JNIEnv,
     _class: JClass,
     version: JString,
@@ -282,7 +282,7 @@ pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativePromptExitCl
 ///
 /// 第 `index` 个出口的方法名；越界或未知版本返回空串。
 #[no_mangle]
-pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativePromptExitMethod(
+pub extern "system" fn Java_plus_xiaoi_sdk_kernel_XiaoiCore_nativePromptExitMethod(
     mut env: JNIEnv,
     _class: JClass,
     version: JString,

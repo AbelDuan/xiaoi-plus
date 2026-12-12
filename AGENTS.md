@@ -52,9 +52,10 @@ Rust 不在默认 PATH，用 `$env:USERPROFILE\.cargo\bin\cargo.exe`。
 sdk-protocol     协议契约 / ConfigProvider / TargetConfig / ModelPreferences / Json（Apache-2.0）
 sdk-client       McpClient / HttpTransport / ClientConfig / HostTools（Apache-2.0，零第三方依赖）
 sdk-xiaoi        小爱宿主适配层：XiaoiConfig / ConfigStore（单文件配置）+ Owner / Negotiation（Apache-2.0，纯 JVM）
+sdk-native       Rust 内核的 JNI 入口 XiaoiCore + 预编译 .so（Apache-2.0，AAR，自带 3 个 ABI）
 rust/xiaoi-core   版本映射表 + 改写决策 + 提示词合并（纯逻辑，零依赖，cargo test）
 rust/xiaoi-jni    JNI 桥 → libxiaoi_jni.so（cdylib）
-hook             libxposed 实现 + NativeCore（调 Rust）+ 能力桥（8771 只读 MCP）
+hook             libxposed 实现 + 能力桥（8771 只读 MCP）；内核调用一律走 sdk-native 的 XiaoiCore
 app              Compose 设置页（Material 3 Expressive，五页：概览/配置/能力桥/日志/关于）
 tests            纯 JVM 断言（无 JUnit）
 ```
@@ -90,8 +91,10 @@ tests            纯 JVM 断言（无 JUnit）
 ### JNI
 
 - Java 的 `native` 方法名必须与 Rust 导出符号逐字符对应：
-  Java `nativeVersion()` ↔ Rust `Java_plus_xiaoi_module_hook_NativeCore_nativeVersion`
-- 改 `.so` 相关配置（`rust/.cargo/config.toml`）后必须让 `:hook:buildRust` 重跑，
+  Java `plus.xiaoi.sdk.kernel.XiaoiCore.nativeVersion()` ↔ Rust
+  `Java_plus_xiaoi_sdk_kernel_XiaoiCore_nativeVersion`（0.4.0 起内核搬出 hook，符号前缀随之改）
+- 包名不能叫 `...sdk.native`：`native` 是 Java 关键字，实际用 `plus.xiaoi.sdk.kernel`
+- Rust 交叉编译在 `:sdk-native` 里（原在 `:hook`）：改 `.so` 相关配置（`rust/.cargo/config.toml`）后必须让 `:sdk-native:buildRust` 重跑，
   否则缓存会跳过
 - 任何 native 调用失败都要**安全降级**，不能崩宿主
 
@@ -147,6 +150,7 @@ tests            纯 JVM 断言（无 JUnit）
 - `docs/release-1.0.0.md` — 1.0.0 发布说明（校验和、签名密钥位置、升级注意）
 - `docs/release-1.0.1.md` — 1.0.1：8.2.90 适配、未适配版本手动安装、数据导出
 - `docs/release-1.0.2.md` — 1.0.2：配置落单文件（relay 删除）、类名指纹版本判定
+- `docs/release-1.0.3.md` — 1.0.3：Rust 内核抽成 `sdk-native`（AAR）、壳与宿主实现分离
 - `.opencode/skills/md3e/` — **改 UI 必读**：M3 Expressive 规范（行用官方 `SegmentedListItem` 16/4/2dp；卡用官方 filled card 12dp；一级页用 `MediumFlexibleTopAppBar`）、组件规格、检查表
 - `.opencode/skills/perf-compose/` — **改界面/查卡顿必读**：先按 `references/measure.md` 用 gfxinfo 实测，同一构建类型前后对比，结论用 release；含本机基线与 5 个实测案例
 - `docs/bridge.md` — 能力桥（8771）档位、工具、写闸门、注册机制、限制
@@ -169,8 +173,7 @@ tests            纯 JVM 断言（无 JUnit）
   `param.getApplicationInfo().dataDir` 定位，等 `ActivityThread.currentApplication()` 会读不到配置
 - **compileSdk 37 的 `ApplicationInfo` 没有 `versionName`**：版本只在 `PackageInfo` 里（需要 Context），
   所以「当前版本是哪个」靠类名探测，不靠版本号字符串
-- **app 还在直接 import hook 层的 `NativeCore`**（`ModuleApplication` 加载 .so、`AboutScreen` 读映射表、
-  `Exporter` / `ModelCard` / `DebugConfigReceiver` 查版本适配）。数据面已经 100% 走 SDK，但这几处是
-  JNI 直连，属于「壳只与 SDK 交互」的残留，要么并进 `sdk-native`（P4）、要么改成向能力桥要
-  `xiaoai_status`。新增代码不要再往这个方向加。
+- **壳不再碰 hook 层**（0.4.0 起）：`app` 里没有任何 `plus.xiaoi.module.hook.*` 引用，
+  内核能力统一走 `plus.xiaoi.sdk.kernel.XiaoiCore`（`sdk-native`）。`app` 仍依赖 `:hook`，
+  但那只是为了把这个 Xposed 模块的入口打进同一个 APK，代码里不 import 它。
 - **只有一台测试设备**（Vector v2.2）；LSPosed 官方版未验证

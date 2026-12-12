@@ -14,11 +14,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 import io.github.libxposed.api.XposedInterface.HookHandle;
 import io.github.libxposed.api.XposedModule;
 import plus.xiaoi.module.core.config.TargetConfig;
+import plus.xiaoi.sdk.kernel.XiaoiCore;
 
 /**
  * 按版本映射表安装 hook。
  *
- * <p>类名与「是否改写」的判断全部来自 Rust 内核（{@link NativeCore}），
+ * <p>类名与「是否改写」的判断全部来自 Rust 内核（{@link XiaoiCore}），
  * 这里只负责反射与 hook 注册。</p>
  *
  * <p>设计原则（每条都对应一次真实故障）：</p>
@@ -144,16 +145,16 @@ final class HookInstaller {
                        String versionName, TargetConfig config) {
         sCore.set(0);
         sConfig.set(config);
-        if (!NativeCore.available()) {
-            log(module, "Rust 内核不可用（" + NativeCore.loadError() + "），不安装");
+        if (!XiaoiCore.available()) {
+            log(module, "Rust 内核不可用（" + XiaoiCore.loadError() + "），不安装");
             return 0;
         }
-        if (!NativeCore.safeIsActive(config.enabled, config.baseUrl, config.model)) {
+        if (!XiaoiCore.safeIsActive(config.enabled, config.baseUrl, config.model)) {
             log(module, "配置未启用或不完整，不安装（保持小爱默认行为）");
             return 0;
         }
 
-        String className = NativeCore.safeClassFor(versionName, NativeCore.SLOT_CONFIG);
+        String className = XiaoiCore.safeClassFor(versionName, XiaoiCore.SLOT_CONFIG);
         if (className.length() == 0) {
             log(module, "映射表里没有 " + versionName + " 的 CONFIG，不安装");
             return 0;
@@ -184,7 +185,7 @@ final class HookInstaller {
                     }
                     // 判断交给 Rust：空值 / 暂停态都返回 null，表示「不覆盖」
                     // 每次取值都读当前配置：switch_model 热切换后无需重启小爱
-                    String applied = NativeCore.safeOverride(true, valueFor(slot));
+                    String applied = XiaoiCore.safeOverride(true, valueFor(slot));
                     if (applied == null) {
                         return chain.proceed();
                     }
@@ -211,7 +212,7 @@ final class HookInstaller {
         boolean provider = installProvider(module, type, ready, config);
         int prompt = installPrompt(module, loader, versionName, ready, config);
 
-        log(module, "hook 已生效 3/3（配置类 " + className + "，内核 " + NativeCore.version()
+        log(module, "hook 已生效 3/3（配置类 " + className + "，内核 " + XiaoiCore.version()
                 + "）+ 视觉=" + (vision ? "on" : "off")
                 + " 标识=" + (provider ? "on" : "off")
                 + " 提示词=" + (prompt > 0 ? prompt + " 处" : "off"));
@@ -231,7 +232,7 @@ final class HookInstaller {
             log(module, "视觉开关在配置里关着，跳过（图片会被小爱换成占位文本）");
             return false;
         }
-        String className = NativeCore.safeClassFor(versionName, NativeCore.SLOT_VISION);
+        String className = XiaoiCore.safeClassFor(versionName, XiaoiCore.SLOT_VISION);
         if (className.length() == 0) {
             log(module, "映射表里没有 " + versionName + " 的 VISION，视觉开关跳过");
             return false;
@@ -244,7 +245,7 @@ final class HookInstaller {
                 throw new IllegalArgumentException(M_VISION + " 返回类型不是 boolean");
             }
             module.hook(m).intercept(chain -> {
-                if (!ready.get() || !NativeCore.safeSupportsVision(true)) {
+                if (!ready.get() || !XiaoiCore.safeSupportsVision(true)) {
                     return chain.proceed();
                 }
                 noteOnce(module, "vision", "视觉开关已改写 " + M_VISION + "=true");
@@ -275,7 +276,7 @@ final class HookInstaller {
                 if (!ready.get()) {
                     return chain.proceed();
                 }
-                String id = NativeCore.safeProviderId(true, marker(), PROVIDER_ID);
+                String id = XiaoiCore.safeProviderId(true, marker(), PROVIDER_ID);
                 if (id == null) {
                     return chain.proceed();
                 }
@@ -303,10 +304,10 @@ final class HookInstaller {
             return 0;
         }
         int installed = 0;
-        int count = NativeCore.safePromptExitCount(versionName);
+        int count = XiaoiCore.safePromptExitCount(versionName);
         for (int i = 0; i < count; i++) {
-            String className = NativeCore.safePromptExitClass(versionName, i);
-            String method = NativeCore.safePromptExitMethod(versionName, i);
+            String className = XiaoiCore.safePromptExitClass(versionName, i);
+            String method = XiaoiCore.safePromptExitMethod(versionName, i);
             if (className.length() == 0 || method.length() == 0) {
                 continue;
             }
@@ -345,7 +346,7 @@ final class HookInstaller {
                 if (!ready.get() || !(original instanceof String)) {
                     return original;
                 }
-                String merged = NativeCore.safePromptMerge(
+                String merged = XiaoiCore.safePromptMerge(
                         (String) original, renderPrompt(module), promptMode());
                 if (merged == null || merged.equals(original)) {
                     return original;
@@ -367,7 +368,7 @@ final class HookInstaller {
      */
     private static boolean hookAgentDefinitionField(XposedModule module, ClassLoader loader,
                                                     String versionName, TargetConfig config) {
-        String className = NativeCore.safeClassFor(versionName, NativeCore.SLOT_AGENT_DEFINITION);
+        String className = XiaoiCore.safeClassFor(versionName, XiaoiCore.SLOT_AGENT_DEFINITION);
         if (className.length() == 0) {
             return false;
         }
@@ -408,7 +409,7 @@ final class HookInstaller {
                 return;
             }
             String original = (String) value;
-            String merged = NativeCore.safePromptMerge(original, renderPrompt(module), promptMode());
+            String merged = XiaoiCore.safePromptMerge(original, renderPrompt(module), promptMode());
             if (merged == null || merged.equals(original)) {
                 return;
             }
@@ -447,7 +448,7 @@ final class HookInstaller {
                 new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT);
         java.text.SimpleDateFormat clock =
                 new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT);
-        String rendered = NativeCore.safePromptRender(text, day.format(now), clock.format(now),
+        String rendered = XiaoiCore.safePromptRender(text, day.format(now), clock.format(now),
                 modelName(), deviceName());
         if (rendered != null && !rendered.equals(text)) {
             // 留证据：占位符确实被替换了（只记长度，不记正文）

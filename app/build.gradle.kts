@@ -27,8 +27,8 @@ android {
         applicationId = "plus.xiaoi.module"
         minSdk = 26
         targetSdk = 34
-        versionCode = 8
-        versionName = "1.0.2"
+        versionCode = 9
+        versionName = "1.0.3"
     }
 
     buildFeatures {
@@ -99,6 +99,8 @@ kotlin {
 dependencies {
     implementation(project(":sdk-protocol"))
     implementation(project(":sdk-client"))
+    // Rust 内核（版本映射 / 适配信息）的 JNI 入口：壳不再直接 import hook 层的类
+    implementation(project(":sdk-native"))
     // hook 必须打包进 APK：框架要从 APK 里加载它
     implementation(project(":hook"))
 

@@ -24,7 +24,9 @@ rust/
 └── xiaoi-jni/            JNI 桥，cdylib → libxiaoi_jni.so
 ```
 
-Java 侧 `NativeCore` 只做三件事：拿类名、`Class.forName`、`hook()`。
+Java 侧 `plus.xiaoi.sdk.kernel.XiaoiCore`（`:sdk-native`）只做三件事：拿类名、`Class.forName`、`hook()`。
+0.4.0 起内核从 `:hook` 搬到 SDK：JNI 入口 + 预编译 `.so` 一起打进 `xiaoi-sdk-native` 的 AAR，
+宿主与壳都用它，但谁都不用（也不能）依赖 GPL 的 hook 实现。
 
 ## 产物
 
@@ -46,14 +48,14 @@ Java 侧 `NativeCore` 只做三件事：拿类名、`Class.forName`、`hook()`�
 
 ```
 java.lang.UnsatisfiedLinkError: No implementation found for
-  java.lang.String plus.xiaoi.module.hook.NativeCore.nativeVersion()
+  java.lang.String plus.xiaoi.sdk.kernel.XiaoiCore.nativeVersion()
   - is the library loaded, e.g. System.loadLibrary?
 ```
 
 **这个报错极具误导性**：它看起来像「符号没导出」，实际是「库根本没加载」。
 
 正确做法：从模块自己的 APK 里取出对应 ABI 的 `.so`，释放到可写目录，
-再用绝对路径 `System.load(path)`。实现见 `NativeCore.extract()`。
+再用绝对路径 `System.load(path)`。实现见 `XiaoiCore.extract()`。
 
 ### 2. JNI 符号名必须逐字符对齐
 
@@ -61,14 +63,14 @@ Rust 导出：
 
 ```rust
 #[no_mangle]
-pub extern "system" fn Java_plus_xiaoi_module_hook_NativeCore_nativeVersion(...)
+pub extern "system" fn Java_plus_xiaoi_sdk_kernel_XiaoiCore_nativeVersion(...)
 ```
 
 Java 必须声明成同名：
 
 ```java
 private static native String nativeVersion();   // ✅ 对应上面的符号
-private static native String version();         // ❌ 期望 ..._NativeCore_version
+private static native String version();         // ❌ 期望 ..._XiaoiCore_version
 ```
 
 两者不一致时同样是 `No implementation found`，而且库明明加载成功。
@@ -141,7 +143,7 @@ Java 侧只剩配置解码与 SDK 客户端，SDK 断言与它们同处一个 `t
 
 ## Gradle 集成
 
-`hook/build.gradle.kts` 里的 `buildRust` 任务：
+`sdk-native/build.gradle.kts` 里的 `buildRust` 任务（0.4.0 前在 `hook` 里）：
 
 - 调 cargo 编译 3 个 ABI
 - `copyRustLibs` 收集到 `jniLibs/<abi>/`

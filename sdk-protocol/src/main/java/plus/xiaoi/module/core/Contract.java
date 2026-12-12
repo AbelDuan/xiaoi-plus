@@ -35,14 +35,6 @@ public final class Contract {
     /** 能力桥的首选端口；被占用时顺延。 */
     public static final int BRIDGE_PORT = 8771;
 
-    /**
-     * 写 relay 的首选端口（历史常量）。
-     *
-     * @deprecated 0.3.1 起配置由 SDK 自己管理（小爱侧 {@code config.json}），写配置直接落
-     *     文件，8772 relay 已被删除。常量保留只为不破坏既有调用方，计划 0.4.0 移除。
-     */
-    @Deprecated
-    public static final int RELAY_PORT = 8772;
 
     // ------------------------------------------------------------- MCP 协议
 

@@ -32,7 +32,7 @@ import plus.xiaoi.module.core.Contract
 import plus.xiaoi.module.core.config.ConfigProvider
 import plus.xiaoi.module.core.config.ModelPreferences
 import plus.xiaoi.module.core.config.TargetConfig
-import plus.xiaoi.module.hook.NativeCore
+import plus.xiaoi.sdk.kernel.XiaoiCore
 
 /** 提示词上限：与协议契约同一份值。 */
 private val PROMPT_MAX = Contract.PROMPT_TEXT_MAX
@@ -263,7 +263,7 @@ private suspend fun persist(
             val info = context.packageManager
                 .getPackageInfo(ConfigProvider.Scope.DEFAULT_TARGET, 0)
             // 未适配版本默认拒绝；用户显式打开「手动安装」才放行（用最新映射去试）。
-            require(NativeCore.safeIsSupported(info.versionName) || d.force) {
+            require(XiaoiCore.safeIsSupported(info.versionName) || d.force) {
                 "小爱版本 ${info.versionName} 未适配；如确实要试，" +
                     "打开「未适配版本手动安装」后再保存"
             }
@@ -334,7 +334,7 @@ private fun targetVersionLabel(context: Context): String = remember {
     runCatching {
         val info = context.packageManager
             .getPackageInfo(ConfigProvider.Scope.DEFAULT_TARGET, 0)
-        val ok = NativeCore.safeIsSupported(info.versionName)
+        val ok = XiaoiCore.safeIsSupported(info.versionName)
         "${info.versionName}（${if (ok) "已适配" else "未适配"}）"
     }.getOrDefault("未安装")
 }

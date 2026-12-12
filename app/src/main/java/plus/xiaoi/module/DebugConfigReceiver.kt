@@ -9,7 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import plus.xiaoi.module.core.config.ModelPreferences
-import plus.xiaoi.module.hook.NativeCore
+import plus.xiaoi.sdk.kernel.XiaoiCore
 import plus.xiaoi.module.ui.BridgeRepo
 
 /**
@@ -53,7 +53,7 @@ class DebugConfigReceiver : BroadcastReceiver() {
                     val info = context.packageManager.getPackageInfo(
                         plus.xiaoi.module.core.config.ConfigProvider.Scope.DEFAULT_TARGET, 0,
                     )
-                    require(NativeCore.safeIsSupported(info.versionName) || force) {
+                    require(XiaoiCore.safeIsSupported(info.versionName) || force) {
                         "小爱版本 ${info.versionName} 未适配（加 --ez force true 可强制）"
                     }
                 }
