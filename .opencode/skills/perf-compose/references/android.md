@@ -48,10 +48,10 @@ release {
 | 项 | 状态 |
 |---|---|
 | 采集模块 | ✅ `:baselineprofile`（`com.android.test`，`targetProjectPath = ":app"`） |
-| 采集用例 | ✅ `BaselineProfileGenerator`：冷启动进主页 + 一级页来回切两轮 + 纵向滚一次 |
+| 采集用例 | ✅ `BaselineProfileGenerator`：冷启动进主页 + 一级页来回切两轮 + 纵向滚一次 + **进设置页滚动再返回** |
 | app 变体 | ✅ `benchmark`（`initWith(release)`、`isDebuggable = false`、`isMinifyEnabled = false`、与 release 同签名） |
-| 规则文件 | ✅ `app/src/main/baseline-prof.txt`（1.7 MB / 17196 条，本包 66 条） |
-| 实机收益 | ✅ 冷启动 `am start -W` 中位数 **171ms → 138ms（-19%）** |
+| 规则文件 | ✅ `app/src/main/baseline-prof.txt`（1.9 MB / 19255 条，本包 **505** 条） |
+| 实机收益 | ✅ 冷启动 `am start -W` 中位数 **171ms → 138ms（-19%）**；进设置页 p95 **40ms → 13ms** |
 
 ### 怎么采（Gradle 插件这条路在本机不通，用手动方式）
 

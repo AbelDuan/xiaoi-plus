@@ -12,4 +12,5 @@ enum class Detail(val title: String) {
     Memory("记忆"),
     Mcp("MCP（能力桥）"),
     Logs("日志"),
+    Settings("设置"),
 }

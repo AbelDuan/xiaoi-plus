@@ -63,13 +63,19 @@
 ├─ 主页   Scaffold + MediumFlexibleTopAppBar + ShortNavigationBar
 ├─ 增强   └ 二级页：ModelCard / MemoryCard / BridgeCard
 └─ 关于   └ 二级页：LogsScreen
+右上角（所有页面恒定）  ⚙ 设置  →  SettingsScreen（root 检测 / 重启小爱）
+                        ↻ 重启超级小爱（= 杀掉小爱进程，需 root，先弹确认）
 ```
 
 - **一级页顶栏**：`MediumFlexibleTopAppBar`，展开 112dp → 滚动折叠成 64dp
   （`TopAppBarDefaults.exitUntilCollapsedScrollBehavior()` + `Scaffold` 的
-  `nestedScroll`）。切页/进出二级页时把 `scrollBehavior.state.heightOffset` 复位。
-- **二级页顶栏**：`TopAppBar`（small，64dp）+ 返回箭头，**底部不放 `ShortNavigationBar`**；
-  系统返回键由 `BackHandler` 接回一级。
+  `nestedScroll`）。**只在回到一级页时**复位 `heightOffset`——进二级页时顶栏本来就换成了
+  small `TopAppBar`，那一帧再改高度会让整棵树重排（实测 150ms）。
+- **二级页顶栏**：`TopAppBar`（small，64dp）+ 返回箭头，**底部不放 `ShortNavigationBar`**。
+- **返回走预测性返回**：`PredictiveBackHandler` 跟手势实时把二级页右移+淡出，
+  松手完成才真的退出，取消则回弹（见 §7.1）。
+- **右上角两个动作**在一级页和二级页都在：⚙ 设置（左）、↻ 重启超级小爱（右）。
+  重启会打断正在进行的语音会话，所以**必须先弹 `AlertDialog` 确认**再动 su。
 - **滑动与底栏共用同一个 `PagerState`**：点底栏 `animateScrollToPage`，滑动时选中态跟着变。
 - 不引入 navigation-compose：三页没有返回栈需求，二级页用 `Detail` 枚举 + 状态即可。
 
@@ -137,6 +143,26 @@ ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surf
 除此之外，`shapes`、`contentPadding`、`colors` 的其它项、字号、图标尺寸全部用默认值。
 **这是全项目唯一一处对官方组件的覆盖**，新增覆盖必须在本文登记。
 
+### 5.5 设置（右上角齿轮）
+
+| 分组 | 内容 |
+|---|---|
+| Root 权限 | 状态文字（已授权 / 未授权）+ `su` 返回的身份串 + 「检测并申请授权」按钮 + 授权指引 |
+| 动作 | 「重启超级小爱」按钮（未授权时禁用）+ 说明「重启后能力桥会短暂不可达」 |
+| 目标 | 小爱包名 / 小爱版本（`InfoCard` 组） |
+| 本模块 | Rust 内核版本 / 配置服务连接状态 |
+
+**root 相关的硬约束**（这段代码能拿到 root，改之前先看 `RootShell` 的注释）：
+
+- 只执行**白名单内的固定命令**；外部只能传包名，且包名要过 `[A-Za-z0-9._]{3,120}` 正则，
+  绝不把任意字符串拼进 shell。
+- **一次动作只起一条 `su`**（杀进程 + 复核写在同一条命令里），避免连环弹授权框；
+  不保留常驻 root shell、不改系统分区、不动 root 管理器配置。
+- 只有 `su -c id` 返回 `uid=0` 才算授权成功；杀完用 `pidof` 复核，失败就如实上报。
+- 杀小爱会打断正在进行的语音会话 → **必须先 `AlertDialog` 确认**。
+- 设备未 root / 管理器隐藏了 `su` 时，界面要区分「没有 su」和「拒绝了授权」，
+  并给出具体的管理器名字与授权路径。
+
 ## 6. Pattern（官方没有组件，仅限这 5 个）
 
 Pattern ≠ 组件：它们只是官方原语的布局组合，**不引入任何新的视觉值**。
@@ -165,11 +191,24 @@ Pattern ≠ 组件：它们只是官方原语的布局组合，**不引入任何
 | 场景 | 组件 | 约定 |
 |---|---|---|
 | 操作成功/失败 | `SnackbarHost` | 不静默成功，也不弹 Toast |
-| 危险确认（整段替换、停用） | `AlertDialog` | 正文说明后果；替换用 `error` 色提示 |
+| 危险确认（整段替换、停用、**重启小爱**） | `AlertDialog` | 正文说明后果；替换用 `error` 色提示 |
 | 加载 | `LoadingIndicator` | 不用 `CircularProgressIndicator` |
 | 日志逐条 | `SegmentedListItem` + `ListItemDefaults.SegmentedGap` | 整页是 `LazyColumn`，一条一个分段行，不用分隔线 |
 | 无数据 | pattern 空态 | 说「为什么空、怎么才会出现」，不说「暂无数据」 |
 | 读失败 | 原文错误 + 下一步 | 不显示假数据 |
+
+### 7.1 动效与预测性返回
+
+**曲线一律取 `MaterialTheme.motionScheme`（`MaterialExpressiveTheme` 已配 `expressive()`），不手写 `tween`。**
+
+| 场景 | 做法 |
+|---|---|
+| 一级 ↔ 二级切换 | `AnimatedContent`：进页 `fadeIn(effectsSpec) + scaleIn(spatialSpec, 0.94)`，退页 `fadeOut + scaleOut(0.94)`。**spec 在组合期取一次**（`transitionSpec` 不是 `@Composable`，不能在里面读 `MaterialTheme`） |
+| 预测性返回 | `PredictiveBackHandler(enabled = detail != null)` + `progress.collect { ... }` 把进度写进 state；绘制用 `Modifier.graphicsLayer { translationX/alpha/scale }`，**只在 Draw 阶段读状态**。手势完成才 `detail = null`；取消（`CancellationException`）把进度归零 |
+| 预测性返回开关 | `AndroidManifest` 的 `<application android:enableOnBackInvokedCallback="true">`，否则系统仍然走旧返回、没有跟手动画 |
+| 进度初值 | **必须 0**（0=静止，1=完全退出）。写成 1 会让页面静止时也保持「半退出」（内容右移、发灰、右侧被裁）——踩过 |
+| 顶栏折叠 | `exitUntilCollapsedScrollBehavior`，见 §3 |
+| 底部导航切换 | `pagerState.animateScrollToPage`，动画由 Pager 自己负责 |
 
 ## 8. 数据从哪来
 

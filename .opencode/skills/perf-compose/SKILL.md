@@ -73,7 +73,7 @@ description: 本项目技术栈（Compose 1.12.2 / Material3 1.5.0 + Rust JNI �
   `key = seq`，时间戳在拉取时预格式化；`AssistChip` 换成官方 XS `Button`。
 - ✅ app 自己的 baseline profile 已接入：`:baselineprofile` 模块（`com.android.test`）+
   `benchmark` 变体，`app/src/main/baseline-prof.txt` 1.7 MB / 17196 条规则（其中本包 66 条）。
-  实测冷启动 `am start -W` 中位数 **171ms → 138ms（约 -19%）**，
+  实测冷启动 `am start -W` 中位数 **171ms → 138ms（约 -19%）**、进设置页 p95 **40 → 13ms**；
   跑法与踩坑见 `references/android.md` §2 与 `references/case-studies.md` 案例 7。
 
 **还剩**：
@@ -82,5 +82,6 @@ description: 本项目技术栈（Compose 1.12.2 / Material3 1.5.0 + Rust JNI �
    + keep 规则 + 真机验证，见 `references/android.md` §1。
 2. 三页常驻（`beyondViewportPageCount = 1`）是拿内存换流畅；页面更重时需重新评估 0 / 1 两档。
 3. 顶栏折叠 + `nestedScroll` 每帧有成本（去掉后 `p90 48→21ms`）；加更重的页面要重测。
-4. baseline profile 目前只能靠手动 `am instrument` 采集（Gradle 的
+4. baseline profile 只能靠手动 `am instrument` 采集（Gradle 的
    `:app:generateBaselineProfile` 在 AGP 9 下把变体错配成 `release`，跑不起来）。
+   **新增页面或改动导航路径后要重采一遍**——这次进设置页卡顿就是因为 profile 里没有这一页（案例 8）。
