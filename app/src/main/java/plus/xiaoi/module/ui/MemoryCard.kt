@@ -122,7 +122,7 @@ fun MemoryCard(
             SectionLabel(if (section.isBlank()) "编辑小节" else "编辑「$section」")
 
             SectionCard(
-                title = "编辑",
+                title = "写入记忆",
                 subtitle = "追加＝同段文字不重复写；替换＝整段覆盖，不可撤销",
             ) {
                 OutlinedTextField(

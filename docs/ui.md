@@ -102,10 +102,10 @@ foundations / components / patterns / expressive / checklist 五份参考。
 |---|---|
 | 顶栏 | `TopAppBar` + `displaySmall`（36sp）**左对齐大标题**；`pinnedScrollBehavior` 让滚动时换 `scrolledContainerColor` |
 | 底栏 | `ShortNavigationBar`（Expressive）：选中项有胶囊指示器 |
-| 卡片 | `surfaceContainer`；单卡（横幅/数字卡）28dp，行卡片按 `RowPos` 分段圆角；内边距 20/16dp |
-| 列表 | **一行一张卡 + 分段圆角**：首行顶边/末行底边 28dp，相接边 6dp，缝隙 2dp；卡外 `SectionLabel` |
+| 卡片 | 分组卡 `surfaceContainer` + `shapes.extraLarge`(28dp)，内边距 20dp，卡片之间 12dp |
+| 列表 | **官方 `SegmentedListItem`**：首/末行外侧 16dp、相接边 4dp、缝隙 2dp（`SegmentedGap`），行内边距沿用官方 16/10；卡外 `SectionLabel` |
 | 信息行 | **标题在上、值在下**：titleMedium(16, Medium) + bodyMedium(14, onSurfaceVariant) |
-| 功能行 | 24dp 图标 + 标题/说明 + 右箭头 + 开关；**开关左侧整行可点进二级页** |
+| 功能行 | 24dp 图标 + 标题/说明 + 右箭头 + 开关；`onClick` 给整行，开关自己消费点击 |
 | 提示 | `InfoBanner`：tonal 圆角横幅 + 前置图标，不用裸文字 |
 | 空态 | `EmptyState`：96dp 圆形底 + 40dp 图标 + headline + 说明 + 可选按钮 |
 | 加载 | `LoadingIndicator`（Expressive 形状变形），不用普通转圈 |

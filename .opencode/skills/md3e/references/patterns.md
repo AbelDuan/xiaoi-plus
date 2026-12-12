@@ -20,70 +20,70 @@ Scaffold(
 ```
 
 - 内容列左右 20dp，**不要**再给卡片额外 margin
-- 同一个卡组内部：`Column(spacedBy(2.dp))`，**2dp 缝隙**
+- 同一个卡组：`RowGroup { … }`（内部就是 `spacedBy(ListItemDefaults.SegmentedGap)`，2dp）
 - 卡组与卡组（含单卡）之间：12dp
 - 分组之间靠 `SectionLabel` 的上下内边距隔开，不再额外加 Spacer
 - 页面底部留 16dp
 
-## 2. 列表 = 分段圆角的行卡片
+## 2. 列表 = 官方 segmented list
 
-同一板块的行**各自是一张卡**，但**相接的边用小圆角、缝隙 2dp**，只有首行顶边与
-末行底边是大圆角——「一整块被切成几片」。
+同一板块的行是**一个个 `SegmentedListItem`**：相接边 4dp、缝隙 2dp，只有首行顶边与
+末行底边是 16dp——「一整块被切成几片」。
 
 ```
 个性化                       ← SectionLabel（卡外）
-┌──────────────────────┐  ← 28
+┌──────────────────────┐  ← 16
 │ 🎨  主题设置      ›   │
-│     更改应用主题       │  ← 6
+│     更改应用主题       │  ← 4
 └──────────────────────┘
-      ↕ 2dp
-┌──────────────────────┐  ← 6
+      ↕ 2dp（SegmentedGap）
+┌──────────────────────┐  ← 4
 │ 📦  安装器设置    ›   │
-│     更改安装器的全局设置 │  ← 6
+│     更改安装器的全局设置 │  ← 4
 └──────────────────────┘
 ```
 
-| 位置 | 上圆角（本项目） | 下圆角（本项目） | 官方值 |
-|---|---|---|---|
-| 首行 | 28 | 6 | 16 / 4 |
-| 中间 | 6 | 6 | 4 / 4 |
-| 末行 | 6 | 28 | 4 / 16 |
-| 单行 | 28 | 28 | 16 / 16 |
+| 位置 | 上圆角 | 下圆角 |
+|---|---|---|
+| 首行 | 16 | 4 |
+| 中间 | 4 | 4 |
+| 末行 | 4 | 16 |
+| 单行 | 16 | 16 |
 
-行内：20dp 横 / 16dp 竖内边距；图标 24dp；标题 `titleMedium`(16) + Medium；
+行内：官方 `ContentPadding`（16dp 横 / 10dp 竖）；图标 24dp；标题 `titleMedium`(16) + Medium；
 说明 `bodyMedium`(14) + `onSurfaceVariant`；尾部箭头或开关。
-（官方 `SegmentedListItem` 是 16/10 内边距、20dp 图标、`bodyLarge` 标题——数值差异属项目选型。）
 
-**不要**把多行合并成一张卡再用分割线；也**不要**每行都 28dp 圆角 + 8dp 缝隙
-（那样看起来互不相干，整块关系丢了）。
-
-> 官方等价实现：`SegmentedListItem(shapes = ListItemDefaults.segmentedShapes(index, count))`
-> + `Arrangement.spacedBy(ListItemDefaults.SegmentedGap)`（material3 1.5.0，stable）。
-> 官方组件还会在 pressed/selected 时做形状变形，手写 `RowPos` 不会。
+**不要**把多行合并成一张卡再用分割线；也**不要**手写 `RoundedCornerShape` 自己算圆角。
+圆角一律交给 `ListItemDefaults.segmentedShapes(index, count)`，缝隙交给 `SegmentedGap`，
+按压/选中时的形状变形也是组件自带的好处。
 ## 3. 带开关的功能行
 
 ```kotlin
 SwitchEntryCard(
+    index = 0,
+    count = 3,
     icon = Icons.Filled.Star,
     title = "第三方大模型",
     subtitle = "deepseek-chat · api.deepseek.com",
     checked = cfg.enabled,
     onCheckedChange = { /* 只切开关 */ },
-    onOpen = { /* 开关左侧整行 → 二级页 */ },
+    onOpen = { /* 其余整行 → 二级页 */ },
 )
 ```
 
 一行同时承担开关与入口。**不要**拆成两行（开关一行、入口一行）。
+实现上把 `Switch` 放进 `trailingContent`、`onClick` 给整行——`Switch` 自带点击处理，
+点开关不会冒泡成跳转。
 
 ## 4. 信息行（标题在上，值在下）
 
 ```kotlin
-InfoCard(pos = rowPos(0, 2), title = "能力桥端口", value = "8771")
+InfoCard(index = 0, count = 2, title = "能力桥端口", value = "8771")
 ```
 
 - 标题 `titleMedium`(16) + Medium
 - 值 `bodyMedium`(14) + `onSurfaceVariant`
-- 信息行也是行卡片，所以**必须传 `RowPos`**，不然圆角不对
+- 信息行也是 `SegmentedListItem`，所以**必须传 `index` / `count`**，不然圆角不对
 - 值可能很长（模型名、包名），**必须允许换行**，所以不能做成左右分栏
 
 ## 5. 状态横幅
@@ -128,7 +128,7 @@ InfoCard(pos = rowPos(0, 2), title = "能力桥端口", value = "8771")
 
 | ✅ Do | ❌ Don't |
 |---|---|
-| 一行一张卡 + 分段圆角（首尾 28 / 相接 6 / 缝隙 2dp） | 一张卡塞多行 + 分割线；或每行 28dp 圆角 + 8dp 缝隙 |
+| 一行一个 `SegmentedListItem` + `SegmentedGap`（16/4/2dp） | 一张卡塞多行 + 分割线；或手写圆角自己算 |
 | 行标题 `titleMedium`(16) + Medium | 行标题 `titleLarge`(22)（行高被撑到 90+，说明被挤掉） |
 | 标题在上、值在下 | 左标签右数值（长值会挤爆） |
 | 用 `surfaceContainer` 分层 | 纯黑/纯白卡片 |
@@ -137,5 +137,4 @@ InfoCard(pos = rowPos(0, 2), title = "能力桥端口", value = "8771")
 | 开关 + 行点击并存 | 开关和入口拆成两行 |
 | 图标统一 24dp | 18/20/22dp 混用 |
 | 间距落在 M3 spacing scale（2/4/6/8/10/12/16…） | 随手 14dp、18dp 这种不在 scale 上的值 |
-| 说明差异时写「本项目取值」 | 声称 28/6 是 Google 规范值（官方是 16/4） |
-| 关键路径用官方组件（`SegmentedListItem`） | 手写一遍还宣称「和官方一样」 |
+| 关键路径用官方组件（`SegmentedListItem`） | 手写一遍圆角再宣称「和官方一样」 |

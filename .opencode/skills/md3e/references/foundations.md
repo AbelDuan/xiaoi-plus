@@ -141,7 +141,7 @@ label 用 Bold）。Compose 1.5.0 的 `Typography` 已有全部 15 个：
 |---|---|
 | 页面左右边距 | **20dp**（项目对齐参考稿取的值，不是官方下限） |
 | 卡片内边距 | 16–20dp（本项目分组卡 20dp） |
-| 列表行内边距 | **20dp 横 / 16dp 竖**（官方 expressive list 是 16/10，见 components.md） |
+| 列表行内边距 | **16dp 横 / 10dp 竖**（官方 `ListItemDefaults.ContentPadding`） |
 | 行内图标与文字之间 | 16dp |
 | 同一卡组内缝隙 | **2dp**（与官方 `SegmentedGap` 一致） |
 | 卡组 / 单卡之间 | 12dp（官方要求卡片之间 ≤8dp，本项目取 12dp 属自定义） |

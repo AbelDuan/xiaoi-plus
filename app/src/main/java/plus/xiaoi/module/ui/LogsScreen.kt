@@ -93,12 +93,12 @@ fun LogsScreen(
 
         SectionLabel("刷新与清理")
         SectionCard(
-            title = "自动刷新每 3 秒一次",
-            subtitle = "离开本页自动停止，不占小爱的资源",
+            title = "自动刷新与手动刷新",
+            subtitle = "自动每 3 秒拉一次；离开本页自动停止，不占小爱的资源",
         ) {
             SwitchRow(
                 headline = "自动刷新",
-                supporting = "蹲一次重启，看安装与注入是否真的生效",
+                supporting = "关掉后只在你点「刷新」时更新",
                 checked = auto,
                 onCheckedChange = { auto = it },
             )

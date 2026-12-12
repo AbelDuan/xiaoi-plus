@@ -42,9 +42,9 @@ and design tactics**」，官方给出的量级是 **14 个新增/更新组件**
 所以官方讲的是**同一套 expressive list 里的两个 style**，不是「经典 M3 = 分割线、Expressive = 分段圆角」。
 baseline list 也确实有「不加 divider、靠间距分组」的写法。
 
-### 官方的 segmented 数值（我们没照抄）
+### 官方的 segmented 数值（本项目已采用）
 
-| 项 | 官方 |
+| 项 | 官方 = 本项目 |
 |---|---|
 | 缝隙 | 2dp（`ListItemDefaults.SegmentedGap`） |
 | 首/末行外侧圆角 | **16dp** |
@@ -52,24 +52,22 @@ baseline list 也确实有「不加 divider、靠间距分组」的写法。
 | 选中态 | **16dp** |
 | 交互 | pressed/focused/dragged/selected 变形到 16dp，hovered 12dp |
 
-### 本项目的数值（自定义）
+本项目**只覆盖两项**：行底色用 `surfaceContainer`（官方 `surface` 会和页面糊成一片）、
+行标题用 `titleMedium`（官方 `bodyLarge` 层级不够）。几何一个数都没改。
 
-**28dp / 6dp / 2dp**。结构借了官方 segmented list 的思路，**数值是本项目选的**，
-对齐的是 HyperOS / InstallerX 这类系统设置页更圆润的观感。
+> 历史：曾经按 28/6dp 手搓过一版（对齐 HyperOS 观感），后来发现官方 1.5.0 有 stable 的
+> `SegmentedListItem`，已经整批换掉。**别再手写圆角**——那版丢掉了按压/选中的形状变形。
 
-> **对外表述纪律**：可以说「按 M3 Expressive 的 segmented list 结构」，**不能说**
-> 「Google 规定行卡片首尾 28dp」。原句「这不是审美偏好，是规范给出的两套不同做法」已删除。
-
-### 想严格贴规范时
-
-直接换成官方组件，一行圆角都不用算：
+### 用法
 
 ```kotlin
-Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+RowGroup {                                   // spacedBy(ListItemDefaults.SegmentedGap)
     items.forEachIndexed { i, item ->
         SegmentedListItem(
+            onClick = { … },
             shapes = ListItemDefaults.segmentedShapes(index = i, count = items.size),
-            /* … */
+            content = { Text(item.title) },  // 标题槽位叫 content
+            supportingContent = { Text(item.subtitle) },
         )
     }
 }
@@ -84,7 +82,7 @@ Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
 | `MaterialExpressiveTheme` | **stable**（1.5.0 已 graduate） | 本项目在用；`@OptIn` 已冗余，不报错 |
 | `MotionScheme.expressive()` | **stable** | 本项目在用；`LocalMotionScheme` 已弃用，用 `MaterialTheme.motionScheme` |
 | `ShortNavigationBar` / `ShortNavigationBarItem` | **stable** | 本项目在用；`@OptIn` 冗余 |
-| `SegmentedListItem` + `ListItemDefaults.segmentedShapes()` / `SegmentedGap` | **stable**（1.5.0 新增） | 官方「分段圆角行」实现，本项目未用（自己写了 `RowPos`） |
+| `SegmentedListItem` + `ListItemDefaults.segmentedShapes()` / `SegmentedGap` | **stable**（1.5.0 新增） | 本项目在用（`Common.kt` 的 `RowGroup` / `SegmentedRow` 就包着它） |
 | `ButtonGroup` / `SplitButton` | **stable** | 未用（本项目没有并列动作） |
 | `FloatingToolbar` / `HorizontalFloatingToolbar` | **stable** | 未用（设置页不适合） |
 | `ToggleButton` 家族 | **stable** | 未用 |
@@ -100,7 +98,8 @@ Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
 ## 用 Expressive 时的红线
 
 - 动效可以弹，但**用户触发的转场别超过 600ms**（600–1000ms 只留给 ambient 动效）。
-- 圆角可以大，但**同一页只用一个量级**：卡片 28dp 就一路 28dp，别再混 20/24。
+- 圆角可以大，但**同一页只用两套角色**：分组卡 28dp（`extraLarge`）、行卡片 16/4dp（segmented）。
+  别再混第三种量级。
 - 颜色可以鲜，但**语义不能变**：error 永远是 error，别为了好看把告警涂成主色。
 - 形状变形只用于加载/状态切换/按压反馈，**不要给静态内容加呼吸动画**。
 
@@ -109,7 +108,7 @@ Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
 系统应用的观感来自三件事，而不是某个特效：
 
 1. **分组**：卡外小标题 + 一组行容器（分段圆角、缝隙 2dp），板块之间靠留白隔开
-2. **留白**：行内边距 20dp 横 / 16dp 竖、卡片内边距 20dp、页面左右 20dp
+2. **留白**：行内边距 16dp 横 / 10dp 竖（官方 `ContentPadding`）、卡片内边距 20dp、页面左右 20dp
 3. **层级**：页标题 36sp、行标题 16sp、说明 14sp 次要色
 
 Expressive 只是让这些在动效与圆角上更「软」一点。**先把这三件事做对，再谈动效。**

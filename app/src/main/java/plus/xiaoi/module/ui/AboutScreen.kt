@@ -85,16 +85,17 @@ fun AboutScreen(
         if (prefs == null) ServiceMissingCard()
 
         SectionLabel("版本")
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            InfoCard(RowPos.First, "APK 版本", apkVersion)
+        RowGroup {
+            InfoCard(0, 5, "APK 版本", apkVersion)
             InfoCard(
-                RowPos.Middle,
+                1,
+                5,
                 "Rust 内核",
                 NativeCore.version().ifEmpty { "未加载（${NativeCore.loadError()}）" },
             )
-            InfoCard(RowPos.Middle, "能力桥端口", "${Contract.BRIDGE_PORT}")
-            InfoCard(RowPos.Middle, "写 relay 端口", "${Contract.RELAY_PORT}")
-            InfoCard(RowPos.Last, "MCP 协议", Contract.MCP_PROTOCOL)
+            InfoCard(2, 5, "能力桥端口", "${Contract.BRIDGE_PORT}")
+            InfoCard(3, 5, "写 relay 端口", "${Contract.RELAY_PORT}")
+            InfoCard(4, 5, "MCP 协议", Contract.MCP_PROTOCOL)
         }
 
         SectionLabel("已适配的小爱版本")
@@ -139,16 +140,18 @@ fun AboutScreen(
         }
 
         SectionLabel("数据")
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        RowGroup {
             EntryCard(
-                pos = RowPos.First,
+                index = 0,
+                count = 2,
                 icon = Icons.Filled.List,
                 title = "日志",
                 subtitle = "模块运行日志（进程内环形缓冲，最多 300 条）",
                 onClick = { onOpenDetail(Detail.Logs) },
             )
             EntryCard(
-                pos = RowPos.Last,
+                index = 1,
+                count = 2,
                 icon = Icons.Filled.Share,
                 title = "导出数据",
                 subtitle = "记忆 + 工具清单 + 能力状态（Markdown）",
@@ -167,9 +170,9 @@ fun AboutScreen(
         }
 
         SectionLabel("作者与许可")
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            InfoCard(RowPos.First, "作者", "轩辕落雪")
-            InfoCard(RowPos.Last, "项目", "github.com/xuanyuanluoxue/xiaoi-plus")
+        RowGroup {
+            InfoCard(0, 2, "作者", "轩辕落雪")
+            InfoCard(1, 2, "项目", "github.com/xuanyuanluoxue/xiaoi-plus")
         }
         Card(
             modifier = Modifier.fillMaxWidth(),

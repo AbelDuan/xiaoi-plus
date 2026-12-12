@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,8 +19,10 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -36,8 +39,10 @@ import androidx.compose.ui.unit.dp
 /**
  * 界面通用积木，严格按 Material 3 的形态走：
  *
- * - 卡片圆角用 `extraLarge`（28dp），卡片内边距 20dp、行间距 20dp
- * - 信息行是「图标 + 标题 + 值」，不是左标签右数值的表格
+ * - 分组卡用 `extraLarge`（28dp）、内边距 20dp；卡片之间 12dp
+ * - 列表行用官方 `SegmentedListItem`（`segmentedShapes` + `SegmentedGap`），
+ *   不再手写圆角；底色仍用 `surfaceContainer` 以便和页面分开
+ * - 信息行是「标题 + 值」上下排，不是左标签右数值的表格
  * - 提示用带图标的圆角横幅（tonal 底），不用纯文本
  * - 空态是「大圆 + 图标 + 标题 + 说明」，整块居中
  */
@@ -95,10 +100,12 @@ fun SectionCard(
 enum class CardTone { Neutral, Warn, Ok }
 
 /**
- * 带开关的一行。
+ * 带开关的一行（放在 `SectionCard` 内部用，不是列表行）。
  *
- * M3 的 `ListItem` 默认给不透明 `surface` 底色，放进卡片会画出一块突兀的深色方块
- * （实测），这里统一改透明。
+ * 两个坑都在这里处理：
+ * 1. `ListItem` 默认给不透明 `surface` 底色，放进卡片会画出一块突兀的深色方块 —— 改透明；
+ * 2. `ListItem` 自带 `ContentPadding`（左右 16dp），会和卡片的 20dp 内边距叠成 36dp，
+ *    文字比卡片标题缩进一截 —— 左右清零，只留上下。
  */
 @Composable
 fun SwitchRow(
@@ -109,8 +116,12 @@ fun SwitchRow(
     enabled: Boolean = true,
 ) {
     ListItem(
-        headlineContent = {
-            Text(headline, style = MaterialTheme.typography.bodyLarge)
+        content = {
+            Text(
+                headline,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
+            )
         },
         supportingContent = {
             Text(supporting, style = MaterialTheme.typography.bodyMedium)
@@ -123,6 +134,7 @@ fun SwitchRow(
             headlineColor = MaterialTheme.colorScheme.onSurface,
             supportingColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
+        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
     )
 }
 
@@ -328,50 +340,98 @@ fun SettingsEntry(
     )
 }
 
-// ----------------------------------------------------------------- 行卡片（分段圆角）
+// ------------------------------------------------------- 行（官方 segmented list）
 //
-// 同一板块的行仍是**独立的卡**，但相接的两条边用小圆角、缝隙 2dp；
-// 只有板块首行的顶边与末行的底边是大圆角。视觉上是「一整块被切成几片」。
+// 用 material3 1.5.0 的 `SegmentedListItem`，不再手写圆角：
 //
-//      ┌──────────────┐  ← 28
-//      │ 首行          │
-//      └──────────────┘  ← 6
-//        ↕ 2dp
-//      ┌──────────────┐  ← 6
-//      │ 中间行        │
-//      └──────────────┘  ← 6
-//        ↕ 2dp
-//      ┌──────────────┐  ← 6
-//      │ 末行          │
-//      └──────────────┘  ← 28
+// - 形状交给 `ListItemDefaults.segmentedShapes(index, count)`：首/末行外侧 16dp、
+//   中间行 4dp，按压/选中时还会自己变形（这些都由官方 token 决定）
+// - 行间缝隙用 `ListItemDefaults.SegmentedGap`（2dp）
+//
+// 早先我们按 28/6dp 手搓过一版，那是 HyperOS 那类系统设置页的观感，**不是 Google 的值**
+// （官方就是 16/4）。既然官方有 stable 组件，就别自己维护一套几何。
 
-/** 行在板块中的位置，决定上下圆角。 */
-enum class RowPos { Only, First, Middle, Last }
+/** 行组容器：行间缝隙取官方 `SegmentedGap`（2dp）。 */
+@Composable
+fun RowGroup(content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        content()
+    }
+}
 
-private val ROW_RADIUS_LARGE = 28.dp
-private val ROW_RADIUS_SMALL = 6.dp
+/**
+ * 行底色仍用 `surfaceContainer`（官方默认是 `surface`，会和页面糊成一片，
+ * 2dp 缝隙就看不出来了）。颜色以外的几何全部走官方。
+ */
+@Composable
+private fun rowColors(): ListItemColors = ListItemDefaults.segmentedColors(
+    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    contentColor = MaterialTheme.colorScheme.onSurface,
+    supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    leadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    trailingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+)
 
-private fun shapeFor(pos: RowPos): androidx.compose.ui.graphics.Shape {
-    val big = ROW_RADIUS_LARGE
-    val small = ROW_RADIUS_SMALL
-    return when (pos) {
-        RowPos.Only -> androidx.compose.foundation.shape.RoundedCornerShape(big)
-        RowPos.First -> androidx.compose.foundation.shape.RoundedCornerShape(
-            topStart = big, topEnd = big, bottomStart = small, bottomEnd = small,
+/** 所有行卡片的统一外壳。 */
+@Composable
+private fun SegmentedRow(
+    index: Int,
+    count: Int,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    headline: @Composable () -> Unit,
+    supporting: (@Composable () -> Unit)? = null,
+) {
+    val shapes = ListItemDefaults.segmentedShapes(index = index, count = count)
+    val colors = rowColors()
+    if (onClick != null) {
+        SegmentedListItem(
+            onClick = onClick,
+            shapes = shapes,
+            modifier = modifier,
+            leadingContent = leading,
+            trailingContent = trailing,
+            supportingContent = supporting,
+            colors = colors,
+            content = headline,
         )
-        RowPos.Middle -> androidx.compose.foundation.shape.RoundedCornerShape(small)
-        RowPos.Last -> androidx.compose.foundation.shape.RoundedCornerShape(
-            topStart = small, topEnd = small, bottomStart = big, bottomEnd = big,
+    } else {
+        SegmentedListItem(
+            shapes = shapes,
+            modifier = modifier,
+            leadingContent = leading,
+            trailingContent = trailing,
+            supportingContent = supporting,
+            colors = colors,
+            content = headline,
         )
     }
 }
 
-/** 按索引算位置。 */
-fun rowPos(index: Int, count: Int): RowPos = when {
-    count <= 1 -> RowPos.Only
-    index == 0 -> RowPos.First
-    index == count - 1 -> RowPos.Last
-    else -> RowPos.Middle
+@Composable
+private fun RowIcon(icon: ImageVector) {
+    Icon(
+        icon,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(24.dp),
+    )
+}
+
+@Composable
+private fun RowTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+}
+
+@Composable
+private fun RowSupporting(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** 卡外的分组小标题。 */
@@ -385,88 +445,55 @@ fun SectionLabel(text: String) {
     )
 }
 
-/** 行卡片的统一外壳（分段圆角）。 */
+/** 信息行：标题在上、值在下（长值要能换行，所以不做左右分栏）。 */
 @Composable
-private fun RowCardShell(
-    pos: RowPos,
-    modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null,
-    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
-) {
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-        shape = shapeFor(pos),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            content = content,
-        )
-    }
+fun InfoCard(index: Int, count: Int, title: String, value: String) {
+    SegmentedRow(
+        index = index,
+        count = count,
+        headline = { RowTitle(title) },
+        supporting = { RowSupporting(value) },
+    )
 }
 
-/** 标题 + 说明的竖排文字块。 */
-@Composable
-private fun androidx.compose.foundation.layout.RowScope.RowText(title: String, subtitle: String) {
-    Column(
-        modifier = Modifier.weight(1f),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(
-            title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Medium,
-        )
-        Text(
-            subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/** 可点进行详情的行卡片。 */
+/** 可点进行详情的行。 */
 @Composable
 fun EntryCard(
-    pos: RowPos,
+    index: Int,
+    count: Int,
     icon: ImageVector?,
     title: String,
     subtitle: String,
     onClick: () -> Unit,
 ) {
-    RowCardShell(pos = pos, onClick = onClick) {
-        if (icon != null) {
+    SegmentedRow(
+        index = index,
+        count = count,
+        onClick = onClick,
+        leading = if (icon != null) { { RowIcon(icon) } } else null,
+        trailing = {
             Icon(
-                icon,
+                Icons.Filled.KeyboardArrowRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(24.dp),
             )
-        }
-        RowText(title, subtitle)
-        Icon(
-            Icons.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(24.dp),
-        )
-    }
+        },
+        headline = { RowTitle(title) },
+        supporting = { RowSupporting(subtitle) },
+    )
 }
 
 /**
- * 带开关的行卡片：**右侧开关管开关，开关左侧整行点进二级页**。
+ * 带开关的行：**开关自己消费点击，其余整行点进二级页**。
  *
- * 外壳不整体可点（否则点开关也会触发跳转）；左侧文字块单独 clickable。
+ * 官方 `SegmentedListItem` 的 `onClick` 加在整行上；`Switch` 内建自己的点击处理，
+ * 点开关不会冒泡成跳转，所以这里不需要以前那种「左半区单独 clickable」的写法。
  */
 @Composable
 fun SwitchEntryCard(
-    pos: RowPos,
+    index: Int,
+    count: Int,
     icon: ImageVector?,
     title: String,
     subtitle: String,
@@ -474,63 +501,17 @@ fun SwitchEntryCard(
     onCheckedChange: (Boolean) -> Unit,
     onOpen: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = shapeFor(pos),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable(onClick = onOpen)
-                    .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                if (icon != null) {
-                    Icon(
-                        icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-                RowText(title, subtitle)
-            }
-            Switch(
-                checked = checked,
-                onCheckedChange = onCheckedChange,
-                modifier = Modifier.padding(end = 20.dp),
-            )
-        }
-    }
+    SegmentedRow(
+        index = index,
+        count = count,
+        onClick = onOpen,
+        leading = if (icon != null) { { RowIcon(icon) } } else null,
+        trailing = { Switch(checked = checked, onCheckedChange = onCheckedChange) },
+        headline = { RowTitle(title) },
+        supporting = { RowSupporting(subtitle) },
+    )
 }
 
-/** 信息行卡片：标题在上、值在下（长值要能换行）。 */
-@Composable
-fun InfoCard(pos: RowPos, title: String, value: String) {
-    RowCardShell(pos = pos) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-            )
-            Text(
-                value,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
 /**
  * 配置服务未连接时的说明卡。
  *

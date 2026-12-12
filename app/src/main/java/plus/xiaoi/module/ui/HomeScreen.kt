@@ -124,7 +124,7 @@ private fun ReadySections(s: BridgeRepo.Snapshot, onOpenEnhance: () -> Unit) {
     }
 
     val cfg = s.config
-    RowGroup {
+    InfoGroup {
         listOf(
             "能力桥端口" to "${s.port}",
             "Rust 内核" to s.coreVersion.ifEmpty { "?" },
@@ -133,7 +133,7 @@ private fun ReadySections(s: BridgeRepo.Snapshot, onOpenEnhance: () -> Unit) {
         )
     }
 
-    RowGroup {
+    InfoGroup {
         listOf(
             "启用重定向" to if (cfg?.get("enabled") == true) "是" else "否",
             "端点" to (cfg?.get("endpointHost") as? String).orEmpty().ifEmpty { "（未填）" },
@@ -146,7 +146,7 @@ private fun ReadySections(s: BridgeRepo.Snapshot, onOpenEnhance: () -> Unit) {
 
     val prompt = s.prompt
     val ph = (prompt?.get("placeholders") as? List<*>)?.joinToString(" ") { it.toString() }
-    RowGroup {
+    InfoGroup {
         listOf(
             "提示词长度" to "${prompt?.get("chars")} / ${prompt?.get("maxChars")}",
             "注入出口" to "${prompt?.get("exitsInstalled")} 处已挂上",
@@ -184,14 +184,14 @@ private fun ReadySections(s: BridgeRepo.Snapshot, onOpenEnhance: () -> Unit) {
     }
 }
 
-/** 一个板块：小标题 + 分段圆角的行卡片组（行间 2dp）。 */
+/** 一个板块：小标题 + 分段圆角的行组（行间取官方 SegmentedGap）。 */
 @Composable
-private fun RowGroup(rows: () -> List<Pair<String, String>>) {
+private fun InfoGroup(rows: () -> List<Pair<String, String>>) {
     val list = rows()
     if (list.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    RowGroup {
         list.forEachIndexed { i, (title, value) ->
-            InfoCard(rowPos(i, list.size), title, value)
+            InfoCard(i, list.size, title, value)
         }
     }
 }

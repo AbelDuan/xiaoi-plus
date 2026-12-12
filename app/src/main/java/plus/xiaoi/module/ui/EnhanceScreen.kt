@@ -81,54 +81,57 @@ fun EnhanceScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         SectionLabel("增强项")
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        SwitchEntryCard(
-            pos = RowPos.First,
-            icon = Icons.Filled.Star,
-            title = "第三方大模型",
-            subtitle = if (cfg.model.isBlank()) "未配置 · 点此填端点与模型"
-            else "${cfg.model} · ${hostOf(cfg.baseUrl)}",
-            checked = cfg.enabled,
-            onCheckedChange = { on ->
-                if (on && (cfg.baseUrl.isBlank() || cfg.model.isBlank() || cfg.apiKey.isBlank())) {
-                    onMessage("参数没填完，先进详情页补齐")
-                } else {
-                    writeFlag(prefs, ModelPreferences.ENABLED, on)
-                    onMessage(if (on) "已开启，重启小爱生效" else "已关闭，回到官方模型")
-                }
-            },
-            onOpen = { onOpen(Detail.Model) },
-        )
-            EntryCard(
-                pos = RowPos.Middle,
-                icon = Icons.Filled.List,
-            title = "记忆",
-            subtitle = memorySummary,
-            onClick = { onOpen(Detail.Memory) },
-        )
+        RowGroup {
             SwitchEntryCard(
-                pos = RowPos.Last,
+                index = 0,
+                count = 3,
+                icon = Icons.Filled.Star,
+                title = "第三方大模型",
+                subtitle = if (cfg.model.isBlank()) "未配置 · 点此填端点与模型"
+                else "${cfg.model} · ${hostOf(cfg.baseUrl)}",
+                checked = cfg.enabled,
+                onCheckedChange = { on ->
+                    if (on && (cfg.baseUrl.isBlank() || cfg.model.isBlank() || cfg.apiKey.isBlank())) {
+                        onMessage("参数没填完，先进详情页补齐")
+                    } else {
+                        writeFlag(prefs, ModelPreferences.ENABLED, on)
+                        onMessage(if (on) "已开启，重启小爱生效" else "已关闭，回到官方模型")
+                    }
+                },
+                onOpen = { onOpen(Detail.Model) },
+            )
+            EntryCard(
+                index = 1,
+                count = 3,
+                icon = Icons.Filled.List,
+                title = "记忆",
+                subtitle = memorySummary,
+                onClick = { onOpen(Detail.Memory) },
+            )
+            SwitchEntryCard(
+                index = 2,
+                count = 3,
                 icon = Icons.Filled.Settings,
-            title = "MCP（能力桥）",
-            subtitle = bridgeSummary,
-            checked = bridgeEnabled,
-            onCheckedChange = { on ->
-                bridgeEnabled = on
-                if (on && token.isBlank()) {
-                    writeString(prefs, ModelPreferences.TOKEN, newToken())
-                }
-                writeFlag(prefs, ModelPreferences.BRIDGE, on)
-                onMessage(if (on) "已启用，重启小爱生效" else "已关闭")
-            },
-            onOpen = { onOpen(Detail.Mcp) },
-        )
-
+                title = "MCP（能力桥）",
+                subtitle = bridgeSummary,
+                checked = bridgeEnabled,
+                onCheckedChange = { on ->
+                    bridgeEnabled = on
+                    if (on && token.isBlank()) {
+                        writeString(prefs, ModelPreferences.TOKEN, newToken())
+                    }
+                    writeFlag(prefs, ModelPreferences.BRIDGE, on)
+                    onMessage(if (on) "已启用，重启小爱生效" else "已关闭")
+                },
+                onOpen = { onOpen(Detail.Mcp) },
+            )
         }
+
         SectionLabel("规划中")
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            InfoCard(RowPos.First, "Skill", "把常用指令打包成可复用技能；缺编排与存储")
-            InfoCard(RowPos.Middle, "更多 Agent 能力", "代问小爱、多轮 session、待办卡片；需绑小爱 CLI 通道")
-            InfoCard(RowPos.Last, "设备动作", "通知、打开应用、超级岛；需先补幂等键与确认令牌")
+        RowGroup {
+            InfoCard(0, 3, "Skill", "把常用指令打包成可复用技能；缺编排与存储")
+            InfoCard(1, 3, "更多 Agent 能力", "代问小爱、多轮 session、待办卡片；需绑小爱 CLI 通道")
+            InfoCard(2, 3, "设备动作", "通知、打开应用、超级岛；需先补幂等键与确认令牌")
         }
     }
 }

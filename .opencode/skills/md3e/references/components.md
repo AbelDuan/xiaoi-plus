@@ -74,25 +74,30 @@ ShortNavigationBar {
 本项目：分组卡 `shapes.extraLarge`(28dp) + `surfaceContainer` 底色、卡组之间 12dp、内边距 20dp
 —— 属**【自定义】**（对齐 HyperOS / InstallerX 观感），不是官方值。
 
-## 行卡片（分段圆角）
+## 行卡片（官方 segmented list）
 
-**官方有等价组件，而且 1.5.0 已 stable：**
+本项目**直接用官方组件**，不再手写圆角：
 
 ```kotlin
-// 官方写法：形状交给 segmentedShapes，缝隙交给 SegmentedGap
-Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+RowGroup {                                  // Column(spacedBy(ListItemDefaults.SegmentedGap))
     items.forEachIndexed { i, item ->
         SegmentedListItem(
-            shapes = ListItemDefaults.segmentedShapes(index = i, count = items.size),
             onClick = { … },
-            leadingContent = { Icon(item.icon, null) },
-            headlineContent = { Text(item.title) },
+            shapes = ListItemDefaults.segmentedShapes(index = i, count = items.size),
+            leadingContent = { Icon(item.icon, contentDescription = null) },
+            trailingContent = { Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null) },
             supportingContent = { Text(item.subtitle) },
-            trailingContent = { Icon(Icons.Filled.KeyboardArrowRight, null) },
+            content = { Text(item.title) },   // ← 1.5.0 的标题槽位叫 content，不是 headlineContent
         )
     }
 }
 ```
+
+⚠️ 1.5.0 的 `SegmentedListItem` 签名是
+`(shapes, modifier, enabled, leadingContent, trailingContent, overlineContent, supportingContent,
+verticalAlignment, colors, elevation, contentPadding, content)`；
+另有 `(onClick, shapes, …)` / `(selected, onClick, shapes, …)` / `(checked, onCheckedChange, shapes, …)`
+三个交互重载。**标题是最后一个 `content` 参数**，写成 `headlineContent` 会编译不过。
 
 **官方默认值（`androidx` token 源码）**：
 
@@ -100,7 +105,7 @@ Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
 |---|---|
 | 缝隙 | `ListItemDefaults.SegmentedGap` = **2dp** |
 | 首/末行外侧圆角 | `ListTokens.ContainerShape` = `CornerLarge` = **16dp** |
-| 中间行圆角 | `ListItemDefaults.ItemContainerExpressiveShape` = `CornerExtraSmall` = **4dp** |
+| 中间行圆角 | `ItemContainerExpressiveShape` = `CornerExtraSmall` = **4dp** |
 | 选中态圆角 | `CornerLarge` = **16dp** |
 | 交互时形状变形 | pressed/focused/dragged/selected → 16dp，hovered → 12dp |
 | 行内边距 | 上下各 **10dp**（`ItemTopSpace`/`ItemBottomSpace` = space125）、左右各 16dp |
@@ -108,26 +113,18 @@ Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
 | 列表图标 | expressive 变体 **20dp**（经典 24dp） |
 | 图标颜色 | `onSurfaceVariant` |
 | 标题 / 说明 | `bodyLarge` / `bodyMedium`（`ItemLabelTextFont` / `ItemSupportingTextFont`） |
+| 底色 | `surface`（`ItemSegmentedContainerColor`） |
 
-**本项目取值（【自定义】）**：
+**本项目只覆盖两项（【自定义】）**：
 
-| 位置 | 上圆角 | 下圆角 |
+| 项 | 本项目 | 为什么 |
 |---|---|---|
-| 首行 | 28 | 6 |
-| 中间 | 6 | 6 |
-| 末行 | 6 | 28 |
-| 单行 | 28 | 28 |
+| 底色 | `surfaceContainer` | 官方 `surface` 与页面同色，2dp 缝隙会完全看不出来 |
+| 行标题 | `titleMedium` + Medium | 官方 `bodyLarge` 是 400 字重，两行信息的层级不够 |
 
-缝隙 2dp（与官方一致）、内边距 20dp 横 / 16dp 竖、图标 24dp、标题 `titleMedium`(16) + Medium、
-说明 `bodyMedium`(14) + `onSurfaceVariant`、底色 `surfaceContainer`。
+其余全部用官方默认：16/4/2dp 几何、16/10 内边距、按压/选中的形状变形。
 
-**为什么要说明这一点**：官方是 16/4、我们是 28/6。两者都成立，但**只有「结构」是规范的，
-「数值」是本项目选型**。任何人拿这份 skill 去对外说「Google 规定行卡片首尾 28dp」都是错的。
-
-**代价**：手写 `RowPos` + `RoundedCornerShape` 不会像官方组件那样在 pressed/selected 时做形状变形。
-如果哪天要对齐官方，直接换 `SegmentedListItem` 即可，不用改业务代码。
-
-> `ListItem` 默认给不透明 `surface` 底色（`ListTokens.ItemContainerColor = Surface`），
+> `ListItem`（非 segmented）默认给不透明 `surface` 底色（`ListTokens.ItemContainerColor = Surface`），
 > 放进自定义卡片会画出深色方块；`SegmentedListItem` 自己带容器，没有这个问题。
 
 ## Switch
