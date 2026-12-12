@@ -119,6 +119,35 @@ HorizontalPager(
 <https://developer.android.com/develop/ui/compose/layouts/pager>。
 实测效果：`p95 125ms → 44ms`，是本仓库**单条收益最大的改动**。
 
+## 6b. `settledPage` / `currentPage` / `targetPage`：这是**时机**问题，不只是性能问题
+
+三个状态说的不是一件事，选错的表现是「UI 慢半拍」，而不是掉帧：
+
+| 状态 | 什么时候变 | 适合谁 |
+|---|---|---|
+| `settledPage` | 动画**停稳**在目标页之后 | 只在「确知已经落定」时才该发生的事：重置折叠高度、埋点上报 |
+| `currentPage` | 越过一半的那一刻（拖拽中也会变） | 底栏选中态、需要跟手指同步的指示 |
+| `targetPage` | 点按/滑动**决定去哪页**那一帧（点按是立刻） | 顶栏标题、面包屑这类「跟着用户意图走」的文案 |
+
+本项目踩过两头：
+
+- 顶栏标题原来读 `settledPage`（怕 `currentPage` 在拖拽中段变、顶栏要重排两种字号）。
+  结果是**点底栏切页时标题晚 300–400ms 才换**，用户直接反馈「标题延迟一小段时间才更新」。
+- 改成 `targetPage` 后：`input tap` 后 150ms 截屏，标题已经是目标页
+  （`settledPage` 时此刻还是旧标题）；同时 release 实测没有变差——点底栏切页
+  `p50 5 / p90 6 / p95 7ms`、janky 0.10%、missed vsync 0；快速甩页 `p90 5 / p95 6ms`、
+  janky 0.00%。**中段重排两种字号的代价远小于「慢半拍」的体感代价。**
+
+用法（读数写在 `title` 的 lambda 里，不进 Scaffold 的重组作用域）：
+
+```kotlin
+val titlePage = pagerState.targetPage.coerceIn(0, pages.lastIndex)
+MediumFlexibleTopAppBar(title = { Text(pages[titlePage].label) }, ...)
+```
+
+`coerceIn` 是防御：`targetPage` 在极端时序下不该越界，但下标越界会直接崩，便宜就别省。
+
+
 ## 7. 折叠顶栏 + `nestedScroll` 的每帧成本
 
 `MediumFlexibleTopAppBar` + `exitUntilCollapsedScrollBehavior` 在滚动时每帧改

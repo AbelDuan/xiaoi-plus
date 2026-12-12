@@ -190,11 +190,14 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
                 // 官方大标题模式：标题字号由组件自己按 expanded/collapsed 切换，
                 // 不要再往 64dp 的单行顶栏里塞 displaySmall（旧写法溢出了规范）。
                 //
-                // 标题跟 settledPage 而不是 currentPage：currentPage 在拖过 50% 那一刻就变，
-                // 顶栏要为「大字号 + 小字号」两个标题都重新排版，正好落在滑动中段。
+                // 标题跟 targetPage：点底栏那一刻就换。
+                // settledPage 要等「滑动真的停在目标页」才更新，点按大约是 300–400ms 之后，
+                // 真机上就是「标题慢半拍」；滑动时 targetPage 在确定去哪页的那一帧变，
+                // 与底栏选中态（currentPage）同帧，不会一前一后。
                 // 读取写在 lambda 里，避免整个 Scaffold（含 pager、底栏）进重组作用域。
+                val titlePage = pagerState.targetPage.coerceIn(0, pages.lastIndex)
                 MediumFlexibleTopAppBar(
-                    title = { Text(pages[pagerState.settledPage].label) },
+                    title = { Text(pages[titlePage].label) },
                     actions = {
                         IconButton(onClick = { detail = Detail.Settings }) {
                             Icon(Icons.Filled.Settings, contentDescription = "设置")
