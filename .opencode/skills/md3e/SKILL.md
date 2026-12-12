@@ -71,7 +71,7 @@ description: Google Material 3 Expressive（M3E）规范速查与本项目落地
 | 图标 | 24dp，`onSurfaceVariant` | 官方 expressive 是 20dp，本项目取 24 |
 | 标题 | `titleMedium`(16) + Medium | 官方是 `bodyLarge`，本项目用 titleMedium 强调 |
 | 说明/值 | `bodyMedium`(14) + `onSurfaceVariant` | 官方 |
-| 尾部 | `KeyboardArrowRight` 24dp 或 `Switch` | 官方 |
+| 尾部 | `KeyboardArrowRight`（20dp）或 `Switch`；两者并存时 = 开关 + 箭头 | 官方 |
 | 底色 | `surfaceContainer` | **本项目**（官方默认 `surface`，会和页面糊成一片，缝隙就看不出来了） |
 
 带开关的行：**开关自己消费点击，其余整行点进二级页**

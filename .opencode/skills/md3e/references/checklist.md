@@ -30,7 +30,7 @@
 - [ ] 顶栏：一级页 flexible（大标题可折叠），二级页单行 + 返回箭头且**无底栏**
 - [ ] 底栏：3–5 项，`ShortNavigationBar`，选中项有胶囊
 - [ ] 行：24dp 图标 + `titleMedium` + `bodyMedium` 说明 + 尾部箭头/开关
-- [ ] 带开关的行：开关左侧整行可点（不是只有箭头可点）
+- [ ] 带开关的行：开关左侧整行可点，且尾部有箭头提示可以进二级页
 - [ ] `ListItem` 若用在卡片里，容器色已改透明
 - [ ] 行是 `SegmentedListItem`（首末 16 / 相接 4 / 缝隙 2dp），不是「一张卡 + 分割线」
 - [ ] 行标题 `titleMedium`(16) + Medium，说明 `bodyMedium`(14) 次要色

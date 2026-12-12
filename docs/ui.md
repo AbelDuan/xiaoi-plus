@@ -114,8 +114,10 @@
 
 ### 5.2 增强（一级摘要 + 二级详情）
 
-一级只用 `SegmentedListItem` 组：三行分别是「第三方大模型」「记忆」「MCP（能力桥）」，
-前两行带 `Switch`（`SwitchEntryCard`），中间一行是纯入口（`EntryCard`）。
+一级只用 `SegmentedListItem` 组：三行分别是「第三方大模型」「记忆」「MCP（能力桥）」。
+带开关的两行（`SwitchEntryCard`）尾部是**「开关 + `›`」**：开关只管开关，箭头告诉用户
+「这行还能点进二级页」。只给开关时用户看不出能点（真实反馈：「点了没反应」），只给箭头
+又得进二级页才能开关。`记忆` 是纯入口（`EntryCard`），尾部只有 `›`。
 「规划中」三项用 `SegmentedListItem` 的只读形态（`InfoCard`）。
 
 二级页全部是 `Card` 包 `OutlinedTextField` / `SwitchRow` / `FilterChip` / `Button`：

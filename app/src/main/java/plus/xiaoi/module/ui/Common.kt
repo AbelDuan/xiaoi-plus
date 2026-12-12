@@ -415,8 +415,11 @@ fun EntryCard(
 /**
  * 带开关的行：**开关自己消费点击，其余整行点进二级页**。
  *
- * 官方 `SegmentedListItem` 的 `onClick` 加在整行上；`Switch` 内建自己的点击处理，
- * 点开关不会冒泡成跳转，所以这里不需要以前那种「左半区单独 clickable」的写法。
+ * 尾部同时给「开关 + 箭头」：开关是主控件，箭头负责告诉用户「这一行还能点进去」。
+ * 只放开关不给箭头时，用户不知道点文字区能进二级页（实测反馈：以为点了没反应）；
+ * 只放箭头不给开关时，又得进二级页才能开关。两个都放才符合这行的双动作语义。
+ *
+ * 顺序是 [开关][箭头]：箭头在最右侧，点它 = 点整行（进详情），不会被误当成开关的一部分。
  */
 @Composable
 fun SwitchEntryCard(
@@ -434,7 +437,21 @@ fun SwitchEntryCard(
         count = count,
         onClick = onOpen,
         leading = if (icon != null) { { RowIcon(icon) } } else null,
-        trailing = { Switch(checked = checked, onCheckedChange = onCheckedChange) },
+        trailing = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Switch(checked = checked, onCheckedChange = onCheckedChange)
+                Icon(
+                    Icons.Filled.KeyboardArrowRight,
+                    // 整行已经带「可点击」语义，箭头只是视觉提示，不重复朗读
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        },
         headline = { RowTitle(title) },
         supporting = { RowSupporting(subtitle) },
     )

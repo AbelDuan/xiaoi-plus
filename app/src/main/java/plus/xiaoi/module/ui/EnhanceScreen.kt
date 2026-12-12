@@ -67,7 +67,8 @@ fun EnhanceScreen(
 
         val snap = BridgeRepo.snapshot(token)
         bridgeSummary = if (snap.reachable) {
-            "可达 · 端口 ${snap.port} · 只读档 ${snap.toolsReadonly.size} 个工具"
+            // 尾部有「开关 + 箭头」，横向空间紧，这里把措辞压到一行能放下
+            "可达 · ${snap.port} · ${snap.toolsReadonly.size} 个工具"
         } else {
             "不可达 · ${snap.error}"
         }
