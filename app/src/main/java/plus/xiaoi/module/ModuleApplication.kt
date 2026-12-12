@@ -34,8 +34,7 @@ class ModuleApplication : Application(), XposedServiceHelper.OnServiceListener {
             preferences = prefs
             // 写 relay 跟着配置服务一起上线：hook 侧的写类工具靠它落盘。
             if (prefs != null) {
-                runCatching { ConfigRelay.ensureStarted(prefs) }
-            }
+                }
         }
     }
 
@@ -44,8 +43,7 @@ class ModuleApplication : Application(), XposedServiceHelper.OnServiceListener {
             if (current === service) {
                 current = null
                 preferences = null
-                runCatching { ConfigRelay.stop() }
-            }
+                }
         }
     }
 }

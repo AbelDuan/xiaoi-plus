@@ -65,7 +65,15 @@ public final class XiaoiHookModule extends XposedModule {
         return new File("/data/local/tmp");
     }
 
-    /** 当前安装的小爱版本（从宿主 Context 读，避免依赖保存时的快照）。 */
+    /**
+     * 当前安装的小爱版本；拿不到返回空串（此时由 {@link #probeVersion} 用类名指纹判定）。
+     *
+     * <p>为什么经常拿不到：{@code onPackageReady} 比 {@code Application} 创建还早，
+     * {@code ActivityThread.currentApplication()} 那一刻还是 null；而 compileSdk 37 起
+     * {@code ApplicationInfo} <b>已经没有</b> {@code versionName} 字段（版本只在
+     * {@code PackageInfo} 里，需要 PackageManager，也就需要 Context）。三条路都试一遍，
+     * 都不行就交给探测。</p>
+     */
     private String installedVersion() {
         try {
             Class<?> at = Class.forName("android.app.ActivityThread");
@@ -77,6 +85,57 @@ public final class XiaoiHookModule extends XposedModule {
             return "";
         }
     }
+
+    /**
+     * 用**类名指纹**判定该用哪张映射表——不依赖版本号。
+     *
+     * <p>映射表里每个版本都记着几个混淆后的类名。哪一版的类名能在宿主的 ClassLoader
+     * 里真的加载出来，那一版就是当前的实现。这比字符串比对更硬：版本号读不到、读错了、
+     * 或者小爱只改了版本号没改混淆名，探测都给出正确结果。多个版本都命中时取最新的。</p>
+     *
+     * @return 命中的版本名；都不命中返回空串
+     */
+    private static String probeVersion(ClassLoader loader) {
+        String list = NativeCore.safeSupportedList();
+        if (list.length() == 0 || loader == null) return "";
+        String best = "";
+        for (String raw : list.split(",")) {
+            String v = raw.trim();
+            if (v.length() == 0) continue;
+            String cls = NativeCore.safeClassFor(v, NativeCore.SLOT_CONFIG);
+            if (cls.length() == 0) continue;
+            try {
+                Class.forName(cls, false, loader);
+            } catch (Throwable t) {
+                continue; // 这一版的类名不存在 → 不是当前版本
+            }
+            if (newer(v, best)) best = v;
+        }
+        return best;
+    }
+
+    /** 版本号比较（点分数字，缺位按 0）：a 比 b 新返回 true。 */
+    private static boolean newer(String a, String b) {
+        if (b.length() == 0) return true;
+        String[] as = a.split("\\.");
+        String[] bs = b.split("\\.");
+        int n = Math.max(as.length, bs.length);
+        for (int i = 0; i < n; i++) {
+            long x = i < as.length ? parseNum(as[i]) : 0L;
+            long y = i < bs.length ? parseNum(bs[i]) : 0L;
+            if (x != y) return x > y;
+        }
+        return false;
+    }
+
+    private static long parseNum(String s) {
+        try {
+            return Long.parseLong(s.trim());
+        } catch (Throwable t) {
+            return 0L;
+        }
+    }
+
 
     private String safeVersion() {
         try {
@@ -91,15 +150,18 @@ public final class XiaoiHookModule extends XposedModule {
         if (!ConfigScope.DEFAULT_TARGET.equals(param.getPackageName())) return;
 
         try {
+            // 先定下配置目录：onPackageReady 早于 Application 创建，等 Context 会读不到配置。
+            ConfigFile.init(param.getApplicationInfo().dataDir);
+
             if (!NativeCore.available()) {
                 log(Log.WARN, "Rust 内核不可用，保持小爱默认行为");
                 return;
             }
 
             Map<String, ?> fields = getRemotePreferences(ModelPreferences.GROUP).getAll();
-            // 迁移窗口期：界面仍写旧 prefs，所以启动时也以 prefs 为准。
-            // 下一提交（界面改走桥写入）再换成 ConfigFile.load(fields)。
-            TargetConfig config = ModelPreferences.decode(fields);
+            // 配置唯一真相：SDK 管的 config.json（首次启动会把旧 prefs 迁移过来）。
+            plus.xiaoi.sdk.xiaoi.XiaoiConfig xcfg = ConfigFile.load(fields);
+            TargetConfig config = ConfigFile.toTarget(xcfg);
 
             // 能力桥独立于模型重定向：先起桥，让「重定向坏掉」时仍有诊断通道。
             // 这里的失败绝不影响后续 hook 安装。
@@ -123,9 +185,18 @@ public final class XiaoiHookModule extends XposedModule {
             // 版本直接取「当前安装的小爱」，不再依赖保存时的快照（快照会过期，
             // 而这个判断的目的本来就是「现在这版适配吗」）。
             String installed = installedVersion();
-            boolean force = Boolean.TRUE.equals(fields.get(ModelPreferences.FORCE_UNSUPPORTED));
+            boolean force = xcfg.forceUnsupported;
 
-            String version = installed == null ? "" : NativeCore.safeEnsureVersion(installed);
+            String version = NativeCore.safeEnsureVersion(installed);
+            if (version.length() == 0) {
+                // 版本号常常读不到（packageReady 太早、ApplicationInfo 已无 versionName 字段）：
+                // 改用类名指纹判定映射表。
+                String probed = probeVersion(param.getClassLoader());
+                if (probed.length() > 0) {
+                    version = probed;
+                    log(Log.INFO, "版本号读不到（" + installed + "），按类名指纹判定映射表：" + probed);
+                }
+            }
             if (version.length() == 0 && force) {
                 version = NativeCore.safeNewestVersion();
                 if (version.length() > 0) {
@@ -134,7 +205,7 @@ public final class XiaoiHookModule extends XposedModule {
                 }
             }
             if (version.length() == 0) {
-                log(Log.WARN, "目标版本 " + installed + " 不在映射表里；"
+                log(Log.WARN, "小爱的类名与已知映射表都对不上（版本号 " + installed + "）；"
                         + "如要强制尝试，在设置页打开「未适配版本手动安装」");
                 return;
             }

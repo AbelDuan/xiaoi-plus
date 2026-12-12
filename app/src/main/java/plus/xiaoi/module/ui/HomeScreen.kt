@@ -130,7 +130,7 @@ private fun ReadySections(s: BridgeRepo.Snapshot, onOpenEnhance: () -> Unit) {
         listOf(
             "能力桥端口" to "${s.port}",
             "Rust 内核" to s.coreVersion.ifEmpty { "?" },
-            "配置写入" to if (s.prefsWritable) "可写" else "只读（hook 侧代理）",
+            "配置写入" to if (s.prefsWritable) "可写" else "不可写（配置目录）",
             "当前模型" to (cfg?.get("model") as? String).orEmpty().ifEmpty { "（未填）" },
         )
     }

@@ -118,39 +118,59 @@
 「设成这个值」（配置写）。**真正需要幂等键的是非幂等动作**（通知、开应用、打电话），
 那批上线时必须先补。
 
-## 配置写为什么要有第二个端口（8772）
+## 配置写：直接落文件（0.3.1 起，8772 relay 已删除）
 
-hook 侧运行在小爱进程里，拿到的 `RemotePreferences` 是**只读代理**：
-
-```
-prefs=ro   UnsupportedOperationException: Read only implementation
-```
-
-只有 App 进程能通过 `XposedService` 真正写配置。所以：
+配置的唯一真相是一个文件：
 
 ```
-外部/小爱 → 8771（小爱进程）→ 需要写配置 → 8772（App 进程）→ SharedPreferences
+/data/data/com.miui.voiceassist/files/xiaoi-plus/config.json    # 我们与小爱同 uid
 ```
 
-8772 的白名单是刻意收窄的：
+hook 跑在小爱进程里，与小爱**同一个 uid**，所以它可以直接写这个文件——不需要再借
+设置页进程的手。于是历史上那条「8771 → 8772 → SharedPreferences」的转发链整条消失，
+`PrefsRelay` / `RelayServer` / `ConfigRelay` 三个类一并删除。
 
-| 键 | 允许 | 理由 |
+写路径现在是：
+
+```
+外部/界面 → 8771（小爱进程）→ ConfigWrite 校验 → ConfigStore.write(config.json) → HookInstaller.setConfig
+```
+
+写类工具的白名单按信任级别分三档：
+
+| 键 | 谁能写 | 理由 |
 |---|---|---|
-| `model` / `marker` | ✅ | 换模型最坏是回答变差 |
-| `prompt_text` / `prompt_mode` | ✅ | 可解释、可回退 |
-| `base_url` / `api_key` | ❌ | 远程改端点 = 让所有对话发到别人的服务器，不可逆的信任破坏 |
-| `enabled` / `bridge` / `token` | ❌ | 开关和令牌是撤回通道本身，远程能关就等于能锁死你 |
+| `model` / `marker` | 任何持令牌的调用方 | 换模型最坏是回答变差 |
+| `prompt_text` / `prompt_mode` | 任何持令牌的调用方 | 可解释、可回退 |
+| `base_url` / `api_key` | 只有本机完整档（`?profile=full`） | 远程改端点 = 让所有对话发到别人的服务器，不可逆的信任破坏 |
+| `enabled` / `vision` / `force_unsupported` | 只有本机完整档 | 总开关被远程关掉就等于能锁死你 |
+| `bridge` / `token` | **一律拒绝** | 那是写入通道本身，存在 App 侧 prefs 里；让通道改自己的开关，第一次关掉就再没人能打开 |
 
-App 进程没起来时，8772 不存在，工具会如实返回
-`APP_NOT_RUNNING：设置页进程未运行，请先打开一次小爱plus 设置页`——不假装写成功。
+最后一行是这一版最重要的设计约束，单独说：
 
-写成功后会**热更新**：hook 的 getter 每次读当前配置（不是启动快照），所以下一条
+### 通道的开关不放在通道后面
+
+能力桥是设置页**唯一的写入通道**。如果把「桥开不开」也做成配置里的一项、只能经桥写，
+第一次关掉就锁死自己（没有别的入口能把它打开）。所以：
+
+- `bridge` / `token` 永远存在 App 自己的 `SharedPreferences`（hook 侧通过
+  `RemotePreferences` **只读**读取，这是 API 102 允许的方向）；
+- 其余字段存在 `config.json`，经桥写；
+- 读的时候以 prefs 为准覆盖文件值（`ConfigChannel.overlay`），所以两处不会打架。
+
+代价是：关掉能力桥后，只能改「桥」这一项，其余配置会被锁在当前值——这是刻意的，
+因为关桥就等于主动断开控制通道。
+
+写成功后会**热更新**：`ConfigFile.save` 写完立刻把新值推给 `HookInstaller`，所以下一条
 请求就用新模型，不用重启小爱。真机日志：
 
 ```
-配置已写入并热更新：[model]（hook 已生效）
+配置已写入配置文件并热更新：[model]（hook 已生效）
 生效 MODEL = model-B
 ```
+
+设置页进程没起来时不再影响写配置（这正是删 relay 的收益）；只有当**小爱**没在跑时
+才写不进去，工具会如实返回 `PORT_UNREACHABLE`。
 
 ## 注册机制
 

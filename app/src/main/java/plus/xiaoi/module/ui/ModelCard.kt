@@ -204,7 +204,7 @@ fun ModelCard(
                     val error = persist(context, prefs, draft, nextRev)
                     if (error.isEmpty()) {
                         rev = nextRev
-                        onMessage("已保存（第 $nextRev 版），重启小爱生效")
+                        onMessage("已保存（第 $nextRev 版），已生效")
                     } else {
                         onMessage(error)
                     }
@@ -228,20 +228,13 @@ fun ModelCard(
             Button(
                 onClick = {
                     scope.launch {
-                        val ok = withContext(Dispatchers.IO) {
-                            runCatching {
-                                prefs.edit()
-                                    .putBoolean(ModelPreferences.ENABLED, false)
-                                    .putLong(ModelPreferences.REV, System.currentTimeMillis())
-                                    .commit()
-                            }.getOrDefault(false)
-                        }
-                        if (ok) {
+                        val err = BridgeRepo.setEnabled(prefs.getString(ModelPreferences.TOKEN, "").orEmpty(), false)
+                        if (err == null) {
                             enabled = false
                             rev += 1
-                            onMessage("已停用重定向，重启小爱后恢复官方模型")
+                            onMessage("已停用重定向，小爱已回到官方模型")
                         } else {
-                            onMessage("停用失败，请检查配置服务连接")
+                            onMessage("停用失败：$err")
                         }
                     }
                 },
@@ -266,7 +259,6 @@ private suspend fun persist(
     rev: Long,
 ): String = withContext(Dispatchers.IO) {
     runCatching {
-        val edit = prefs.edit()
         if (d.enabled) {
             val info = context.packageManager
                 .getPackageInfo(ConfigProvider.Scope.DEFAULT_TARGET, 0)
@@ -290,25 +282,26 @@ private suspend fun persist(
                     throw IllegalArgumentException("${probe.reason}。为避免小爱无法对话，本次未保存")
                 EndpointProbe.Result.Ok -> Unit
             }
-            edit.putString(ModelPreferences.TARGET_VERSION, info.versionName)
-            edit.putString(
-                ModelPreferences.TARGET_APK,
-                requireNotNull(info.applicationInfo).sourceDir,
-            )
         }
         require(d.promptText.length <= PROMPT_MAX) { "提示词最多 $PROMPT_MAX 字符" }
-        check(
-            edit.putBoolean(ModelPreferences.ENABLED, d.enabled)
-                .putString(ModelPreferences.BASE_URL, d.baseUrl)
-                .putString(ModelPreferences.API_KEY, d.apiKey)
-                .putString(ModelPreferences.MODEL, d.model)
-                .putBoolean(ModelPreferences.MARKER, d.marker)
-                .putString(ModelPreferences.PROMPT_TEXT, d.promptText)
-                .putString(ModelPreferences.PROMPT_MODE, d.promptMode)
-                .putBoolean(ModelPreferences.FORCE_UNSUPPORTED, d.force)
-                .putLong(ModelPreferences.REV, rev)
-                .commit(),
-        ) { "配置服务写入失败" }
+        // 配置写入走桥（SDK 在小爱侧把它落进 config.json 并热更新）。
+        // rev 只对旧 prefs 有意义，这里保留参数是为了不改调用方。
+        val token = prefs.getString(ModelPreferences.TOKEN, "").orEmpty()
+        val err = BridgeRepo.saveConfig(
+            token,
+            mapOf(
+                "enabled" to d.enabled,
+                "endpoint" to d.baseUrl.trim(),
+                "apiKey" to d.apiKey.trim(),
+                "model" to d.model.trim(),
+                "marker" to d.marker,
+                "vision" to true,
+                "forceUnsupported" to d.force,
+                "promptText" to d.promptText.trim(),
+                "promptMode" to d.promptMode,
+            ),
+        )
+        if (err != null) throw IllegalStateException(err)
     }.fold(
         onSuccess = { "" },
         onFailure = { e ->

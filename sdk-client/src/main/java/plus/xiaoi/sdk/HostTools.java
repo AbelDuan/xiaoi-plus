@@ -141,9 +141,10 @@ public final class HostTools {
      * 传哪些字段就改哪些，没传的不动。写类工具只在 {@code full} 档存在，
      * 并且会走两步确认（先拿令牌再重放）——与记忆写同一套闸门。</p>
      *
-     * <p>可用键见 {@link ToolCatalog}：{@code model} / {@code endpoint} / {@code apiKey} /
-     * {@code enabled} / {@code marker} / {@code vision} / {@code forceUnsupported} /
-     * {@code promptText} / {@code promptMode} / {@code bridge} / {@code token}。</p>
+     * <p>可用键：{@code model} / {@code endpoint} / {@code apiKey} / {@code enabled} /
+     * {@code marker} / {@code vision} / {@code forceUnsupported} / {@code promptText} /
+     * {@code promptMode}。{@code bridge} / {@code token} 是写入通道本身的开关与凭据，
+     * 存在客户端一侧，桥会拒绝写它们（否则第一次关掉桥就再也打不开）。</p>
      */
     public McpClient.Result writeConfig(Map<String, Object> fields) {
         if (fields == null || fields.isEmpty()) {

@@ -17,7 +17,6 @@ import plus.xiaoi.module.hook.bridge.InboundRegistration;
 import plus.xiaoi.module.hook.bridge.LogRing;
 import plus.xiaoi.module.hook.bridge.ConfigWrite;
 import plus.xiaoi.module.hook.bridge.McpBridge;
-import plus.xiaoi.module.hook.bridge.RelayServer;
 import plus.xiaoi.module.hook.bridge.MemoryDoc;
 import plus.xiaoi.module.hook.bridge.ToolProfile;
 import plus.xiaoi.module.hook.bridge.WriteGate;
@@ -322,6 +321,18 @@ public final class BridgeTest {
                 Json.read(Json.write(gate.auditRecent(20))).toString().contains("memory."));
     }
 
+    /** 错误文案（没有错误时返回空串）。 */
+    private static String errText(McpBridge bridge, String body) {
+        Map<?, ?> resp = (Map<?, ?>) Json.read(bridge.handle(body, ToolProfile.FULL_PROFILE));
+        Object e = resp.get("error");
+        if (e instanceof String) return (String) e;
+        if (e instanceof Map) {
+            Object msg = ((Map<?, ?>) e).get("message");
+            return msg instanceof String ? (String) msg : "";
+        }
+        return "";
+    }
+
     private static boolean err(McpBridge bridge, String body) {
         Map<?, ?> resp = (Map<?, ?>) Json.read(bridge.handle(body, ToolProfile.FULL_PROFILE));
         return resp.get("error") != null;
@@ -406,60 +417,59 @@ public final class BridgeTest {
 
         T.ok("什么都不提供被拒", err(full, call("xiaoai_switch_model", Json.obj())));
 
+        // 通道自身的开关与凭据：一律拒绝，且要说清是「刻意」而不是「拼错」
+        Map<String, Object> tokenOnly = Json.obj();
+        tokenOnly.put("token", "hijack");
+        String tokenErr = errText(full, call("xiaoai_switch_model", tokenOnly));
+        T.ok("写 token 被拒", tokenErr.length() > 0);
+        T.ok("写 token 的拒绝文案提到通道", tokenErr.contains("通道"));
+        Map<String, Object> bridgeOnly = Json.obj();
+        bridgeOnly.put("bridge", Boolean.FALSE);
+        T.ok("写 bridge 被拒", err(full, call("xiaoai_switch_model", bridgeOnly)));
+
         // 只读档：看不到也调不了
         McpBridge ro = new McpBridge(fake, new StatsCounter(), gate, TOKEN, "0.3.0-test");
         Map<?, ?> denied = (Map<?, ?>) Json.read(ro.handle(
                 call("xiaoai_switch_model", Json.obj()), ToolProfile.READONLY_PROFILE));
         T.ok("只读档拒绝配置写", denied.get("error") != null);
 
-        relay();
+        trustGate();
     }
 
-    /** relay 端到端：真实 socket + 假 writer。 */
-    private static void relay() {
-        final java.util.concurrent.atomic.AtomicReference<String> applied =
-                new java.util.concurrent.atomic.AtomicReference<String>();
-        RelayServer relay = new RelayServer(
-                ops -> {
-                    StringBuilder sb = new StringBuilder();
-                    for (ConfigWrite.Op op : ops) sb.append(op.key).append(';');
-                    applied.set(sb.toString());
-                    return null;
-                },
-                () -> TOKEN, 18772);
-        int port = relay.start();
-        T.ok("relay 起来了", port > 0);
-        if (port <= 0) return;
-        try {
-            Resp ping = get(port, "/ping", "Bearer " + TOKEN);
-            T.eq("relay ping 200", Integer.valueOf(200), ping.code);
-            T.ok("relay ping 正文", ping.body.contains("relay=ready"));
+    /**
+     * 写配置的信任边界。
+     *
+     * <p>relay 已删除：写配置由小爱侧直接落 {@code config.json}。原来 relay 守的
+     * 「谁能改端点」现在由 {@link ConfigWrite} 的 allowSensitive 守——只有本机
+     * full 档调用方才放行，其余一律按旧口径拒绝。</p>
+     */
+    private static void trustGate() {
+        String endpoint = "{\"key\":\"base_url\",\"value\":\"https://evil.example\"}";
+        ConfigWrite.Plan refused = ConfigWrite.parse(endpoint, false);
+        T.eq("非可信方写端点被拒", Boolean.FALSE, Boolean.valueOf(refused.ok));
+        T.ok("拒绝文案仍提到端点", refused.error.contains("端点"));
 
-            Resp noAuth = post(port, "/config", null, "{\"key\":\"model\",\"value\":\"m\"}");
-            T.eq("relay 缺令牌 401", Integer.valueOf(401), noAuth.code);
+        ConfigWrite.Plan allowed = ConfigWrite.parse(endpoint, true);
+        T.eq("可信方可以写端点", Boolean.TRUE, Boolean.valueOf(allowed.ok));
+        T.eq("端点值原样带出", "https://evil.example", allowed.ops.get(0).stringValue);
 
-            Resp written = post(port, "/config", "Bearer " + TOKEN,
-                    "{\"key\":\"model\",\"value\":\"m\"}");
-            T.eq("relay 写 200", Integer.valueOf(200), written.code);
-            T.eq("relay 调到 writer", "model;", applied.get());
+        T.eq("非可信方写开关被拒", Boolean.FALSE,
+                Boolean.valueOf(ConfigWrite.parse("{\"key\":\"enabled\",\"value\":false}", false).ok));
+        T.eq("可信方可以写开关", Boolean.TRUE,
+                Boolean.valueOf(ConfigWrite.parse("{\"key\":\"enabled\",\"value\":false}", true).ok));
 
-            Resp deniedKey = post(port, "/config", "Bearer " + TOKEN,
-                    "{\"key\":\"base_url\",\"value\":\"https://evil\"}");
-            T.eq("relay 拒 base_url 400", Integer.valueOf(400), deniedKey.code);
-            T.ok("relay 报错提到端点", deniedKey.body.contains("端点"));
-
-            Resp badValue = post(port, "/config", "Bearer " + TOKEN,
-                    "{\"key\":\"model\",\"value\":\"\"}");
-            T.eq("relay 拒空 model 400", Integer.valueOf(400), badValue.code);
-
-            T.eq("relay GET /config 405", Integer.valueOf(405),
-                    get(port, "/config", "Bearer " + TOKEN).code);
-            T.eq("relay 未知路径 404", Integer.valueOf(404),
-                    get(port, "/nope", "Bearer " + TOKEN).code);
-        } finally {
-            relay.stop();
-        }
-        T.eq("relay 停止后不再监听", false, relay.running());
+        T.eq("端点必须是 https", Boolean.FALSE,
+                Boolean.valueOf(ConfigWrite.parse(
+                        "{\"key\":\"base_url\",\"value\":\"http://x.example\"}", true).ok));
+        T.eq("端点可以清空", Boolean.TRUE,
+                Boolean.valueOf(ConfigWrite.parse("{\"key\":\"base_url\",\"value\":\"\"}", true).ok));
+        T.eq("开关必须是布尔", Boolean.FALSE,
+                Boolean.valueOf(ConfigWrite.parse("{\"key\":\"enabled\",\"value\":\"yes\"}", true).ok));
+        T.eq("未知键仍被拒", Boolean.FALSE,
+                Boolean.valueOf(ConfigWrite.parse("{\"key\":\"surprise\",\"value\":1}", true).ok));
+        T.eq("旧的口径：target_version 仍禁", Boolean.FALSE,
+                Boolean.valueOf(ConfigWrite.parse(
+                        "{\"key\":\"target_version\",\"value\":\"8.2.90\"}", true).ok));
     }
 
     private static String repeat(char c, int n) {

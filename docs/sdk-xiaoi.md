@@ -27,7 +27,7 @@
 |---|---|---|---|
 | `sdk-protocol` | jar | Apache-2.0 | 契约常量、`ToolCatalog`、`ErrorCatalog`、`Json`、`SdkInfo` |
 | `sdk-client` | jar | Apache-2.0 | `McpClient` / `HostTools` / `ClientConfig`（**客户端壳唯一的依赖**） |
-| `sdk-server` | jar | Apache-2.0 | MCP 服务端：`HttpServer`/`HttpIo`/`McpBridge`（工具注册表）/`ToolProfile`/`WriteGate`/`LogRing`/`StatsCounter`/`RelayServer` |
+| `sdk-server` | jar | Apache-2.0 | MCP 服务端：`HttpServer`/`HttpIo`/`McpBridge`（工具注册表）/`ToolProfile`/`WriteGate`/`LogRing`/`StatsCounter` |
 | `sdk-native` | aar | Apache-2.0 | `libxiaoi_jni.so`：版本表、改写决策、提示词合并、记忆文档解析 |
 | `sdk-xiaoi` | aar | Apache-2.0 | 小爱 hook 实现、`XiaoiPlus` API、`ConfigStore`、安装协商 |
 | `hook` / `app` | apk | GPL-3.0 | 本项目模块与设置页，作为 `sdk-xiaoi` 的**第一个宿主** |
@@ -73,6 +73,15 @@
 - 热更新：写完即生效（`HookInstaller.setConfig`），不需要重启小爱。
 - 多进程：小爱有多个进程（主进程 / `:voice_trigger` 等）都会加载模块；**只有主进程负责起桥与写文件**，
   其余进程只读 + 跟随（文件变更用 mtime 轮询，1s 一次，成本可忽略）。
+
+**`bridge` 段的例外（0.3.1 起的小爱宿主）**
+
+`schema` 里保留了 `bridge` 段（第三方宿主可以照用），但小爱宿主**不把它当真相**：
+
+- 能力桥是设置页唯一的写入通道；把「桥开不开」放进只能经桥写的文件里，第一次关掉就锁死自己；
+- 所以 `bridge` / `token` 存在 App 侧 `SharedPreferences`（hook 侧 `RemotePreferences` 只读读取），
+  读配置时由 `ConfigChannel.overlay()` 覆盖文件值；
+- `ConfigWrite` 直接拒收这两个键——从通道里改通道自身，一律不允许。
 
 ## 4. 重复安装：自动协商
 
@@ -141,7 +150,11 @@ XiaoiPlus.observe(listener)                   // 配置变化回调
 ## 8. 实施步骤
 
 > 进度：**P1 已完成**（`sdk-xiaoi` 模块：`XiaoiConfig` / `ConfigStore` / `Owner` / `Negotiation`，45 条纯 JVM 断言）。
-> 下一阶段：把 hook 的配置读写切到 `ConfigStore` 并删掉 relay。
+> **P2 第一步已完成**（`feat/sdk-xiaoi`）：配置读写已切到 `config.json`，8772 relay 三个类
+> （`PrefsRelay` / `RelayServer` / `ConfigRelay`）已删除；`ConfigWrite` 白名单按信任级别分档。
+> 一个关键结论：**通道自己的开关不能放在通道后面**——`bridge` / `token` 留在 App 侧 prefs，
+> 由 `ConfigChannel.overlay` 在读的时候覆盖文件值，从桥里写这两个键一律拒绝。
+> 下一阶段：P2 第二步（安装协商接 `XiaoiPlus.install()`）。
 
 | 阶段 | 内容 | 交付物 |
 |---|---|---|

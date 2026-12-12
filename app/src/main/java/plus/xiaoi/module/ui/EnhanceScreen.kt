@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -48,10 +50,13 @@ fun EnhanceScreen(
         }
         return
     }
-    val token = prefs.getString(ModelPreferences.TOKEN, "").orEmpty()
+    var token by remember(reloadKey) {
+        mutableStateOf(prefs.getString(ModelPreferences.TOKEN, "").orEmpty())
+    }
     val cfg = remember(prefs, reloadKey) { ModelPreferences.decode(prefs.all) }
 
     var bridgeEnabled by remember { mutableStateOf(prefs.getBoolean(ModelPreferences.BRIDGE, false)) }
+    val writeScope = rememberCoroutineScope()
     var memorySummary by remember { mutableStateOf("读取中…") }
     var bridgeSummary by remember { mutableStateOf("检查中…") }
 
@@ -94,9 +99,17 @@ fun EnhanceScreen(
                 onCheckedChange = { on ->
                     if (on && (cfg.baseUrl.isBlank() || cfg.model.isBlank() || cfg.apiKey.isBlank())) {
                         onMessage("参数没填完，先进详情页补齐")
+                    } else if (!bridgeEnabled) {
+                        onMessage("先打开「MCP（能力桥）」——配置只能经它写入")
                     } else {
-                        writeFlag(prefs, ModelPreferences.ENABLED, on)
-                        onMessage(if (on) "已开启，重启小爱生效" else "已关闭，回到官方模型")
+                        writeScope.launch {
+                            val err = BridgeRepo.setEnabled(token, on)
+                            if (err == null) {
+                                onMessage(if (on) "已开启" else "已关闭，回到官方模型")
+                            } else {
+                                onMessage("保存失败：$err")
+                            }
+                        }
                     }
                 },
                 onOpen = { onOpen(Detail.Model) },
@@ -117,12 +130,23 @@ fun EnhanceScreen(
                 subtitle = bridgeSummary,
                 checked = bridgeEnabled,
                 onCheckedChange = { on ->
-                    bridgeEnabled = on
-                    if (on && token.isBlank()) {
-                        writeString(prefs, ModelPreferences.TOKEN, newToken())
+                    // 通道自身的开关写在 App 侧 prefs 里，不经过桥——
+                    // 否则「关掉桥」就等于「关掉改桥的能力」。
+                    val tok = if (on && token.isBlank()) newToken() else token
+                    val ok = runCatching {
+                        prefs.edit().apply {
+                            if (tok != token) putString(ModelPreferences.TOKEN, tok)
+                            putBoolean(ModelPreferences.BRIDGE, on)
+                            putLong(ModelPreferences.REV, System.currentTimeMillis())
+                        }.commit()
+                    }.getOrDefault(false)
+                    if (ok) {
+                        bridgeEnabled = on
+                        token = tok
+                        onMessage(if (on) "已启用，重启小爱生效" else "已关闭，重启小爱生效")
+                    } else {
+                        onMessage("保存失败：无法写入配置")
                     }
-                    writeFlag(prefs, ModelPreferences.BRIDGE, on)
-                    onMessage(if (on) "已启用，重启小爱生效" else "已关闭")
                 },
                 onOpen = { onOpen(Detail.Mcp) },
             )
@@ -153,20 +177,4 @@ private fun hostOf(url: String): String {
     val start = if (scheme >= 0) scheme + 3 else 0
     val end = url.indexOf('/', start)
     return if (end > 0) url.substring(0, end) else url
-}
-
-private fun writeFlag(prefs: SharedPreferences, key: String, value: Boolean) {
-    runCatching {
-        prefs.edit().putBoolean(key, value)
-            .putLong(ModelPreferences.REV, System.currentTimeMillis())
-            .commit()
-    }
-}
-
-private fun writeString(prefs: SharedPreferences, key: String, value: String) {
-    runCatching {
-        prefs.edit().putString(key, value)
-            .putLong(ModelPreferences.REV, System.currentTimeMillis())
-            .commit()
-    }
 }

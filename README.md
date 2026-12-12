@@ -7,7 +7,7 @@
 > `sdk-protocol` / `sdk-client` 只是其中两个模块，不是产品名。
 
 **当前状态：APK 1.0** —— 模型重定向 + 图片理解 + 请求头标识 + 提示词注入（含占位符）
-\+ 能力桥（8771 只读 MCP，7 个工具）+ App 侧写 relay + 五页 Material 3 界面。
+\+ 能力桥（8771 只读 MCP，7 个工具）+ 单文件配置（`config.json`）+ 五页 Material 3 界面。
 小爱真机验证包括：hook 实际改写、提示词注入命中、小爱主动调用我们的工具、
 热切换模型无需重启；已适配到 8.2.90.11316，并支持「未适配版本手动安装」。
 证据见 `docs/v0.1`–`v0.4-verification.md` 与 `docs/release-1.0.1.md`。
@@ -136,7 +136,7 @@ Profile::new("8.2.81.10409", "模型重定向 / 视觉开关 / 请求头标识 /
 | `xiaoai_stats` | 只读 | 桥的工具调用统计（按天、按工具） |
 | `xiaoai_prompt` | 只读 | 系统提示词：模式 / 正文 / 占位符 / 出口数 / 注入命中次数 |
 | `xiaoai_memory` | 完整 | 按 `##` 小节读写 `MEMORY.md` 与 `outline.md`（写需两步确认） |
-| `xiaoai_switch_model` | 完整 | 热切换模型 / 标识 / 提示词，**无需重启小爱**（经 App 侧 relay 落盘） |
+| `xiaoai_switch_model` | 完整 | 写配置：模型 / 端点 / 密钥 / 开关 / 标识 / 提示词，**写文件后立即热更新，无需重启小爱** |
 
 **档位**由 URL 的 `?profile=` 决定，默认只读；只有明确写 `full` 才给完整档。
 小爱注册时用显式只读档——语音助手不该能改自己的配置。
@@ -201,7 +201,7 @@ Gradle 会自动定位 `~/.cargo/bin/cargo.exe` 与 NDK 路径；换机器时改
 
 ```bash
 cargo test --manifest-path rust/Cargo.toml   # 39 项（Rust 内核）
-bash tests/run.sh                            # 317 项（Java 侧，含能力桥、记忆与写 relay）
+bash tests/run.sh                            # 394 项（Java 侧，含能力桥、配置文件、记忆与协商）
 ```
 
 `tests/run.sh` 直接按源码编译 `sdk-protocol` + `sdk-client` + 能力桥纯逻辑 + 测试，

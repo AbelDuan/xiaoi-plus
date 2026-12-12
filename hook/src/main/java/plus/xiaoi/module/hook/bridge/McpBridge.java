@@ -397,9 +397,6 @@ public final class McpBridge {
             if (Json.has(args, "apiKey")) {
                 ops.add(op(ConfigWrite.K_API_KEY, Json.optString(args, "apiKey", "")));
             }
-            if (Json.has(args, "token")) {
-                ops.add(op(ConfigWrite.K_TOKEN, Json.optString(args, "token", "")));
-            }
             if (Json.has(args, "enabled")) {
                 ops.add(boolOp(ConfigWrite.K_ENABLED, Json.optBoolean(args, "enabled", false)));
             }
@@ -410,13 +407,17 @@ public final class McpBridge {
                 ops.add(boolOp(ConfigWrite.K_FORCE,
                         Json.optBoolean(args, "forceUnsupported", false)));
             }
-            if (Json.has(args, "bridge")) {
-                ops.add(boolOp(ConfigWrite.K_BRIDGE, Json.optBoolean(args, "bridge", false)));
-            }
         }
         if (ops.isEmpty()) {
+            // 通道自身的开关/凭据：不是「忘了参数」，而是刻意拒绝——说清楚，别让人以为是拼错。
+            if (Json.has(args, "bridge") || Json.has(args, "token")) {
+                return error(id, -32602,
+                        "能力桥开关与令牌存在 App 侧 prefs，桥里改不了"
+                                + "（从通道里改通道本身，第一次关掉就再没人能打开）");
+            }
             return error(id, -32602,
-                    "至少提供 model / marker / promptText / promptMode 之一");
+                    "至少提供一个字段：model / endpoint / apiKey / enabled / vision / "
+                    + "forceUnsupported / marker / promptText / promptMode");
         }
 
         req.put("ops", ops);
@@ -439,7 +440,8 @@ public final class McpBridge {
             }
             preview.put("keys", keys);
             preview.put("payload", payload);
-            preview.put("note", "端点与 API Key 不允许远程修改；只能改模型/标识/提示词");
+            preview.put("note", "端点 / API Key / 开关只有本机完整档能改；"
+                    + "能力桥开关与令牌存在 App 侧，桥里改不了");
             return toolOk(id, confirmation(gate.issue(action, payload, now), preview));
         }
         if (gate.redeem(given, action, payload, now) == null) {
@@ -521,8 +523,10 @@ public final class McpBridge {
                         + "写操作需要两步：先不带 confirmToken 调用拿令牌，再带令牌执行。",
                 false, memorySchema()));
         list.add(new Spec(T_SWITCH_MODEL,
-                "热切换模型 / 请求头标识 / 系统提示词，写完立即生效（getter 每次读当前配置，不用重启小爱）。"
-                        + "端点与 API Key 一律不允许远程修改。"
+                "写配置：模型 / 端点 / API Key / 开关 / 标识 / 视觉 / 提示词，只改传了的字段。"
+                        + "写完立即生效（getter 每次读当前配置，不用重启小爱）。"
+                        + "端点、密钥与开关只有本机完整档（?profile=full）能写；"
+                        + "能力桥开关与令牌存在 App 侧，本接口不接受。"
                         + "写操作需要两步：先不带 confirmToken 调用拿令牌，再带令牌执行。",
                 false, switchSchema()));
         return list;
@@ -614,6 +618,11 @@ public final class McpBridge {
                 + Contract.PROMPT_TEXT_MAX + " 字，空串表示清空）"));
         props.put("promptMode", enumProp("append=追加到原生提示词末尾，replace=整段覆盖",
                 "append", "replace"));
+        props.put("endpoint", strProp("新的 OpenAI 兼容端点（https，只允许本机完整档写）"));
+        props.put("apiKey", strProp("新的 API Key（只允许本机完整档写）"));
+        props.put("enabled", boolProp("重定向总开关（只允许本机完整档写）"));
+        props.put("vision", boolProp("是否让第三方模型拿到图片"));
+        props.put("forceUnsupported", boolProp("未适配的小爱版本是否仍尝试安装 hook"));
         props.put("confirmToken", strProp("写操作的确认令牌（第一次调用返回，第二次带回）"));
         s.put("properties", props);
         return s;
@@ -668,7 +677,7 @@ public final class McpBridge {
             "这是本机小米超级小爱（XiaoAI）的模块接口，完整档（含写操作）。"
             + "只读工具：xiaoai_status / xiaoai_config / xiaoai_logs / xiaoai_stats / xiaoai_prompt。"
             + "记忆工具：xiaoai_memory 按小节读写 MEMORY.md 与 outline.md。"
-            + "配置工具：xiaoai_switch_model 热切换模型/标识/提示词，写完立即生效。"
+            + "配置工具：xiaoai_switch_model 写模型/端点/密钥/开关/标识/视觉/提示词，写完立即生效。"
             + "所有写操作都必须先拿确认令牌（两步调用）。"
-            + "端点与 API Key 只能在手机 App 内修改，本接口不提供。";
+            + "能力桥开关与令牌存在 App 侧，本接口不接受（通道不能改自己的开关）。";
 }

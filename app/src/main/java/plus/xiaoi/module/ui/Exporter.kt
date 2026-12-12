@@ -81,7 +81,7 @@ object Exporter {
         sb.line("| 项 | 值 |")
         sb.line("|---|---|")
         sb.line("| 模型重定向 | ${if (snap.hooksOn) "已安装" else "未安装"} |")
-        sb.line("| 配置写入 | ${if (snap.prefsWritable) "可写" else "只读（hook 侧代理）"} |")
+        sb.line("| 配置写入 | ${if (snap.prefsWritable) "可写" else "不可写（配置目录）"} |")
         sb.line("| 能力桥端口 | ${snap.port} |")
         sb.line("| 只读档工具数 | ${snap.toolsReadonly.size} |")
         sb.line("| 完整档工具数 | ${snap.toolsFull.size} |")

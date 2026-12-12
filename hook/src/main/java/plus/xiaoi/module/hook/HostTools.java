@@ -31,13 +31,13 @@ final class HostTools implements McpBridge.Tools {
     private final XposedModule module;
     private final TargetConfig fallback;
     private final StatsCounter stats;
-    private final PrefsPort prefs;
+    private final ConfigPort port;
 
-    HostTools(XposedModule module, TargetConfig fallback, StatsCounter stats, PrefsPort prefs) {
+    HostTools(XposedModule module, TargetConfig fallback, StatsCounter stats, ConfigPort port) {
         this.module = module;
         this.fallback = fallback;
         this.stats = stats;
-        this.prefs = prefs;
+        this.port = port;
     }
 
     /**
@@ -48,10 +48,7 @@ final class HostTools implements McpBridge.Tools {
      */
     private TargetConfig live() {
         try {
-            // 迁移窗口期：界面仍在写旧 prefs，所以读取也先以 prefs 为准。
-            // 下一提交把界面改成走桥写入后，这里换成 ConfigFile.load(legacyFields())。
-            Map<String, ?> fields = legacyFields();
-            return fields == null ? fallback : ModelPreferences.decode(fields);
+            return ConfigFile.toTarget(ConfigFile.load(legacyFields()));
         } catch (Throwable t) {
             return fallback;
         }
@@ -73,7 +70,7 @@ final class HostTools implements McpBridge.Tools {
 
     @Override
     public boolean prefsWritable() {
-        return prefs != null && prefs.writable();
+        return port != null && port.writable();
     }
 
     @Override
@@ -85,7 +82,7 @@ final class HostTools implements McpBridge.Tools {
         m.put("coreError", core.length() == 0 ? NativeCore.loadError() : "");
         m.put("hooksActive", HookInstaller.coreActive());
         m.put("prefsWritable", prefsWritable());
-        m.put("prefsError", prefs == null ? "能力桥未启动" : prefs.error());
+        m.put("prefsError", port == null ? "能力桥未启动" : port.error());
         m.put("redirectActive", NativeCore.safeIsActive(c.enabled, c.baseUrl, c.model));
         m.put("enabled", c.enabled);
         m.put("supportedVersions", NativeCore.safeSupportedList());
@@ -229,11 +226,9 @@ final class HostTools implements McpBridge.Tools {
     public Map<String, Object> configWrite(List<ConfigWrite.Op> ops) {
         Map<String, Object> m = Json.obj();
 
-        // 迁移窗口期：仍走 App 进程 relay（界面也还在写 prefs），保证两边一致。
-        // 下一提交改为 ConfigFile.save(ConfigFile.apply(...))。
-        TargetConfig c = live();
+        // 直接写配置文件：我们与小爱同 uid，不再需要 App 进程的 relay。
         XiaoiConfig after = ConfigFile.apply(ConfigFile.load(legacyFields()), ops);
-        String error = PrefsRelay.apply(c.token, ops);
+        String error = ConfigFile.save(after);
         if (error != null) {
             m.put("ok", Boolean.FALSE);
             m.put("error", error);

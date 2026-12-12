@@ -140,6 +140,7 @@ tests            纯 JVM 断言（无 JUnit）
 - `docs/bridge.md` — 能力桥（8771）档位、工具、写闸门、注册机制、限制
 - `docs/v0.3-verification.md` — v0.3 占位符与能力桥真机证据
 - `docs/v0.4-verification.md` — v0.4 配置写入探针、profile 隔离、记忆读写证据
+- `docs/v0.5-verification.md` — v0.5 配置落到单文件、relay 删除、类名指纹判定映射表
 
 ## 已知边界
 
@@ -147,6 +148,13 @@ tests            纯 JVM 断言（无 JUnit）
   `META-INF/xposed/java_init.list` 里的类，Rust 无法提供
 - **API 102 禁止 legacy API**：不能用 `XSharedPreferences`，只能用
   `RemotePreferences`（hook 侧只读）
-- **小爱每个版本重新混淆**：升级后映射表失效，配置里的版本校验会拒绝安装
+- **小爱每个版本重新混淆**：升级后映射表失效，类名指纹探测会判定「都不命中」而拒绝安装
   （安全但功能停摆，必须补映射）
+- **配置只有一个真相**：`<小爱 filesDir>/xiaoi-plus/config.json`（hook 与小爱同 uid，直接写）。
+  例外是两个键：`bridge` / `token` 存在 App 侧 prefs（hook 经 RemotePreferences 只读读取），
+  读取时由 `ConfigChannel.overlay` 覆盖文件值，从桥里写这两个键一律拒绝——通道的开关不能放在通道后面
+- **配置目录要早定**：`onPackageReady` 早于 Application，必须用
+  `param.getApplicationInfo().dataDir` 定位，等 `ActivityThread.currentApplication()` 会读不到配置
+- **compileSdk 37 的 `ApplicationInfo` 没有 `versionName`**：版本只在 `PackageInfo` 里（需要 Context），
+  所以「当前版本是哪个」靠类名探测，不靠版本号字符串
 - **只有一台测试设备**（Vector v2.2）；LSPosed 官方版未验证

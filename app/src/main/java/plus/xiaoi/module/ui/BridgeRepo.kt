@@ -169,6 +169,27 @@ object BridgeRepo {
         else (data["error"] as? String) ?: "写入被拒绝"
     }
 
+    /**
+     * 写配置（字段名与桥的工具参数一致）。null = 成功，否则错误文案。
+     *
+     * <p>这是界面唯一的配置写入路径：SDK 管的 {@code config.json} 在小爱侧，
+     * 我们（另一个 uid）只能经桥写。两步确认由 SDK 的 HostTools 代做。</p>
+     */
+    suspend fun saveConfig(token: String, fields: Map<String, Any?>): String? =
+        withContext(Dispatchers.IO) {
+            if (token.isEmpty()) return@withContext noToken()
+            val r = hostTools(token).writeConfig(fields)
+            if (!r.ok) return@withContext failure(r)
+            val data = r.toolPayload() ?: return@withContext "写入结果无法解析"
+            if (data["ok"] == true) null else (data["error"] as? String) ?: "写入被拒绝"
+        }
+
+    suspend fun setEnabled(token: String, on: Boolean): String? =
+        saveConfig(token, mapOf("enabled" to on))
+
+    suspend fun setBridge(token: String, on: Boolean): String? =
+        saveConfig(token, mapOf("bridge" to on))
+
     /** 工具名 + 描述（导出用）。 */
     suspend fun tools(token: String, profile: String?): List<ToolInfo> =
         withContext(Dispatchers.IO) {

@@ -33,6 +33,9 @@ public final class SdkClientTest {
         final AtomicReference<String> lastAuth = new AtomicReference<String>();
         final AtomicReference<String> lastBody = new AtomicReference<String>();
         final AtomicReference<String> lastPath = new AtomicReference<String>();
+        final java.util.concurrent.atomic.AtomicInteger switchCalls =
+                new java.util.concurrent.atomic.AtomicInteger();
+        final AtomicReference<String> lastConfig = new AtomicReference<String>();
         final AtomicInteger memoryCalls = new AtomicInteger();
 
         HttpServer srv = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -80,6 +83,23 @@ public final class SdkClientTest {
                                 ? null : (Map<?, ?>) params.get("arguments");
                         boolean confirmed = args != null && args.get("confirmToken") != null;
                         String payload = confirmed ? "{\"ok\":true}" : "{\"confirmToken\":\"ct-1\"}";
+                        send(e, 200, result(id, "{\"content\":[{\"type\":\"text\",\"text\":"
+                                + Json.write(payload) + "}],\"isError\":false}"));
+                        return;
+                    }
+                    if ("xiaoai_switch_model".equals(tool)) {
+                        switchCalls.incrementAndGet();
+                        Map<?, ?> args = params == null || !(params.get("arguments") instanceof Map)
+                                ? null : (Map<?, ?>) params.get("arguments");
+                        if (args == null || args.isEmpty()) {
+                            send(e, 200, "{\"jsonrpc\":\"2.0\",\"id\":" + jsonId(id)
+                                    + ",\"error\":{\"code\":-32602,\"message\":\"没有要写入的字段\"}}");
+                            return;
+                        }
+                        boolean confirmed = args.get("confirmToken") != null;
+                        lastConfig.set(String.valueOf(args.get("model")) + "|" + confirmed);
+                        String payload = confirmed ? "{\"ok\":true,\"model\":\"m2\"}"
+                                : "{\"confirmToken\":\"ct-cfg\"}";
                         send(e, 200, result(id, "{\"content\":[{\"type\":\"text\",\"text\":"
                                 + Json.write(payload) + "}],\"isError\":false}"));
                         return;
@@ -206,6 +226,20 @@ public final class SdkClientTest {
             T.eq("memoryAppend ok", Boolean.TRUE, append.ok);
             T.eq("两步确认共调两次", Integer.valueOf(2), memoryCalls.get());
             T.eq("第二步返回 ok=true", Boolean.TRUE, append.toolPayload().get("ok"));
+
+            // 配置写：与记忆同一套两步确认，字段透传
+            switchCalls.set(0);
+            Map<String, Object> fields = new java.util.LinkedHashMap<String, Object>();
+            fields.put("model", "m2");
+            fields.put("promptMode", "append");
+            McpClient.Result wrote = ht.writeConfig(fields);
+            T.eq("writeConfig ok", Boolean.TRUE, Boolean.valueOf(wrote.ok));
+            T.eq("writeConfig 两步共调两次", Integer.valueOf(2), switchCalls.get());
+            T.eq("writeConfig 第二步带令牌", "m2|true", lastConfig.get());
+            T.eq("writeConfig 返回 ok", Boolean.TRUE, wrote.toolPayload().get("ok"));
+            T.eq("空字段本地拒绝", Boolean.FALSE, Boolean.valueOf(ht.writeConfig(null).ok));
+            T.eq("空 map 本地拒绝", Boolean.FALSE,
+                    Boolean.valueOf(ht.writeConfig(new java.util.LinkedHashMap<String, Object>()).ok));
 
             T.eq("只读档工数", Integer.valueOf(5), ToolCatalog.READONLY.size());
             T.eq("写类额外工数", Integer.valueOf(2), ToolCatalog.WRITE_EXTRA.size());

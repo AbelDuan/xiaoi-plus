@@ -8,6 +8,8 @@ import java.nio.file.Path;
 import java.util.Map;
 
 import plus.xiaoi.module.Json;
+import plus.xiaoi.module.core.config.ModelPreferences;
+import plus.xiaoi.module.hook.bridge.ConfigChannel;
 import plus.xiaoi.sdk.xiaoi.ConfigStore;
 import plus.xiaoi.sdk.xiaoi.Negotiation;
 import plus.xiaoi.sdk.xiaoi.Owner;
@@ -95,6 +97,34 @@ public final class ConfigStoreTest {
             ConfigStore store3 = new ConfigStore(new File(tmp.toFile(), "blank"));
             T.eq("空 prefs 不造文件", null, store3.migrateFrom(blank));
             T.eq("空 prefs 未创建文件", Boolean.FALSE, store3.exists());
+
+            // ---------------------------------------------------------- 通道键以 prefs 为准
+            XiaoiConfig fileCfg = XiaoiConfig.defaults()
+                    .withModel(true, "https://api.x.com/v1", "sk-test", "m")
+                    .withBridge(false, "");
+            Map<String, Object> prefs = Json.obj();
+            T.eq("prefs 没值时保留文件值", Boolean.FALSE,
+                    Boolean.valueOf(ConfigChannel.overlay(fileCfg, prefs).bridgeEnabled));
+            prefs.put(ModelPreferences.BRIDGE, Boolean.TRUE);
+            prefs.put(ModelPreferences.TOKEN, "from-prefs");
+            XiaoiConfig merged = ConfigChannel.overlay(fileCfg, prefs);
+            T.eq("prefs 的开关盖住文件", Boolean.TRUE, Boolean.valueOf(merged.bridgeEnabled));
+            T.eq("prefs 的令牌盖住文件", "from-prefs", merged.token);
+            T.eq("其余字段不受影响", "sk-test", merged.apiKey);
+            Map<String, Object> wrongType = Json.obj();
+            wrongType.put(ModelPreferences.BRIDGE, "yes");
+            wrongType.put(ModelPreferences.TOKEN, Integer.valueOf(1));
+            T.eq("类型不对时保留文件值", Boolean.FALSE,
+                    Boolean.valueOf(ConfigChannel.overlay(fileCfg, wrongType).bridgeEnabled));
+            T.eq("null prefs 原样返回", fileCfg, ConfigChannel.overlay(fileCfg, null));
+
+            // ---------------------------------------------------------- 视觉开关随配置
+            T.eq("默认开视觉", Boolean.TRUE,
+                    Boolean.valueOf(plus.xiaoi.module.core.config.TargetConfig.EMPTY.vision));
+            T.eq("可显式关视觉", Boolean.FALSE,
+                    Boolean.valueOf(new plus.xiaoi.module.core.config.TargetConfig(
+                            "https://x", "k", "m", true, true, false, "", "", "append", 1L, false)
+                            .vision));
 
             // ---------------------------------------------------------- 归属抢占
             Owner.resetForTest();

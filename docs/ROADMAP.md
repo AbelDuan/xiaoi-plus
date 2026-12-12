@@ -2,7 +2,9 @@
 
 > 2026-12-12 更新 · 对应 `1.0.1`（8.2.90 适配 + 未适配版本手动安装 + 数据导出）
 
-## 当前状态：APK 1.0.1（三页界面 + 7 个工具 + 写 relay + 热切换 + 数据导出）
+## 当前状态：APK 1.0.1（三页界面 + 7 个工具 + 单文件配置 + 热切换 + 数据导出）
+
+> 0.3.1（`feat/sdk-xiaoi`）：配置写改为直落 `config.json`，8772 relay 已删除；
 
 v0.1 的模型重定向链路保持不变，v0.2 在同一条安装流程上追加三个能力：
 
@@ -121,15 +123,15 @@ v0.1 的模型重定向链路保持不变，v0.2 在同一条安装流程上追�
 | `xiaoai_memory` 读 | ✅ | 15 个小节、概览 + 单节读取 |
 | `xiaoai_memory` 写 | ✅ | 两步确认 + 审计 + 幂等；真机写入后已按备份还原（md5 一致） |
 | 写闸门 `WriteGate` | ✅ | 参数指纹 / 一次性 / 60s TTL / 审计 |
-| `xiaoai_switch_model` | ✅ | App 侧 relay（8772）落盘 + 热更新；真机日志 `生效 MODEL = model-B` |
+| `xiaoai_switch_model` | ✅ | 写 `config.json` + 热更新；真机日志 `生效 MODEL = model-B` |
 | App 界面 | ✅ | 五页（概览/配置/能力桥/日志/关于），Material 3 Expressive，边缘到边 |
 
 ### v0.4 剩余（按依赖排序）
 
 | 项 | 说明 |
 |---|---|
-| ~~App 侧写 relay（8772）~~ | ✅ 已做：白名单（模型/标识/提示词），端点/密钥/开关/令牌一律拒绝 |
-| 提示词写 | relay 已支持 `prompt_text` / `prompt_mode`，工具参数已通 |
+| ~~写配置~~ | ✅ 已改为直写 `config.json`（0.3.1）；白名单按信任级别分档，`bridge`/`token` 一律拒绝 |
+| 提示词写 | 已支持 `prompt_text` / `prompt_mode`，真机验证过注入命中 |
 | App 界面（日志 / 诊断 / 令牌 / 记忆浏览） | 跟着已稳定的工具面做，先只读面板再写操作 |
 | CLI 通道（`submit` / `cli` / `nlp` / `todo_create`） | 需同进程 bind `com.aios.osbot.external.CliCommandService`；这是「让小爱真的做事」的核心 |
 | 设备动作面（notify / ask / action / confirm / audit） | 上线前必须先补幂等键 |

@@ -36,11 +36,12 @@ public final class Contract {
     public static final int BRIDGE_PORT = 8771;
 
     /**
-     * 写 relay 的首选端口；被占用时顺延。
+     * 写 relay 的首选端口（历史常量）。
      *
-     * <p>跑在 App 进程——hook 侧拿到的 {@code RemotePreferences} 是只读代理，
-     * 只有 App 进程能真正写配置。</p>
+     * @deprecated 0.3.1 起配置由 SDK 自己管理（小爱侧 {@code config.json}），写配置直接落
+     *     文件，8772 relay 已被删除。常量保留只为不破坏既有调用方，计划 0.4.0 移除。
      */
+    @Deprecated
     public static final int RELAY_PORT = 8772;
 
     // ------------------------------------------------------------- MCP 协议

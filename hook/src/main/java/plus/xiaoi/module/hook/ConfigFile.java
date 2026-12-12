@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import plus.xiaoi.module.core.config.TargetConfig;
+import plus.xiaoi.module.hook.bridge.ConfigChannel;
 import plus.xiaoi.module.hook.bridge.ConfigWrite;
 import plus.xiaoi.sdk.xiaoi.ConfigStore;
 import plus.xiaoi.sdk.xiaoi.XiaoiConfig;
@@ -24,15 +25,37 @@ final class ConfigFile {
 
     private static final String DIR = "xiaoi-plus";
 
+    /**
+     * 已知的配置目录（由宿主在 {@code onPackageReady} 里用
+     * {@code ApplicationInfo.dataDir} 定下来）。
+     *
+     * <p>为什么需要它：{@code onPackageReady} 跑得比 {@code Application} 创建还早，
+     * 那时 {@code ActivityThread.currentApplication()} 还是 null——只靠 Context 定位
+     * 会在这个最关键的时机读不到配置（实测：冷启动时 hook 因此装不上）。
+     * {@code dataDir} 是现成的，不必等 Context。</p>
+     */
+    private static volatile File sDir;
+
     private ConfigFile() {}
 
-    /** 配置目录；拿不到宿主 Context 时返回 null（此时退回旧 prefs）。 */
+    /** 由宿主在最早期定下配置目录（{@code dataDir} 为 null 时忽略）。 */
+    static void init(String dataDir) {
+        if (dataDir != null && dataDir.length() > 0) {
+            sDir = new File(dataDir, "files/" + DIR);
+        }
+    }
+
+    /** 配置目录；两者都拿不到时返回 null（此时退回旧 prefs）。 */
     static File dir() {
+        File known = sDir;
+        if (known != null) return known;
         try {
             Class<?> at = Class.forName("android.app.ActivityThread");
             Object app = at.getMethod("currentApplication").invoke(null);
             if (!(app instanceof android.content.Context)) return null;
-            return new File(((android.content.Context) app).getFilesDir(), DIR);
+            File fromContext = new File(((android.content.Context) app).getFilesDir(), DIR);
+            sDir = fromContext;
+            return fromContext;
         } catch (Throwable t) {
             return null;
         }
@@ -67,7 +90,16 @@ final class ConfigFile {
         if (s.lastError().length() > 0) {
             Bridge.log("读取配置文件失败，使用默认值：" + s.lastError());
         }
-        return cfg;
+        // 通道自身的开关（bridge / token）以 App 侧 prefs 为准，见 ConfigChannel。
+        return ConfigChannel.overlay(cfg, legacy);
+    }
+
+    /** 配置目录是否可写；可写返回 null，否则是原因（给 {@link ConfigPort} 用）。 */
+    static String writable() {
+        File dir = dir();
+        if (dir == null) return "拿不到小爱的 filesDir";
+        if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) return "无法创建 " + dir;
+        return dir.canWrite() ? null : "目录不可写：" + dir;
     }
 
     /**
@@ -88,7 +120,7 @@ final class ConfigFile {
     /** 把 SDK 的配置形态映射成 hook 一直用的 {@link TargetConfig}。 */
     static TargetConfig toTarget(XiaoiConfig c) {
         return new TargetConfig(c.baseUrl, c.apiKey, c.model, c.enabled, c.marker,
-                c.bridgeEnabled, c.token, c.promptText, c.promptMode, c.updatedAt);
+                c.bridgeEnabled, c.token, c.promptText, c.promptMode, c.updatedAt, c.vision);
     }
 
     /**

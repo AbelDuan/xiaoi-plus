@@ -61,10 +61,10 @@
 | hook 安装 | 映射表 → 真实 `hook()` 调用 | `HookInstaller`（438 行） | ✅ 3 getter 原子安装 + 视觉/标识/提示词独立降级 |
 | JNI 边界 | Java 调用 → Rust 决策 | `NativeCore`（344 行） | ✅ .so 从 APK 提取、安全降级 |
 | 数据整理 | 配置/日志/统计 → 工具 JSON | `HostTools`（222 行） | ✅ 含脱敏（host / 长度） |
-| 配置写入 | SharedPreferences | `PrefsPort`（探测）+ `PrefsRelay` + App 侧 `ConfigRelay` | ✅ 经 8772 relay 落盘，写后热更新 |
+| 配置写入 | 单文件 `config.json` | `ConfigStore`（SDK，原子写/备份/迁移）+ `ConfigFile`（宿主胶水）+ `ConfigPort`（可写性自检） | ✅ 直接落盘，写后热更新 |
 | 记忆文件 | `files/memory/*.md` | `MemoryFiles`（110 行） | ✅ 原子写 |
 | 服务注册 | 我们的端口 → 小爱 `mcp_servers.json` | `McpServerConfig`（147 行） | ✅ 只动自己那一条 |
-| 配置写转发 | 8771 的写工具 → App 进程 8772 | `PrefsRelay` + `ConfigRelay` | ✅ 白名单 + 失败如实上报 |
+| 通道开关 | `bridge` / `token` 存 App 侧 prefs | `ConfigChannel`（覆盖规则） | ✅ 通道的开关不放在通道后面（relay 已删） |
 | 指令通道 | `CliCommandService` AIDL | — | ⏳ 未做（`submit` / `cli` / `nlp` / `todo`） |
 | 设备动作 | facade / island / AppTool | — | ⏳ 未做（`notify` / `ask` / `action`） |
 
@@ -77,7 +77,7 @@
 | 项 | 内容 |
 |---|---|
 | 职责 | 收字节、验令牌、路由、分发 JSON-RPC、回字节 |
-| 关键类 | `HttpServer`（监听/线程/超时，两个端口共用）· `HttpIo`（HTTP 解析与回包）· `BridgeServer`（8771 路由）· `RelayServer`（8772）· `McpBridge`（方法分发/工具表/参数校验）· `LogRing` + `BridgeLog` |
+| 关键类 | `HttpServer`（监听/线程/超时）· `HttpIo`（HTTP 解析与回包）· `BridgeServer`（8771 路由）· `McpBridge`（方法分发/工具表/参数校验）· `LogRing` + `BridgeLog` |
 | 输入 → 输出 | `String body + profile` → `String response`；HTTP 层：`Socket` → `Socket` |
 | 状态 | ✅ 只绑 `127.0.0.1`，`Connection: close`，无 SSE/keep-alive |
 | 能单测吗 | ✅ **含真实 socket**（`BridgeTest` 跑 `ServerSocket` + `HttpURLConnection`） |
@@ -106,7 +106,7 @@
 | 项 | 内容 |
 |---|---|
 | 职责 | 五页仪表盘：概览 / 配置 / 能力桥 / 日志 / 关于 |
-| 关键类 | `MainActivity`（外壳 + NavigationBar）· `ui/OverviewScreen` `ui/ConfigScreen` `ui/BridgeScreen` `ui/LogsScreen` `ui/AboutScreen` · `ui/BridgeRepo`（唯一数据入口）· `ui/Common`（语义色积木）· `XiaoiTheme`（M3 Expressive）· `ModuleApplication` · `ConfigRelay` · `DebugConfigReceiver` |
+| 关键类 | `MainActivity`（外壳 + NavigationBar）· `ui/OverviewScreen` `ui/ConfigScreen` `ui/BridgeScreen` `ui/LogsScreen` `ui/AboutScreen` · `ui/BridgeRepo`（唯一数据入口）· `ui/Common`（语义色积木）· `XiaoiTheme`（M3 Expressive）· `ModuleApplication` · `DebugConfigReceiver`（debug 构建，走同一写入入口） |
 | 状态 | ✅ 五页，Material 3 Expressive + 动态取色 + 边缘到边；数据全部来自能力桥 |
 | 约束 | Compose 必须是 Kotlin；平台/hook 层禁 Compose |
 
@@ -115,7 +115,7 @@
 | 形式 | 覆盖 |
 |---|---|
 | `cargo test`（39） | 映射表、策略边界、提示词合并与占位符 |
-| `bash tests/run.sh`（317） | 契约、配置解码、能力桥（含真实 socket）、记忆文档、写 relay |
+| `bash tests/run.sh`（394） | 契约、配置解码、能力桥（含真实 socket）、配置文件与协商、记忆文档 |
 | `docs/*-verification.md` | 真机证据：日志行、命令输出、md5 |
 | 真机脚本 | `adb` + `adb forward` + ADBKeyboard 注入中文 |
 
@@ -131,7 +131,7 @@
 | `xiaoai_stats` | L4 计量 | ✅ |
 | `xiaoai_prompt` | L2 数据整理 | ✅ 读 / ❌ 写（prefs 只读） |
 | `xiaoai_memory` | L2 文件 + L4 写闸门 | ✅ 本地读写 / ❌ 官方记忆库 |
-| `xiaoai_switch_model` | L2 配置写 + relay | ✅ 热切换，无需重启 |
+| `xiaoai_switch_model` | L2 配置写 → 文件 | ✅ 写后热更新，无需重启 |
 | `xiaoai_island` | L2 设备动作翻译 | ⏳ 未做 |
 | `xiaoai_nlp` | L2 指令翻译 | ⏳ 未做 |
 | `xiaoai_submit` | L2 指令翻译（CLI） | ⏳ 未做 |
@@ -162,7 +162,7 @@ L3 McpBridge ── JSON-RPC 分发、参数校验 ─┘
       │
       └── 写工具 ─► L4 WriteGate ──┬──► L2 MemoryFiles ─► 小爱 files/memory/*.md
                      （令牌 + 审计）  │        （原子写）
-                                      └──► L2 PrefsRelay ──HTTP──► 8772（App 进程）─► SharedPreferences
+                                      └──► L2 ConfigWrite ──► ConfigStore ──► 小爱 files/xiaoi-plus/config.json
 ```
 
 ---
@@ -174,7 +174,7 @@ L3 McpBridge ── JSON-RPC 分发、参数校验 ─┘
 | 新增一个小爱版本 | L1 `version.rs` | `cargo test`、`docs/ROADMAP.md` |
 | 换一个工具的参数 | L3 `McpBridge` schema | `BridgeTest` 断言 |
 | 新增一个工具 | L2（取数据）+ L3（声明）+ L4（若可写） | 三处一起，缺一处就是半成品 |
-| 新增一个可写键 | L4 `ConfigWrite` 白名单 + App `ConfigRelay` | 两处一起，否则工具放行但 relay 拒绝 |
+| 新增一个可写键 | L4 `ConfigWrite` 白名单 + `ConfigFile.apply` + `XiaoiConfig` 字段 | 三处一起，否则工具放行但落不下 |
 | 小爱的 MCP 配置格式变了 | L3 `InboundRegistration` | 只动这一处，别碰 L2 |
 | 协议版本升级 | L0 `Contract` | 测试里钉住的常量 |
 | 界面改版 | L6 | 不碰 L2 以下 |

@@ -30,7 +30,7 @@ final class Bridge {
     private static volatile BridgeServer sServer;
     private static volatile String sToken = "";
     private static volatile XposedModule sModule;
-    private static volatile PrefsPort sPrefs;
+    private static volatile ConfigPort sPort;
 
     private Bridge() {}
 
@@ -62,14 +62,15 @@ final class Bridge {
         stop();
 
         // 配置写入能力决定写类工具能不能做，启动时探一次并如实上报。
-        PrefsPort prefs = sPrefs;
-        if (prefs == null) {
-            prefs = new PrefsPort(module);
-            sPrefs = prefs;
+        // 现在写的是本进程自己的配置文件（与 App 无关），探的就是那个目录。
+        ConfigPort configPort = sPort;
+        if (configPort == null) {
+            configPort = new ConfigPort();
+            sPort = configPort;
         }
-        prefs.probe();
+        configPort.probe();
 
-        HostTools tools = new HostTools(module, config, STATS, prefs);
+        HostTools tools = new HostTools(module, config, STATS, configPort);
         McpBridge mcp = new McpBridge(tools, STATS, config.token, NativeCore.version());
         BridgeServer server = new BridgeServer(mcp, BridgeLog.ring(), Bridge::log,
                 Contract.BRIDGE_PORT);
@@ -130,11 +131,6 @@ final class Bridge {
     static boolean running() {
         BridgeServer s = sServer;
         return s != null && s.running();
-    }
-
-    /** 配置写入端口；未启动或未探测时为 null。 */
-    static PrefsPort prefs() {
-        return sPrefs;
     }
 
     static void log(String msg) {

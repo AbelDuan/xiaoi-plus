@@ -13,18 +13,21 @@ import plus.xiaoi.module.core.Contract;
 /**
  * 「写配置」请求的解析与白名单校验（纯 JVM）。
  *
- * <p>App 进程的 relay 只接受经过这里校验的操作。白名单是<b>刻意收窄</b>的：</p>
+ * <p>能力桥只接受经过这里校验的操作。白名单按<b>信任级别</b>分三档：</p>
  *
  * <table>
- *   <tr><th>键</th><th>为什么允许 / 拒绝</th></tr>
- *   <tr><td>{@code model}</td><td>换模型不影响小爱能不能用——最坏是回答变差</td></tr>
- *   <tr><td>{@code marker}</td><td>只加一个请求头标识，无副作用</td></tr>
- *   <tr><td>{@code prompt_text} / {@code prompt_mode}</td><td>提示词可解释、可回退</td></tr>
+ *   <tr><th>键</th><th>谁能写 / 为什么</th></tr>
+ *   <tr><td>{@code model}</td><td>任何持令牌的调用方。换模型不影响小爱能不能用——最坏是回答变差</td></tr>
+ *   <tr><td>{@code marker}</td><td>同上。只加一个请求头标识，无副作用</td></tr>
+ *   <tr><td>{@code prompt_text} / {@code prompt_mode}</td><td>同上。提示词可解释、可回退</td></tr>
  *   <tr><td>{@code base_url} / {@code api_key}</td>
- *       <td><b>拒绝</b>：远程把端点改掉等于「让小爱把所有对话发到我的服务器」，
- *           这是不可逆的信任破坏。只能在手机 App 里改</td></tr>
- *   <tr><td>{@code enabled} / {@code bridge} / {@code token}</td>
- *       <td><b>拒绝</b>：开关和令牌是撤回通道本身。远程能关它 = 能锁死你</td></tr>
+ *       <td><b>敏感</b>：只有本机完整档（{@code allowSensitive}）能写。远程把端点改掉等于
+ *           「让小爱把所有对话发到我的服务器」，这是不可逆的信任破坏</td></tr>
+ *   <tr><td>{@code enabled} / {@code vision} / {@code force_unsupported}</td>
+ *       <td><b>敏感</b>：同上。总开关被远程关掉就等于能锁死你</td></tr>
+ *   <tr><td>{@code bridge} / {@code token}</td>
+ *       <td><b>一律拒绝</b>：那是写入通道本身，存放在 App 侧 prefs。让通道改自己的开关，
+ *           第一次关掉就再也没人能打开</td></tr>
  * </table>
  *
  * <p>请求格式（两种都接受）：</p>
@@ -59,8 +62,7 @@ public final class ConfigWrite {
 
     /** 敏感键集合：只读/远程调用方一律拒绝，full 档本机调用方才放行。 */
     private static final java.util.Set<String> SENSITIVE = new java.util.LinkedHashSet<String>(
-            java.util.Arrays.asList(K_BASE_URL, K_API_KEY, K_ENABLED, K_VISION, K_FORCE,
-                    K_BRIDGE, K_TOKEN));
+            java.util.Arrays.asList(K_BASE_URL, K_API_KEY, K_ENABLED, K_VISION, K_FORCE));
 
     /** 一次写操作。{@code stringValue == null} 表示布尔型。 */
     public static final class Op {
@@ -110,6 +112,8 @@ public final class ConfigWrite {
         Map<String, String> m = new LinkedHashMap<String, String>();
         m.put("target_version", "版本绑定只能在手机 App 内修改");
         m.put("target_apk", "版本绑定只能在手机 App 内修改");
+        m.put("bridge", "能力桥开关是写入通道本身，存放在 App 侧；从通道里改它等于自断后路");
+        m.put("token", "能力桥令牌是写入通道本身，存放在 App 侧；从通道里改它等于自断后路");
         return m;
     }
 

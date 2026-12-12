@@ -5,8 +5,12 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import plus.xiaoi.module.core.config.ModelPreferences
 import plus.xiaoi.module.hook.NativeCore
+import plus.xiaoi.module.ui.BridgeRepo
 
 /**
  * 仅调试用的配置写入通道。
@@ -15,7 +19,11 @@ import plus.xiaoi.module.hook.NativeCore
  * 无法用 adb 输入文本。为了能在不碰 UI 的情况下验证 hook 链路，提供一个广播入口。
  *
  * 安全边界：只在 debug 构建注册（见 AndroidManifest 的 debug overlay），
- * 正式版不存在。写入内容与设置页完全一致，走同一份 RemotePreferences。
+ * 正式版不存在。
+ *
+ * 落点与设置页完全一致：
+ * - 通道自身的开关（bridge / token）写 App 侧 prefs——它不经桥，否则首次开启无从下手；
+ * - 其余字段走 [BridgeRepo.saveConfig]，与界面同一个入口，最终落到小爱侧的 config.json。
  */
 class DebugConfigReceiver : BroadcastReceiver() {
 
@@ -38,40 +46,54 @@ class DebugConfigReceiver : BroadcastReceiver() {
         val force = intent.getBooleanExtra("force", false)
         val token = intent.getStringExtra("token").orEmpty()
 
-        val result = runCatching {
-            val edit = prefs.edit()
-            if (enabled) {
-                val info = context.packageManager
-                    .getPackageInfo(
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                if (enabled) {
+                    val info = context.packageManager.getPackageInfo(
                         plus.xiaoi.module.core.config.ConfigProvider.Scope.DEFAULT_TARGET, 0,
                     )
-                require(NativeCore.safeIsSupported(info.versionName) || force) {
-                    "小爱版本 ${info.versionName} 未适配（加 --ez force true 可强制）"
+                    require(NativeCore.safeIsSupported(info.versionName) || force) {
+                        "小爱版本 ${info.versionName} 未适配（加 --ez force true 可强制）"
+                    }
                 }
-                edit.putString(ModelPreferences.TARGET_VERSION, info.versionName)
-                edit.putString(
-                    ModelPreferences.TARGET_APK,
-                    requireNotNull(info.applicationInfo).sourceDir,
+
+                // 通道自身的开关：App 侧 prefs，永远能写
+                val channelOk = prefs.edit().apply {
+                    putBoolean(ModelPreferences.BRIDGE, bridge)
+                    if (token.isNotEmpty()) putString(ModelPreferences.TOKEN, token)
+                    putLong(ModelPreferences.REV, System.currentTimeMillis())
+                }.commit()
+                if (!channelOk) {
+                    Log.w(TAG, "写入失败：通道开关写不进 prefs")
+                    return@launch
+                }
+
+                val effToken = if (token.isNotEmpty()) token
+                else prefs.getString(ModelPreferences.TOKEN, "").orEmpty()
+                val err = BridgeRepo.saveConfig(
+                    effToken,
+                    mapOf(
+                        "enabled" to enabled,
+                        "endpoint" to baseUrl,
+                        "apiKey" to apiKey,
+                        "model" to model,
+                        "marker" to marker,
+                        "vision" to true,
+                        "forceUnsupported" to force,
+                        "promptText" to promptText,
+                        "promptMode" to promptMode,
+                    ),
                 )
+                val summary = "已写入：enabled=$enabled model=$model marker=$marker " +
+                    "prompt=${promptText.length}字 bridge=$bridge token=${effToken.length}位"
+                Log.i(TAG, if (err == null) summary else "写入失败：$err")
+            } catch (t: Throwable) {
+                Log.w(TAG, "写入失败：${t.message}")
+            } finally {
+                pending.finish()
             }
-            check(
-                edit.putBoolean(ModelPreferences.ENABLED, enabled)
-                    .putString(ModelPreferences.BASE_URL, baseUrl)
-                    .putString(ModelPreferences.MODEL, model)
-                    .putString(ModelPreferences.API_KEY, apiKey)
-                    .putBoolean(ModelPreferences.MARKER, marker)
-                    .putString(ModelPreferences.PROMPT_TEXT, promptText)
-                    .putString(ModelPreferences.PROMPT_MODE, promptMode)
-                    .putBoolean(ModelPreferences.BRIDGE, bridge)
-                    .putString(ModelPreferences.TOKEN, token)
-                    .putBoolean(ModelPreferences.FORCE_UNSUPPORTED, force)
-                    .putLong(ModelPreferences.REV, System.currentTimeMillis())
-                    .commit()
-            ) { "commit 失败" }
         }
-        val summary = "已写入：enabled=$enabled model=$model marker=$marker " +
-            "prompt=${promptText.length}字 bridge=$bridge token=${token.length}位"
-        Log.i(TAG, if (result.isSuccess) summary else "写入失败：${result.exceptionOrNull()?.message}")
     }
 
     private companion object {

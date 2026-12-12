@@ -22,7 +22,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import plus.xiaoi.module.ConfigRelay
 import plus.xiaoi.module.core.Contract
 import plus.xiaoi.module.core.config.ModelPreferences
 
@@ -116,13 +115,7 @@ fun BridgeCard(
         SectionLabel("端口")
         // 两个都是「连哪儿」的事实，用紧凑的信息行并排贴近，不各占一张大卡。
         RowGroup {
-            InfoCard(0, 2, "能力桥（小爱进程）", "${Contract.BRIDGE_PORT}")
-            InfoCard(
-                1,
-                2,
-                "写 relay（App 进程）",
-                if (ConfigRelay.port() > 0) "${ConfigRelay.port()} · 运行中" else "未运行",
-            )
+            InfoCard(0, 1, "能力桥（小爱进程）", "${Contract.BRIDGE_PORT}")
         }
 
         SectionLabel("工具")

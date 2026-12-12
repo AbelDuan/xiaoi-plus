@@ -207,7 +207,7 @@ final class HookInstaller {
         }
 
         // 附加能力：各自独立，失败只降级该能力。
-        boolean vision = installVision(module, loader, versionName, ready);
+        boolean vision = installVision(module, loader, versionName, ready, config.vision);
         boolean provider = installProvider(module, type, ready, config);
         int prompt = installPrompt(module, loader, versionName, ready, config);
 
@@ -226,7 +226,11 @@ final class HookInstaller {
      * 暂停态由 Rust 返回 false，保持小爱自身判断。</p>
      */
     private static boolean installVision(XposedModule module, ClassLoader loader,
-                                         String versionName, AtomicBoolean ready) {
+                                         String versionName, AtomicBoolean ready, boolean enabled) {
+        if (!enabled) {
+            log(module, "视觉开关在配置里关着，跳过（图片会被小爱换成占位文本）");
+            return false;
+        }
         String className = NativeCore.safeClassFor(versionName, NativeCore.SLOT_VISION);
         if (className.length() == 0) {
             log(module, "映射表里没有 " + versionName + " 的 VISION，视觉开关跳过");

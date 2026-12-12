@@ -27,6 +27,8 @@ public final class TargetConfig {
     public final boolean enabled;
     /** 请求头 provider 标识开关。 */
     public final boolean marker;
+    /** 视觉开关：是否让第三方模型拿到图片。 */
+    public final boolean vision;
     /** 能力桥开关。 */
     public final boolean bridge;
     public final String token;
@@ -48,6 +50,15 @@ public final class TargetConfig {
     public TargetConfig(String baseUrl, String apiKey, String model, boolean enabled,
                         boolean marker, boolean bridge, String token,
                         String promptText, String promptMode, long cfgRev) {
+        this(baseUrl, apiKey, model, enabled, marker, bridge, token, promptText, promptMode,
+                cfgRev, true);
+    }
+
+    /** 全量构造；{@code vision} 放最后，避免与既有位置参数混淆。 */
+    public TargetConfig(String baseUrl, String apiKey, String model, boolean enabled,
+                        boolean marker, boolean bridge, String token,
+                        String promptText, String promptMode, long cfgRev, boolean vision) {
+        this.vision = vision;
         this.baseUrl = nz(baseUrl);
         this.apiKey = nz(apiKey);
         this.model = nz(model);
