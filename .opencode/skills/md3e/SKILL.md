@@ -1,6 +1,6 @@
 ---
 name: Material Design 3 Expressive
-description: Google Material 3 Expressive（M3E）规范速查与本项目落地清单。写或改 app 模块 Compose 界面时使用：行卡片规格（每行一张卡+8dp 间隔+titleLarge）、配色角色、字号阶梯、形状、间距、组件（顶栏/短导航栏/卡片/列表/开关/对话框）、页面结构与提交前检查表。
+description: Google Material 3 Expressive（M3E）规范速查与本项目落地清单。写或改 app 模块 Compose 界面时使用：行卡片规格（一行一卡、首尾 28dp / 相接 6dp / 缝隙 2dp、标题 titleMedium 16 + 说明 bodyMedium 14）、配色角色、字号阶梯、形状、间距、组件（顶栏/短导航栏/卡片/列表/开关/对话框）、页面结构与提交前检查表。
 ---
 
 # Material Design 3 Expressive（项目级）
@@ -19,7 +19,7 @@ description: Google Material 3 Expressive（M3E）规范速查与本项目落地
 
 1. **只用语义 token**：`MaterialTheme.colorScheme.*` / `typography.*` / `shapes.*`。
    不写 hex、不写 `fontSize = 17.sp`、不写 `RoundedCornerShape(20.dp)`。
-2. **列表行 = 一张卡**，行与行之间 **8dp 间隔**，不用分割线。
+2. **列表行 = 一张卡**：相接边 6dp、缝隙 2dp、首尾外边 28dp。不用分割线。
 3. **行内排版是「标题在上、值在下」**，不是左标签右数值。
 4. **4dp 栅格**；页面左右边距 20dp（M3 下限 16dp，本项目对齐参考稿取 20）。
 5. **最小触控 48×48dp**。
@@ -83,5 +83,5 @@ description: Google Material 3 Expressive（M3E）规范速查与本项目落地
 
 - 一级：**主页 / 增强 / 关于**，底栏 `ShortNavigationBar`（Expressive）
 - 二级：从「增强」的行点进去（模型参数 / 记忆 / MCP），顶栏带返回箭头、**无底栏**
-- 列表一律「卡外小标题 + 若干独立行卡片（8dp 间隔）」
+- 列表一律「卡外小标题 + 分段圆角的行卡片组（缝隙 2dp）」
 - 详情页是表单，允许更密的卡片分组；但字段组标题字号要与行卡片对齐
