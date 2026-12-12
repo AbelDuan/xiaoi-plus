@@ -130,7 +130,7 @@ tests            纯 JVM 断言（无 JUnit）
 - `docs/v0.1-verification.md` — v0.1 真机验收结论
 - `docs/v0.2-verification.md` — v0.2 能力、静态核对与构建证据
 - `docs/architecture.md` — 分层（L0–L7）、依赖方向、能力矩阵；改代码前先看它
-- `docs/ui.md` — 界面三页、数据来源、设计约束
+- `docs/ui.md` — 页面结构与数据来源；**UI 与动效规范统一看 `.opencode/skills/md3e/`**
 - `docs/release-1.0.0.md` — 1.0.0 发布说明（校验和、签名密钥位置、升级注意）
 - `docs/release-1.0.1.md` — 1.0.1：8.2.90 适配、未适配版本手动安装、数据导出
 - `.opencode/skills/md3e/` — **改 UI 必读**：M3 Expressive 规范（行用官方 `SegmentedListItem` 16/4/2dp；卡用官方 filled card 12dp；一级页用 `MediumFlexibleTopAppBar`）、组件规格、检查表
