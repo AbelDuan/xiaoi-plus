@@ -30,12 +30,24 @@ import plus.xiaoi.module.core.config.ModelPreferences
  */
 @Composable
 fun EnhanceScreen(
-    prefs: SharedPreferences,
+    prefs: SharedPreferences?,
     reloadKey: Int,
     onOpen: (Detail) -> Unit,
     modifier: Modifier = Modifier,
     onMessage: (String) -> Unit,
 ) {
+    // 配置服务没连上：只说明原因，不显示一堆点不动的开关。
+    if (prefs == null) {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 4.dp),
+        ) {
+            ServiceMissingCard()
+        }
+        return
+    }
     val token = prefs.getString(ModelPreferences.TOKEN, "").orEmpty()
     val cfg = remember(prefs, reloadKey) { ModelPreferences.decode(prefs.all) }
 

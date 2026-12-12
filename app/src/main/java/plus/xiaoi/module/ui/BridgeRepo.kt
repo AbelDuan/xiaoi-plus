@@ -83,12 +83,19 @@ object BridgeRepo {
         return@withContext (second["error"] as? String) ?: "写入失败"
     }
 
-    suspend fun memorySection(token: String, section: String): MemorySection =
+    suspend fun memorySection(
+        token: String,
+        section: String,
+        file: String = "MEMORY",
+        limit: Int = Contract.MEMORY_GET_LIMIT_MAX,
+    ): MemorySection =
         withContext(Dispatchers.IO) {
             if (token.isEmpty()) return@withContext MemorySection(false, "", "未配置访问令牌")
             val data = tool(
                 token, "xiaoai_memory",
-                mapOf<String, Any?>("op" to "get", "section" to section), "full",
+                mapOf<String, Any?>(
+                    "op" to "get", "section" to section, "file" to file, "limit" to limit,
+                ), "full",
             ) ?: return@withContext MemorySection(false, "", "读取失败（需要完整档）")
             MemorySection(
                 found = data["found"] == true,
@@ -147,9 +154,9 @@ object BridgeRepo {
         Logs(out, (parsed["lastSeq"] as? Number)?.toLong() ?: since, "")
     }
 
-    suspend fun memory(token: String): Memory = withContext(Dispatchers.IO) {
+    suspend fun memory(token: String, file: String = "MEMORY"): Memory = withContext(Dispatchers.IO) {
         if (token.isEmpty()) return@withContext Memory(emptyList(), 0, "", "未配置访问令牌")
-        val data = tool(token, "xiaoai_memory", mapOf("op" to "get"), "full")
+        val data = tool(token, "xiaoai_memory", mapOf<String, Any?>("op" to "get", "file" to file), "full")
             ?: return@withContext Memory(emptyList(), 0, "", "读取失败（需要 ?profile=full）")
         val secs = (data["sections"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
         val preview = data["preview"] as? List<*> ?: emptyList<Any?>()
@@ -164,6 +171,18 @@ object BridgeRepo {
 
     // ------------------------------------------------------------- 内部
 
+    /** 工具名 + 描述（导出用）。 */
+    data class ToolInfo(val name: String, val description: String)
+    suspend fun tools(token: String, profile: String?): List<ToolInfo> =
+        withContext(Dispatchers.IO) {
+            val res = mcp(token, profile, "tools/list", null) ?: return@withContext emptyList()
+            val list = res["tools"] as? List<*> ?: return@withContext emptyList()
+            list.mapNotNull { row ->
+                val m = row as? Map<*, *> ?: return@mapNotNull null
+                val n = m["name"] as? String ?: return@mapNotNull null
+                ToolInfo(n, (m["description"] as? String).orEmpty())
+            }
+        }
     private fun toolNames(token: String, profile: String?): List<String> {
         val res = mcp(token, profile, "tools/list", null) ?: return emptyList()
         val tools = res["tools"] as? List<*> ?: return emptyList()

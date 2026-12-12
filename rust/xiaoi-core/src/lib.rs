@@ -31,7 +31,8 @@ pub use prompt::{
     MODE_REPLACE,
 };
 pub use version::{
-    is_supported, known, major_minor, match_exact, match_major_minor, supported_list, Profile, Slot,
+    is_supported, known, major_minor, match_exact, match_major_minor, newest, supported_list,
+    Profile, Slot,
 };
 
 /// 本 crate 的语义版本，供 JNI 侧核对二进制是否与 Java 期望一致。
@@ -51,7 +52,7 @@ mod tests {
         // 编译期验证 re-export 正确
         assert!(is_supported("8.2.81.10409"));
         assert!(is_active(true, Some("https://x"), Some("m")));
-        assert_eq!(known().len(), 3);
+        assert_eq!(known().len(), 4);
         assert!(Slot::from_index(0).is_some());
         assert_eq!(major_minor("8.2.81.10409"), "8.2.81");
     }

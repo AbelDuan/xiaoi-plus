@@ -165,7 +165,31 @@ const KNOWN: &[Profile] = &[
             "com.aios.osbot.external.CliCommandService",
         ],
     ),
+    // 2026-12-12 实机核对：8.2.90.11316（32 个 dex，方法表逐槽位扫描）。
+    // 与 8.2.81 的混淆名**完全一致**：sm.a 仍带 getBaseUrl/getApiKey/getModel/
+    // getModelProviderId/getSystemPrompt，Vision=sm.f，qm.i/qm.j 仍含 buildOpenAIRequest/
+    // buildResponsesRequest/streamCompletion，facade / AgentDefinition / CliService 都在，
+    // 提示词出口 rj.d0#getResolvedSystemPrompt 与 facade.b$a#getResolvedSystemPrompt 也在。
+    Profile::new(
+        "8.2.90.11316",
+        "模型重定向 / 视觉开关 / 请求头标识 / 系统提示词（混淆名与 8.2.81 相同）",
+        [
+            "sm.a",
+            "sm.a#getSystemPrompt",
+            "sm.f",
+            "qm.i",
+            "qm.j",
+            "com.aios.osbot.facade.OsbotFacadeImpl",
+            "com.aios.osbot.agent.unified.AgentDefinition",
+            "com.aios.osbot.external.CliCommandService",
+        ],
+    ),
 ];
+
+/// 最新一条已适配版本。未适配的新版本可以拿它当「手动模式」的兜底映射。
+pub fn newest() -> Option<&'static Profile> {
+    KNOWN.last()
+}
 
 /// 所有已适配版本。
 pub fn known() -> &'static [Profile] {
@@ -245,6 +269,12 @@ mod tests {
         assert_eq!(p.name_of(Slot::LlmClient), "qm.j");
     }
 
+    #[test]
+    fn newest_is_last_profile() {
+        let n = newest().expect("至少有一条");
+        assert_eq!(n.version_name, "8.2.90.11316");
+        assert_eq!(n.name_of(Slot::Config), "sm.a");
+    }
     #[test]
     fn every_profile_has_prompt_exits() {
         for p in known() {

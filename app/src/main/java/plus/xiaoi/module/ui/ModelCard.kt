@@ -46,6 +46,7 @@ private data class Draft(
     val marker: Boolean,
     val promptText: String,
     val promptMode: String,
+    val force: Boolean,
 )
 
 /**
@@ -67,6 +68,10 @@ fun ModelCard(
     var apiKey by remember { mutableStateOf(initial.apiKey) }
     var model by remember { mutableStateOf(initial.model) }
     var marker by remember { mutableStateOf(initial.marker) }
+    // 安装策略，不在 TargetConfig 快照里：未适配版本是否允许「手动尝试」。
+    var force by remember {
+        mutableStateOf(prefs.getBoolean(ModelPreferences.FORCE_UNSUPPORTED, false))
+    }
     var promptText by remember { mutableStateOf(initial.promptText) }
     var promptMode by remember {
         mutableStateOf(
@@ -79,16 +84,16 @@ fun ModelCard(
     val scope = rememberCoroutineScope()
 
     val draft = Draft(enabled, baseUrl.trim(), apiKey.trim(), model.trim(), marker,
-        promptText.trim(), promptMode)
+        promptText.trim(), promptMode, force)
     val baseline = Draft(initial.enabled, initial.baseUrl, initial.apiKey, initial.model,
         initial.marker, initial.promptText,
         if (initial.promptMode == TargetConfig.MODE_REPLACE) TargetConfig.MODE_REPLACE
-        else TargetConfig.MODE_APPEND)
+        else TargetConfig.MODE_APPEND, prefs.getBoolean(ModelPreferences.FORCE_UNSUPPORTED, false))
     val dirty = draft != baseline
 
     SectionCard(
         title = "第三方大模型",
-        subtitle = "把主对话指到你自己的 OpenAI 兼容端点；保存后重启小爱生效",
+        subtitle = "小爱 ${targetVersionLabel(context)} · 保存后重启小爱生效",
     ) {
         SwitchRow(
             headline = "启用重定向",
@@ -125,6 +130,13 @@ fun ModelCard(
             supporting = "在 X-Model-Provider-Id 里标记第三方模型",
             checked = marker,
             onCheckedChange = { marker = it },
+        )
+        SwitchRow(
+            headline = "未适配版本手动安装",
+            supporting = "小爱升级后映射可能失效。打开后用最新一条已适配的混淆名去尝试；" +
+                "名字没变就能直接用，变了的槽位会各自失败并记日志（不会乱 hook）",
+            checked = force,
+            onCheckedChange = { force = it },
         )
 
         Text("系统提示词", style = MaterialTheme.typography.labelLarge)
@@ -228,8 +240,10 @@ private suspend fun persist(
         if (d.enabled) {
             val info = context.packageManager
                 .getPackageInfo(ConfigProvider.Scope.DEFAULT_TARGET, 0)
-            require(NativeCore.safeIsSupported(info.versionName)) {
-                "小爱版本 ${info.versionName} 未适配"
+            // 未适配版本默认拒绝；用户显式打开「手动安装」才放行（用最新映射去试）。
+            require(NativeCore.safeIsSupported(info.versionName) || d.force) {
+                "小爱版本 ${info.versionName} 未适配；如确实要试，" +
+                    "打开「未适配版本手动安装」后再保存"
             }
             val uri = java.net.URI(d.baseUrl)
             require(
@@ -261,6 +275,7 @@ private suspend fun persist(
                 .putBoolean(ModelPreferences.MARKER, d.marker)
                 .putString(ModelPreferences.PROMPT_TEXT, d.promptText)
                 .putString(ModelPreferences.PROMPT_MODE, d.promptMode)
+                .putBoolean(ModelPreferences.FORCE_UNSUPPORTED, d.force)
                 .putLong(ModelPreferences.REV, rev)
                 .commit(),
         ) { "配置服务写入失败" }
@@ -288,4 +303,15 @@ private fun previewPrompt(text: String, model: String): String {
         .replace("{{time}}", clock)
         .replace("{{model}}", model)
         .replace("{{device}}", device)
+}
+
+/** 卡片副标题里显示的目标版本与适配状态。 */
+@Composable
+private fun targetVersionLabel(context: Context): String = remember {
+    runCatching {
+        val info = context.packageManager
+            .getPackageInfo(ConfigProvider.Scope.DEFAULT_TARGET, 0)
+        val ok = NativeCore.safeIsSupported(info.versionName)
+        "${info.versionName}（${if (ok) "已适配" else "未适配"}）"
+    }.getOrDefault("未安装")
 }

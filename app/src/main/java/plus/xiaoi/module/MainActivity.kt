@@ -70,37 +70,17 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             XiaoiTheme {
-                val prefs = (application as ModuleApplication).preferences
-                if (prefs == null) {
-                    WaitingForService()
-                } else {
-                    XiaoiApp(prefs)
-                }
+                // 配置服务没连上也照样进主界面：主页会显示「不可运行 + 原因」，
+                // 其余页面（版本、适配列表、日志）仍可查看。
+                XiaoiApp((application as ModuleApplication).preferences)
             }
         }
     }
 }
 
-@Composable
-private fun WaitingForService() {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        CircularProgressIndicator()
-        Text("等待 Vector / LSPosed 配置服务…", style = MaterialTheme.typography.bodyLarge)
-        Text(
-            "模块需要在框架里启用并勾选「超级小爱」。配置服务连上后这里会自动打开。",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun XiaoiApp(prefs: SharedPreferences) {
+private fun XiaoiApp(prefs: SharedPreferences?) {
     var dest by remember { mutableStateOf(Dest.Home) }
     var detail by remember { mutableStateOf<Detail?>(null) }
     var reload by remember { mutableIntStateOf(0) }
@@ -180,7 +160,7 @@ private fun XiaoiApp(prefs: SharedPreferences) {
         val toast: (String) -> Unit = { msg -> scope.launch { snackbar.showSnackbar(msg) } }
 
         val d = detail
-        if (d != null) {
+        if (d != null && prefs != null) {
             DetailContent(d, prefs, context, reload, content, toast)
         } else {
             when (dest) {
@@ -199,7 +179,12 @@ private fun XiaoiApp(prefs: SharedPreferences) {
                     modifier = content,
                     onMessage = toast,
                 )
-                Dest.About -> AboutScreen(prefs = prefs, reloadKey = reload, modifier = content)
+                Dest.About -> AboutScreen(
+                    prefs = prefs,
+                    reloadKey = reload,
+                    modifier = content,
+                    onMessage = toast,
+                )
             }
         }
     }

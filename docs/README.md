@@ -6,6 +6,7 @@
 | [architecture.md](architecture.md) | 分层架构（L0 契约 / L1 内核 / L2 翻译 / L3 传输 / L4 治理 …）与能力矩阵 |
 | [ui.md](ui.md) | 界面三页、数据来源、Material 3 Expressive 约束 |
 | [release-1.0.0.md](release-1.0.0.md) | 1.0.0 发布说明：内容、安装、校验和、密钥与限制 |
+| [release-1.0.1.md](release-1.0.1.md) | 1.0.1：8.2.90 适配、手动安装、数据导出、降级入口 |
 | [sdk.md](sdk.md) | SDK 使用手册：坐标、API、错误码、兼容约定 |
 | [bridge.md](bridge.md) | 能力桥（8771）：档位、工具、写闸门、注册机制、限制 |
 | [rust-integration.md](rust-integration.md) | Rust 内核集成：结构、JNI 坑、工具链安装 |

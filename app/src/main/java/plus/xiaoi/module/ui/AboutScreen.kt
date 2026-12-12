@@ -3,6 +3,14 @@ package plus.xiaoi.module.ui
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,13 +52,35 @@ import java.util.Locale
  */
 @Composable
 fun AboutScreen(
-    prefs: SharedPreferences,
+    prefs: SharedPreferences?,
     reloadKey: Int,
     modifier: Modifier = Modifier,
+    onMessage: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val apkVersion = remember(context) { versionName(context) }
-    val token = prefs.getString(ModelPreferences.TOKEN, "").orEmpty()
+    val token = prefs?.getString(ModelPreferences.TOKEN, "").orEmpty()
+    val scope = rememberCoroutineScope()
+    var pendingExport by remember { mutableStateOf<String?>(null) }
+    // 落盘交给系统的「创建文档」选择器：用户自己决定放哪，应用不需要存储权限。
+    val saver = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/markdown"),
+    ) { uri ->
+        val text = pendingExport
+        pendingExport = null
+        if (uri != null && text != null) {
+            scope.launch {
+                val err = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openOutputStream(uri)?.use {
+                            it.write(text.toByteArray())
+                        } ?: throw IllegalStateException("无法打开目标文件")
+                    }.exceptionOrNull()?.let { "写入失败：${it.message}" } ?: ""
+                }
+                onMessage(if (err.isEmpty()) "已导出" else err)
+            }
+        }
+    }
 
     var entries by remember { mutableStateOf<List<BridgeRepo.LogEntry>>(emptyList()) }
     var logError by remember { mutableStateOf("") }
@@ -79,6 +109,7 @@ fun AboutScreen(
             .padding(horizontal = 20.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (prefs == null) ServiceMissingCard()
         SectionLabel("版本")
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             InfoCard(RowPos.First, "APK 版本", apkVersion)
@@ -164,6 +195,24 @@ fun AboutScreen(
             }
         }
 
+        SectionLabel("导出")
+        EntryCard(
+            pos = RowPos.Only,
+            icon = Icons.Filled.Share,
+            title = "导出数据",
+            subtitle = "记忆 + 工具清单 + 能力信息（Markdown）",
+            onClick = {
+                scope.launch {
+                    val doc = Exporter.build(context, token)
+                    if (doc.error.isNotEmpty()) {
+                        onMessage(doc.error)
+                    } else {
+                        pendingExport = doc.content
+                        saver.launch(doc.fileName)
+                    }
+                }
+            },
+        )
         SectionLabel("作者与许可")
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             InfoCard(RowPos.First, "作者", "轩辕落雪")

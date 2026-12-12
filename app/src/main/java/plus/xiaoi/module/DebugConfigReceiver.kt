@@ -35,6 +35,7 @@ class DebugConfigReceiver : BroadcastReceiver() {
         val promptText = intent.getStringExtra("promptText").orEmpty()
         val promptMode = intent.getStringExtra("promptMode") ?: "append"
         val bridge = intent.getBooleanExtra("bridge", false)
+        val force = intent.getBooleanExtra("force", false)
         val token = intent.getStringExtra("token").orEmpty()
 
         val result = runCatching {
@@ -44,8 +45,8 @@ class DebugConfigReceiver : BroadcastReceiver() {
                     .getPackageInfo(
                         plus.xiaoi.module.core.config.ConfigProvider.Scope.DEFAULT_TARGET, 0,
                     )
-                require(NativeCore.safeIsSupported(info.versionName)) {
-                    "小爱版本 ${info.versionName} 未适配"
+                require(NativeCore.safeIsSupported(info.versionName) || force) {
+                    "小爱版本 ${info.versionName} 未适配（加 --ez force true 可强制）"
                 }
                 edit.putString(ModelPreferences.TARGET_VERSION, info.versionName)
                 edit.putString(
@@ -63,6 +64,7 @@ class DebugConfigReceiver : BroadcastReceiver() {
                     .putString(ModelPreferences.PROMPT_MODE, promptMode)
                     .putBoolean(ModelPreferences.BRIDGE, bridge)
                     .putString(ModelPreferences.TOKEN, token)
+                    .putBoolean(ModelPreferences.FORCE_UNSUPPORTED, force)
                     .putLong(ModelPreferences.REV, System.currentTimeMillis())
                     .commit()
             ) { "commit 失败" }

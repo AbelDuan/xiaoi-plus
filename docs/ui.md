@@ -63,6 +63,7 @@
 | 版本 | APK / Rust 内核 / 两个端口 / MCP 协议版本 |
 | 已适配的小爱版本 | 来自内核映射表，读不到就说明读不到 |
 | 日志 | 能力桥环形缓冲（≤300 条），刷新 / 自动刷新 / 清空显示 |
+| 导出 | 「导出数据」：记忆 + 工具清单 + 能力状态 → 一份 Markdown，走系统「创建文档」选择器 |
 | 作者与许可 | 作者、项目地址、GPL-3.0 / Apache-2.0 边界 |
 
 日志放这里而不是单开一页：它属于「出问题才看」的信息，和版本、适配列表同类，
@@ -97,6 +98,7 @@ foundations / components / patterns / expressive / checklist 五份参考。
 | 提示 | `InfoBanner`：tonal 圆角横幅 + 前置图标，不用裸文字 |
 | 空态 | `EmptyState`：96dp 圆形底 + 40dp 图标 + headline + 说明 + 可选按钮 |
 | 加载 | `LoadingIndicator`（Expressive 形状变形），不用普通转圈 |
+| 配置服务缺失 | 不禁用界面：主页显示「不可运行 + 原因」，其余页照常可看 |
 | 颜色 | 只用语义角色，不写 hex |
 | 动效 | `MaterialExpressiveTheme` + `MotionScheme.expressive()` |
 | 边到边 | `enableEdgeToEdge()`，insets 交给 Scaffold / TopAppBar |

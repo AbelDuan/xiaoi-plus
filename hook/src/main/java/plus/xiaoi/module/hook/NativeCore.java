@@ -380,6 +380,18 @@ public final class NativeCore {
         }
     }
 
+    /**
+     * 最新一条已适配版本。
+     *
+     * <p>未适配的新版本可以用它当「手动模式」的兜底映射：名字对不上时各槽位
+     * 会各自失败并记日志，不会乱 hook；名字恰好没变（常见于小版本升级）就正好能用。</p>
+     */
+    static String safeNewestVersion() {
+        String list = safeSupportedList();
+        if (list.length() == 0) return "";
+        String[] parts = list.split(",");
+        return parts[parts.length - 1].trim();
+    }
     /** 已适配版本列表（保持顺序）。 */
     public static Map<String, String> supportedWithSummary() {
         Map<String, String> out = new LinkedHashMap<String, String>();

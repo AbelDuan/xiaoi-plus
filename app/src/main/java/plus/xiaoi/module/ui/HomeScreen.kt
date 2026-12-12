@@ -42,18 +42,31 @@ import plus.xiaoi.module.core.config.ModelPreferences
  */
 @Composable
 fun HomeScreen(
-    prefs: SharedPreferences,
+    prefs: SharedPreferences?,
     reloadKey: Int,
     onOpenEnhance: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val token = prefs.getString(ModelPreferences.TOKEN, "").orEmpty()
+    val token = prefs?.getString(ModelPreferences.TOKEN, "").orEmpty()
     var snapshot by remember { mutableStateOf<BridgeRepo.Snapshot?>(null) }
 
     LaunchedEffect(token, reloadKey) {
         snapshot = BridgeRepo.snapshot(token)
     }
 
+    // 配置服务没连上时也要能进页面：只说明原因，不拿整屏挡住。
+    if (prefs == null) {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ServiceWaitCard()
+        }
+        return
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -79,7 +92,7 @@ fun HomeScreen(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun LoadingCard() {
+private fun LoadingCard(text: String = "正在连接能力桥…") {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
@@ -91,7 +104,7 @@ private fun LoadingCard() {
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             LoadingIndicator()
-            Text("正在连接能力桥…", style = MaterialTheme.typography.bodyLarge)
+            Text(text, style = MaterialTheme.typography.bodyLarge)
         }
     }
 }
@@ -245,4 +258,15 @@ private fun StatTile(value: String, label: String, modifier: Modifier = Modifier
             )
         }
     }
+}
+
+/** 没连上配置服务时：先转 2 秒（框架绑定需要一点时间），再把原因写清楚。 */
+@Composable
+private fun ServiceWaitCard() {
+    var waited by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(2000)
+        waited = true
+    }
+    if (waited) ServiceMissingCard() else LoadingCard("正在连接配置服务…")
 }
