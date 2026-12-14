@@ -30,6 +30,8 @@ public final class XiaoiToolSet {
     public static final String T_LOGS = "xiaoai_logs";
     public static final String T_STATS = "xiaoai_stats";
     public static final String T_PROMPT = "xiaoai_prompt";
+    /** token 消耗与官方消耗计数。只读档也给：这是诊断能力，不是写操作。 */
+    public static final String T_USAGE = "xiaoai_usage";
     public static final String T_MEMORY = "xiaoai_memory";
     public static final String T_SWITCH_MODEL = "xiaoai_switch_model";
 
@@ -44,6 +46,7 @@ public final class XiaoiToolSet {
                 new LogsTool(tools),
                 new StatsTool(tools),
                 new PromptTool(tools),
+                new UsageTool(tools),
                 new MemoryTool(tools),
                 new SwitchModelTool(tools));
     }
@@ -114,7 +117,8 @@ public final class XiaoiToolSet {
 
         @Override
         public Map<String, Object> call(Context ctx, Map<String, Object> args) {
-            return t.config();
+            // 只读档只给脱敏摘要；完整档额外带 editable（界面回填要用明文与两个策略位）
+            return t.config(ctx.full);
         }
     }
 
@@ -234,6 +238,53 @@ public final class XiaoiToolSet {
         }
     }
 
+    /** token 消耗计数：本地用量、上游账本、官方差值。只读。 */
+    private static final class UsageTool implements McpTool {
+        private final XiaoiTools t;
+
+        UsageTool(XiaoiTools t) {
+            this.t = t;
+        }
+
+        @Override
+        public String name() {
+            return T_USAGE;
+        }
+
+        @Override
+        public String description() {
+            return "token 消耗计数：按来源分开给三份数——"
+                    + "local（我们数到的请求/响应 token，含 reasoning 与 cached）、"
+                    + "upstream（中转站账本，最权威，含官方价）、"
+                    + "officialDelta（官方模型消耗，由账本差值反推，只有总量）。"
+                    + "refresh=true 会先去拉一次上游账本（较慢，需要端点可达）。";
+        }
+
+        @Override
+        public boolean readonly() {
+            return true;
+        }
+
+        @Override
+        public Map<String, Object> inputSchema() {
+            Map<String, Object> s = Schemas.empty();
+            Map<String, Object> props = Json.obj();
+            props.put("refresh", Schemas.boolProp(
+                    "是否先拉一次上游账本（GET /v1/usage）；默认 false 用缓存"));
+            props.put("limit", Schemas.intProp(0, Contract.LOGS_LIMIT_MAX,
+                    "最近多少条明细，0 = 只要汇总"));
+            s.put("properties", props);
+            return s;
+        }
+
+        @Override
+        public Map<String, Object> call(Context ctx, Map<String, Object> args) {
+            boolean refresh = Json.optBoolean(args, "refresh", false);
+            int limit = (int) Schemas.clamp(Json.optLong(args, "limit", 0L),
+                    0, Contract.LOGS_LIMIT_MAX);
+            return t.usage(refresh, limit);
+        }
+    }
     // ------------------------------------------------------------- 记忆（两步确认）
 
     private static final class MemoryTool implements McpTool {

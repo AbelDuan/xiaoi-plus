@@ -136,6 +136,7 @@ Profile::new("8.2.81.10409", "模型重定向 / 视觉开关 / 请求头标识 /
 | `xiaoai_logs` | 只读 | 进程内环形日志（最多 300 条，可按 `seq` 增量拉） |
 | `xiaoai_stats` | 只读 | 桥的工具调用统计（按天、按工具） |
 | `xiaoai_prompt` | 只读 | 系统提示词：模式 / 正文 / 占位符 / 出口数 / 注入命中次数 |
+| `xiaoai_usage` | 只读 | token 消耗：本地计数 / 中转站账本 / 官方差值估算（三份数分开） |
 | `xiaoai_memory` | 完整 | 按 `##` 小节读写 `MEMORY.md` 与 `outline.md`（写需两步确认） |
 | `xiaoai_switch_model` | 完整 | 写配置：模型 / 端点 / 密钥 / 开关 / 标识 / 提示词，**写文件后立即热更新，无需重启小爱** |
 
@@ -202,7 +203,7 @@ Gradle 会自动定位 `~/.cargo/bin/cargo.exe` 与 NDK 路径；换机器时改
 
 ```bash
 cargo test --manifest-path rust/Cargo.toml   # 40 项（Rust 内核）
-bash tests/run.sh                            # 398 项（Java 侧，含协议层、工具注册表、配置文件与协商）+ 可运行示例
+bash tests/run.sh                            # 461 项（Java 侧，含协议层、工具注册表、用量账本、配置与协商）+ 可运行示例
 ```
 
 `tests/run.sh` 直接按源码编译 `sdk-protocol` + `sdk-client` + 能力桥纯逻辑 + 测试，

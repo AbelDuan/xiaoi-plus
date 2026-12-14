@@ -20,7 +20,8 @@ public interface XiaoiTools {
 
     Map<String, Object> status();
 
-    Map<String, Object> config();
+    /** 配置现状；{@code full} 为 true 时额外返回可编辑的完整值（含密钥明文）。 */
+    Map<String, Object> config(boolean full);
 
     Map<String, Object> logs(int limit, long since);
 
@@ -40,4 +41,12 @@ public interface XiaoiTools {
 
     /** 写配置；返回 {ok, applied[], note} 或 {ok:false, error}。 */
     Map<String, Object> configWrite(List<ConfigWrite.Op> ops);
+
+    /**
+     * 用量账本。
+     *
+     * @param refresh 是否先拉一次上游账本（中转站 {@code /v1/usage}）
+     * @param limit   最近多少条明细；{@code <= 0} 不要明细
+     */
+    Map<String, Object> usage(boolean refresh, int limit);
 }

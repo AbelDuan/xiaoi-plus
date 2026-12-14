@@ -76,6 +76,19 @@ public final class HostTools {
         return call(ToolCatalog.CONFIG, null);
     }
 
+    /**
+     * 配置 + 可编辑的完整值（界面回填用）。
+     *
+     * <p>{@code xiaoai_config} 在完整档会多返回一个 {@code editable} 段（端点、密钥明文、
+     * 模型、开关、视觉、手动安装、提示词）。只读档拿不到它——这是刻意的：把明文密钥
+     * 交给一个「只读诊断」档位没有道理。</p>
+     */
+    public McpClient.Result configEditable() {
+        // 显式走 full 档：CONFIG 在只读档也有，但只有 full 才带 editable 段
+        return mcp.toolsCall(toolName(ToolCatalog.CONFIG), (Map<String, Object>) null,
+                ToolCatalog.PROFILE_FULL);
+    }
+
     /** 日志环。{@code limit <= 0} 用服务端默认，{@code since <= 0} 表示从头。 */
     public McpClient.Result logs(int limit, long since) {
         Map<String, Object> args = Json.obj();
@@ -94,6 +107,19 @@ public final class HostTools {
     /** 提示词：模式/正文长度/占位符/出口数/注入命中次数。 */
     public McpClient.Result prompt() {
         return call(ToolCatalog.PROMPT, null);
+    }
+
+    /**
+     * token 消耗计数。
+     *
+     * @param refresh 是否先拉一次上游账本（较慢，需要端点可达）
+     * @param limit   最近明细条数，0 = 只要汇总
+     */
+    public McpClient.Result usage(boolean refresh, int limit) {
+        Map<String, Object> args = Json.obj();
+        args.put("refresh", Boolean.valueOf(refresh));
+        args.put("limit", Integer.valueOf(limit));
+        return call(ToolCatalog.USAGE, args);
     }
 
     /** 工具清单。{@code profile} 为空时用服务端默认档。 */

@@ -241,7 +241,7 @@ public final class SdkClientTest {
             T.eq("空 map 本地拒绝", Boolean.FALSE,
                     Boolean.valueOf(ht.writeConfig(new java.util.LinkedHashMap<String, Object>()).ok));
 
-            T.eq("只读档工数", Integer.valueOf(5), ToolCatalog.READONLY.size());
+            T.eq("只读档工数", Integer.valueOf(6), ToolCatalog.READONLY.size());
             T.eq("写类额外工数", Integer.valueOf(2), ToolCatalog.WRITE_EXTRA.size());
             T.eq("工具前缀", "svc__xiaoai_status",
                     ToolCatalog.withPrefix("svc__", ToolCatalog.STATUS));

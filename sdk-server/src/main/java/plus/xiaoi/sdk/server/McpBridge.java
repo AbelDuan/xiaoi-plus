@@ -208,7 +208,7 @@ public final class McpBridge {
 
         Map<String, Object> data;
         try {
-            data = tool.call(new McpTool.Context(gate, host.serverVersion()), args);
+            data = tool.call(new McpTool.Context(gate, host.serverVersion(), profile.isFull()), args);
         } catch (McpTool.ParamException e) {
             return error(id, -32602, e.getMessage());
         } catch (Throwable t) {

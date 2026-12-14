@@ -95,8 +95,15 @@ final class HostTools implements plus.xiaoi.module.hook.bridge.XiaoiTools {
     }
 
     @Override
-    public Map<String, Object> config() {
+    public Map<String, Object> usage(boolean refresh, int limit) {
         TargetConfig c = live();
+        return UsageStore.snapshot(c.baseUrl, c.apiKey, refresh, limit);
+    }
+
+    @Override
+    public Map<String, Object> config(boolean full) {
+        TargetConfig c = live();
+        XiaoiConfig raw = ConfigFile.load(legacyFields());
         Map<String, Object> m = Json.obj();
         m.put("enabled", c.enabled);
         m.put("endpointHost", hostOf(c.baseUrl));
@@ -108,7 +115,26 @@ final class HostTools implements plus.xiaoi.module.hook.bridge.XiaoiTools {
         m.put("promptChars", c.promptText.length());
         m.put("promptHasPlaceholders", c.promptText.indexOf("{{") >= 0);
         m.put("bridgeEnabled", c.bridge);
+        // 「可编辑的完整值」：界面要把这些回填进输入框。只有本机完整档能拿到
+        // （只读档的 config 工具不返回这一段），密钥在这里是明文——它是本机进程内
+        // 的调用，与 App 自己在输入框里显示明文是同一信任级别。
+        if (full) m.put("editable", editable(raw, c));
         return m;
+    }
+
+    /** 界面回填用：完整值 + 两个不在 TargetConfig 里的项（vision / 手动安装）。 */
+    private static Map<String, Object> editable(XiaoiConfig raw, TargetConfig c) {
+        Map<String, Object> e = Json.obj();
+        e.put("baseUrl", c.baseUrl);
+        e.put("apiKey", c.apiKey);
+        e.put("model", c.model);
+        e.put("enabled", c.enabled);
+        e.put("marker", c.marker);
+        e.put("vision", raw == null || raw.vision);
+        e.put("forceUnsupported", raw != null && raw.forceUnsupported);
+        e.put("promptText", c.promptText);
+        e.put("promptMode", c.promptMode);
+        return e;
     }
 
     @Override

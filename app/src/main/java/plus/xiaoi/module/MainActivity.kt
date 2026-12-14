@@ -72,6 +72,7 @@ import plus.xiaoi.module.ui.LogsScreen
 import plus.xiaoi.module.ui.MemoryCard
 import plus.xiaoi.module.ui.ModelCard
 import plus.xiaoi.module.ui.SettingsScreen
+import plus.xiaoi.module.ui.UsageCard
 import plus.xiaoi.module.ui.theme.XiaoiTheme
 
 /**
@@ -424,5 +425,14 @@ private fun DetailContent(
         }
         // 日志页自己管滚动（列表可能很长），所以不套外层 verticalScroll
         Detail.Logs -> LogsScreen(prefs = prefs, modifier = modifier, onMessage = onMessage)
+        Detail.Usage -> Column(
+            modifier = modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            UsageCard(prefs = p, reloadKey = reloadKey, onMessage = onMessage)
+        }
     }
 }

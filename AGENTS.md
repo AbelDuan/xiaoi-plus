@@ -23,7 +23,7 @@
 
 # 测试
 cargo test --manifest-path rust/Cargo.toml   # 40 项，Rust 内核
-bash tests/run.sh                            # 398 项，Java 侧（含协议层、工具注册表、配置文件与协商）+ 示例
+bash tests/run.sh                            # 461 项，Java 侧（含协议层、工具注册表、用量账本、配置与协商）+ 示例
 ```
 
 ### SDK 模块的定位
@@ -155,6 +155,7 @@ tests            纯 JVM 断言（无 JUnit）
 - `docs/release-1.0.2.md` — 1.0.2：配置落单文件（relay 删除）、类名指纹版本判定
 - `docs/release-1.0.3.md` — 1.0.3：Rust 内核抽成 `sdk-native`（AAR）、壳与宿主实现分离
 - `docs/release-1.0.4.md` — 1.0.4：`sdk-server` 抽出、安装协商接入、集成指南与可运行示例
+- `docs/release-1.0.5.md` — 1.0.5：界面改读桥（修「未配置」）、token 消耗计数、内核加载目录修复
 - `.opencode/skills/md3e/` — **改 UI 必读**：M3 Expressive 规范（行用官方 `SegmentedListItem` 16/4/2dp；卡用官方 filled card 12dp；一级页用 `MediumFlexibleTopAppBar`）、组件规格、检查表
 - `.opencode/skills/perf-compose/` — **改界面/查卡顿必读**：先按 `references/measure.md` 用 gfxinfo 实测，同一构建类型前后对比，结论用 release；含本机基线与 5 个实测案例
 - `docs/bridge.md` — 能力桥（8771）档位、工具、写闸门、注册机制、限制

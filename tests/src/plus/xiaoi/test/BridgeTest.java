@@ -173,7 +173,7 @@ public final class BridgeTest {
         Map<?, ?> list = (Map<?, ?>) Json.read(bridge.handle(
                 "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/list\"}"));
         List<?> tools = (List<?>) ((Map<?, ?>) list.get("result")).get("tools");
-        T.eq("只读档五个工具", Integer.valueOf(5), tools.size());
+        T.eq("只读档六个工具（含 usage）", Integer.valueOf(6), tools.size());
         T.eq("工具顺序固定", "xiaoai_status",
                 ((Map<?, ?>) tools.get(0)).get("name"));
         T.eq("每个工具都有 inputSchema", true,
@@ -222,7 +222,7 @@ public final class BridgeTest {
         Map<String, String> kv = BridgeClient.Health.parseKeyValue(
                 bridge.healthString(8771, ToolProfile.READONLY_PROFILE));
         T.eq("health port", "8771", kv.get("port"));
-        T.eq("health tools（只读档）", "5", kv.get("tools"));
+        T.eq("health tools（只读档）", "6", kv.get("tools"));
         T.eq("health profile", "readonly", kv.get("profile"));
         T.eq("health auth", "token", kv.get("auth"));
         T.eq("health 未实现设备动作", "down", kv.get("agent"));
@@ -244,8 +244,8 @@ public final class BridgeTest {
         McpBridge full = withGate(fake, gate);
         McpBridge ro = withGate(fake, gate);
 
-        T.eq("只读档工具数", 5, ro.toolCount(ToolProfile.READONLY_PROFILE));
-        T.eq("完整档工具数", 7, full.toolCount(ToolProfile.FULL_PROFILE));
+        T.eq("只读档工具数", 6, ro.toolCount(ToolProfile.READONLY_PROFILE));
+        T.eq("完整档工具数", 8, full.toolCount(ToolProfile.FULL_PROFILE));
 
         Map<?, ?> list = (Map<?, ?>) Json.read(full.handle(
                 "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
@@ -434,6 +434,32 @@ public final class BridgeTest {
         Map<?, ?> denied = (Map<?, ?>) Json.read(ro.handle(
                 call("xiaoai_switch_model", Json.obj()), ToolProfile.READONLY_PROFILE));
         T.ok("只读档拒绝配置写", denied.get("error") != null);
+
+        // xiaoai_config 的敏感段：只读档没有 editable，完整档才有
+        Map<?, ?> roCfg = (Map<?, ?>) Json.read(withGate(fake, gate).handle(
+                call("xiaoai_config", Json.obj()), ToolProfile.READONLY_PROFILE));
+        String roText = (String) ((Map<?, ?>) ((List<?>) ((Map<?, ?>) roCfg.get("result"))
+                .get("content")).get(0)).get("text");
+        T.ok("只读档 config 不含 editable", !roText.contains("editable"));
+        Map<?, ?> fullCfg = (Map<?, ?>) Json.read(withGate(fake, gate).handle(
+                call("xiaoai_config", Json.obj()), ToolProfile.FULL_PROFILE));
+        String fullText = (String) ((Map<?, ?>) ((List<?>) ((Map<?, ?>) fullCfg.get("result"))
+                .get("content")).get(0)).get("text");
+        T.ok("完整档 config 带 editable", fullText.contains("editable"));
+
+        // xiaoai_usage：只读档也可见（诊断能力），且三份数分开给
+        String listBody = "{\"jsonrpc\":\"2.0\",\"id\":99,\"method\":\"tools/list\"}";
+        Map<?, ?> listResp = (Map<?, ?>) Json.read(
+                withGate(fake, gate).handle(listBody, ToolProfile.READONLY_PROFILE));
+        List<?> usageTools = (List<?>) ((Map<?, ?>) listResp.get("result")).get("tools");
+        boolean hasUsage = false;
+        for (Object o : usageTools) {
+            if ("xiaoai_usage".equals(((Map<?, ?>) o).get("name"))) hasUsage = true;
+        }
+        T.ok("只读档能看到 xiaoai_usage", hasUsage);
+        Map<?, ?> usageResp = (Map<?, ?>) Json.read(withGate(fake, gate).handle(
+                call("xiaoai_usage", Json.obj()), ToolProfile.READONLY_PROFILE));
+        T.ok("usage 有 local 段", usageResp.toString().contains("local"));
 
         trustGate();
     }
@@ -626,9 +652,28 @@ public final class BridgeTest {
         }
 
         @Override
-        public Map<String, Object> config() {
+        public Map<String, Object> usage(boolean refresh, int limit) {
+            Map<String, Object> m = Json.obj();
+            List<Object> local = Json.arr();
+            Map<String, Object> row = Json.obj();
+            row.put("source", "local");
+            row.put("model", "m");
+            row.put("totalTokens", Long.valueOf(65));
+            local.add(row);
+            m.put("local", local);
+            m.put("officialDeltaEstimate", Double.valueOf(0.02));
+            return m;
+        }
+
+        @Override
+        public Map<String, Object> config(boolean full) {
             Map<String, Object> m = Json.obj();
             m.put("model", "test-model");
+            if (full) {
+                Map<String, Object> e = Json.obj();
+                e.put("apiKey", "sk-test-plain");
+                m.put("editable", e);
+            }
             return m;
         }
 

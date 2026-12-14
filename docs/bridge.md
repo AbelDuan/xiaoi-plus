@@ -85,8 +85,9 @@
 | `xiaoai_logs` | 只读 | `limit`(1–300) / `since` | `entries[{seq,t,level,msg}]`、`lastSeq`、`capacity` |
 | `xiaoai_stats` | 只读 | `days`(1–90) | `summary` + `days[{date,total,tools{}}]` |
 | `xiaoai_prompt` | 只读 | — | 模式、正文、长度、占位符、出口数、**注入命中次数**、最近命中时间 |
+| `xiaoai_usage` | 只读 | `refresh` / `limit` | token 消耗三份数：`local`（本地计数）/ `upstream`（中转站账本）/ `officialDeltaEstimate`（账本差值，估算） |
 | `xiaoai_memory` | 完整 | `file` / `op` / `section` / `text` / `limit` / `confirmToken` | 按 `##` 小节读写 `MEMORY.md`、`outline.md` |
-| `xiaoai_switch_model` | 完整 | `model` / `marker` / `promptText` / `promptMode` / `confirmToken` | 热切换并立即生效（`hotReloaded`） |
+| `xiaoai_switch_model` | 完整 | `model` / `marker` / `promptText` / `promptMode` / `endpoint` / `apiKey` / `enabled` / `vision` / `forceUnsupported` / `confirmToken` | 写配置并立即生效（`hotReloaded`） |
 
 **口径注意**：`xiaoai_stats` 统计的是**能力桥工具被调用次数**，不是小爱的模型请求次数。
 两者含义不同，别混着讲（旧项目统计的是后者）。

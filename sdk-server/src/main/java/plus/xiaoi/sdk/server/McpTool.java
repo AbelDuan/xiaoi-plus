@@ -58,9 +58,13 @@ public interface McpTool {
         /** 服务端版本（进 initialize 的 serverInfo，也常被工具写进 status）。 */
         public final String version;
 
-        public Context(WriteGate gate, String version) {
+        /** 本次调用是否走完整档（{@code ?profile=full}）。敏感字段只在该档返回。 */
+        public final boolean full;
+
+        public Context(WriteGate gate, String version, boolean full) {
             this.gate = gate;
             this.version = version == null ? "" : version;
+            this.full = full;
         }
 
         /** 组装「需要确认」的响应体（不执行任何写）。 */

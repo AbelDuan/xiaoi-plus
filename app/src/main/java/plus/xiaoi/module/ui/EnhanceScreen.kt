@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
@@ -53,22 +54,51 @@ fun EnhanceScreen(
     var token by remember(reloadKey) {
         mutableStateOf(prefs.getString(ModelPreferences.TOKEN, "").orEmpty())
     }
-    val cfg = remember(prefs, reloadKey) { ModelPreferences.decode(prefs.all) }
-
+    // 配置的唯一真相在小爱侧：界面只能经桥读。用 mutableState 承接，读完刷新。
+    var cfgModel by remember { mutableStateOf("") }
+    var cfgEnabled by remember { mutableStateOf(false) }
+    var cfgBaseUrl by remember { mutableStateOf("") }
+    var cfgApiKey by remember { mutableStateOf("") }
     var bridgeEnabled by remember { mutableStateOf(prefs.getBoolean(ModelPreferences.BRIDGE, false)) }
     val writeScope = rememberCoroutineScope()
     var memorySummary by remember { mutableStateOf("读取中…") }
+    var usageSummary by remember { mutableStateOf("") }
     var bridgeSummary by remember { mutableStateOf("检查中…") }
 
     LaunchedEffect(token, reloadKey) {
         if (token.isEmpty()) {
             memorySummary = "需要先在 MCP 里生成令牌"
             bridgeSummary = "未启用"
+            cfgModel = ""
+            cfgEnabled = false
+            cfgBaseUrl = ""
+            cfgApiKey = ""
             return@LaunchedEffect
         }
+        // 摘要行也要读桥上的真实配置（读 prefs 会永远显示「未配置」）
+        val e = BridgeRepo.editableConfig(token)
+        cfgModel = e?.get("model") as? String ?: ""
+        cfgEnabled = e?.get("enabled") as? Boolean ?: false
+        cfgBaseUrl = e?.get("baseUrl") as? String ?: ""
+        cfgApiKey = e?.get("apiKey") as? String ?: ""
+
         val mem = BridgeRepo.memory(token)
         memorySummary = if (mem.error.isNotEmpty()) mem.error
         else "${mem.sections.size} 个小节 · ${mem.chars} 字符"
+
+        // 用量摘要：只显示本地 token 总数（详细在二级页）
+        val u = BridgeRepo.usage(token, false)
+        run {
+            val rows = u?.get("local") as? List<*> ?: emptyList<Any?>()
+            var total = 0L
+            rows.forEach { row ->
+                val m = row as? Map<*, *> ?: return@forEach
+                total += (m["promptTokens"] as? Number)?.toLong() ?: 0L
+                total += (m["completionTokens"] as? Number)?.toLong() ?: 0L
+                total += (m["reasoningTokens"] as? Number)?.toLong() ?: 0L
+            }
+            usageSummary = if (total > 0) "本地 $total tokens" else ""
+        }
 
         val snap = BridgeRepo.snapshot(token)
         bridgeSummary = if (snap.reachable) {
@@ -90,14 +120,14 @@ fun EnhanceScreen(
         RowGroup {
             SwitchEntryCard(
                 index = 0,
-                count = 3,
+                count = 4,
                 icon = Icons.Filled.Star,
                 title = "第三方大模型",
-                subtitle = if (cfg.model.isBlank()) "未配置 · 点此填端点与模型"
-                else "${cfg.model} · ${hostOf(cfg.baseUrl)}",
-                checked = cfg.enabled,
+                subtitle = if (cfgModel.isBlank()) "未配置 · 点此填端点与模型"
+                else "$cfgModel · ${hostOf(cfgBaseUrl)}",
+                checked = cfgEnabled,
                 onCheckedChange = { on ->
-                    if (on && (cfg.baseUrl.isBlank() || cfg.model.isBlank() || cfg.apiKey.isBlank())) {
+                    if (on && (cfgBaseUrl.isBlank() || cfgModel.isBlank() || cfgApiKey.isBlank())) {
                         onMessage("参数没填完，先进详情页补齐")
                     } else if (!bridgeEnabled) {
                         onMessage("先打开「MCP（能力桥）」——配置只能经它写入")
@@ -116,7 +146,7 @@ fun EnhanceScreen(
             )
             EntryCard(
                 index = 1,
-                count = 3,
+                count = 4,
                 icon = Icons.Filled.List,
                 title = "记忆",
                 subtitle = memorySummary,
@@ -124,7 +154,7 @@ fun EnhanceScreen(
             )
             SwitchEntryCard(
                 index = 2,
-                count = 3,
+                count = 4,
                 icon = Icons.Filled.Settings,
                 title = "MCP（能力桥）",
                 subtitle = bridgeSummary,
@@ -149,6 +179,14 @@ fun EnhanceScreen(
                     }
                 },
                 onOpen = { onOpen(Detail.Mcp) },
+            )
+            EntryCard(
+                index = 3,
+                count = 4,
+                icon = Icons.Filled.Info,
+                title = "用量",
+                subtitle = if (usageSummary.isBlank()) "token 消耗与官方消耗" else usageSummary,
+                onClick = { onOpen(Detail.Usage) },
             )
         }
 

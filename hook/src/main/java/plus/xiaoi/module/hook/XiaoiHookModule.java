@@ -53,8 +53,26 @@ public final class XiaoiHookModule extends XposedModule {
         }
     }
 
-    /** 宿主的可写目录（我们是跑在它的进程里，用它自己的缓存目录最省事）。 */
+    /**
+     * 宿主的可写目录（我们是跑在它的进程里，用它自己的缓存目录最省事）。
+     *
+     * <p>{@code onModuleLoaded} 跑得比 {@code Application} 创建还早，那一刻
+     * {@code currentApplication()} 是 null。回退到 {@code /data/local/tmp} 会失败
+     * （app 进程写不了那个目录），于是内核加载不了、桥也起不来——真机实测过：
+     * {@code 内核=unavailable（无法创建目录 /data/local/tmp/xiaoi_jni）}。
+     * 所以这里先按 {@code ApplicationInfo.dataDir} 直接算出 cache 目录。</p>
+     */
     private File workDir() {
+        // ① 从模块自己的 ApplicationInfo 推：dataDir/cache，不依赖 Context 已创建
+        try {
+            android.content.pm.ApplicationInfo info = getModuleApplicationInfo();
+            if (info != null && info.dataDir != null && info.dataDir.length() > 0) {
+                File cache = new File(info.dataDir, "cache");
+                if (cache.isDirectory() || cache.mkdirs()) return cache;
+            }
+        } catch (Throwable ignored) {
+        }
+        // ② Context 已经就绪时最稳
         try {
             Class<?> at = Class.forName("android.app.ActivityThread");
             Object app = at.getMethod("currentApplication").invoke(null);
@@ -155,7 +173,15 @@ public final class XiaoiHookModule extends XposedModule {
             ConfigFile.init(param.getApplicationInfo().dataDir);
 
             if (!XiaoiCore.available()) {
-                log(Log.WARN, "Rust 内核不可用，保持小爱默认行为");
+                // onModuleLoaded 可能因 Context 还没起来、回退到 /data/local/tmp 而加载失败。
+                // 这里已经拿得到 dataDir 了，用真实可写目录重试一次。
+                File retry = new File(param.getApplicationInfo().dataDir, "cache");
+                if (retry.isDirectory() || retry.mkdirs()) {
+                    XiaoiCore.load(moduleApkPath(), retry);
+                }
+            }
+            if (!XiaoiCore.available()) {
+                log(Log.WARN, "Rust 内核不可用（" + XiaoiCore.loadError() + "），保持小爱默认行为");
                 return;
             }
 

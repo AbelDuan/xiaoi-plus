@@ -190,6 +190,22 @@ object BridgeRepo {
     suspend fun setBridge(token: String, on: Boolean): String? =
         saveConfig(token, mapOf("bridge" to on))
 
+    /** 用量账本。null = 读不到（桥不可达/没令牌）。 */
+    suspend fun usage(token: String, refresh: Boolean): Map<*, *>? = withContext(Dispatchers.IO) {
+        if (token.isEmpty()) return@withContext null
+        val r = hostTools(token).usage(refresh, 0)
+        if (!r.ok) return@withContext null
+        r.toolPayload()
+    }
+
+    /** 界面回填用的完整配置（含端点、密钥明文与两个策略位）。null = 读不到。 */
+    suspend fun editableConfig(token: String): Map<*, *>? = withContext(Dispatchers.IO) {
+        if (token.isEmpty()) return@withContext null
+        val r = hostTools(token).configEditable()
+        if (!r.ok) return@withContext null
+        r.toolPayload()?.get("editable") as? Map<*, *>
+    }
+
     /** 工具名 + 描述（导出用）。 */
     suspend fun tools(token: String, profile: String?): List<ToolInfo> =
         withContext(Dispatchers.IO) {

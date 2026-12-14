@@ -62,6 +62,10 @@ public final class XiaoiCore {
      */
     public static synchronized boolean load(String apkPath, File workDir) {
         if (sLoaded) return true;
+        if (workDir == null) {
+            sError = "可写目录为空";
+            return false;
+        }
 
         // 1) 先试标准加载：某些框架会帮忙把模块库加进搜索路径
         try {
@@ -74,6 +78,7 @@ public final class XiaoiCore {
         }
 
         // 2) 从 APK 提取对应 ABI 的 .so，再用绝对路径加载
+        sError = "未初始化";
         try {
             if (apkPath == null || apkPath.length() == 0) {
                 sError = "APK 路径为空";

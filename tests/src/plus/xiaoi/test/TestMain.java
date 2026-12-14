@@ -26,6 +26,7 @@ public final class TestMain {
             }
         });
         failed += run("MemoryDocTest", MemoryDocTest::run);
+        failed += run("UsageTest", UsageTest::run);
         failed += run("SdkClientTest", () -> {
             try {
                 return SdkClientTest.run();

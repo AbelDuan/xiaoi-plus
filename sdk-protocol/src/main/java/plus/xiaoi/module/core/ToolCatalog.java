@@ -33,6 +33,8 @@ public final class ToolCatalog {
     public static final String LOGS = "xiaoai_logs";
     public static final String STATS = "xiaoai_stats";
     public static final String PROMPT = "xiaoai_prompt";
+    /** token 消耗计数（本地 / 上游账本 / 官方差值）。只读档也有。 */
+    public static final String USAGE = "xiaoai_usage";
     public static final String MEMORY = "xiaoai_memory";
     public static final String SWITCH_MODEL = "xiaoai_switch_model";
 
@@ -66,7 +68,7 @@ public final class ToolCatalog {
 
     /** 只读档暴露的工具。 */
     public static final List<String> READONLY = Collections.unmodifiableList(Arrays.asList(
-            STATUS, CONFIG, LOGS, STATS, PROMPT));
+            STATUS, CONFIG, LOGS, STATS, PROMPT, USAGE));
 
     /** 完整档在只读档之外额外暴露的工具（写类）。 */
     public static final List<String> WRITE_EXTRA = Collections.unmodifiableList(Arrays.asList(

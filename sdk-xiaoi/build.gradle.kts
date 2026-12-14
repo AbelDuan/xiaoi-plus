@@ -22,6 +22,8 @@ tasks.withType<JavaCompile>().configureEach {
 
 dependencies {
     api(project(":sdk-protocol"))
+    // UsageProbe 要用零依赖的 HTTP 客户端去拉上游账本
+    implementation(project(":sdk-client"))
 }
 
 publishing {

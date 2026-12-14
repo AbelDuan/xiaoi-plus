@@ -16,6 +16,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,35 +62,48 @@ fun ModelCard(
     context: Context,
     onMessage: (String) -> Unit,
 ) {
-    val initial = remember(prefs) { ModelPreferences.decode(prefs.all) }
-
-    var enabled by remember { mutableStateOf(initial.enabled) }
-    var baseUrl by remember { mutableStateOf(initial.baseUrl) }
-    var apiKey by remember { mutableStateOf(initial.apiKey) }
-    var model by remember { mutableStateOf(initial.model) }
-    var marker by remember { mutableStateOf(initial.marker) }
-    // 安装策略，不在 TargetConfig 快照里：未适配版本是否允许「手动尝试」。
-    var force by remember {
-        mutableStateOf(prefs.getBoolean(ModelPreferences.FORCE_UNSUPPORTED, false))
-    }
-    var promptText by remember { mutableStateOf(initial.promptText) }
-    var promptMode by remember {
-        mutableStateOf(
-            if (initial.promptMode == TargetConfig.MODE_REPLACE) TargetConfig.MODE_REPLACE
-            else TargetConfig.MODE_APPEND,
-        )
-    }
-    var rev by remember { mutableLongStateOf(initial.cfgRev) }
+    // 配置的唯一真相在小爱侧 config.json，只有能力桥能读到它。
+    // 旧写法读 prefs 会在 P2 之后永远显示「未配置」（写入走桥、读取没跟上）。
+    val token = prefs.getString(ModelPreferences.TOKEN, "").orEmpty()
+    var enabled by remember { mutableStateOf(false) }
+    var baseUrl by remember { mutableStateOf("") }
+    var apiKey by remember { mutableStateOf("") }
+    var model by remember { mutableStateOf("") }
+    var marker by remember { mutableStateOf(false) }
+    var force by remember { mutableStateOf(false) }
+    var promptText by remember { mutableStateOf("") }
+    var promptMode by remember { mutableStateOf(TargetConfig.MODE_APPEND) }
+    var baseline by remember { mutableStateOf<Draft?>(null) }
+    var rev by remember { mutableLongStateOf(0L) }
     var saving by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+
+    // 读一次桥上的完整配置，回填所有输入框。
+    LaunchedEffect(token, rev) {
+        loading = true
+        val e = BridgeRepo.editableConfig(token)
+        if (e == null) {
+            loadError = if (token.isEmpty()) "需要先打开「MCP（能力桥）」" else "能力桥不可达，读不到配置"
+        } else {
+            loadError = ""
+            enabled = e["enabled"] as? Boolean ?: false
+            baseUrl = e["baseUrl"] as? String ?: ""
+            apiKey = e["apiKey"] as? String ?: ""
+            model = e["model"] as? String ?: ""
+            marker = e["marker"] as? Boolean ?: false
+            force = e["forceUnsupported"] as? Boolean ?: false
+            promptText = e["promptText"] as? String ?: ""
+            promptMode = (e["promptMode"] as? String) ?: TargetConfig.MODE_APPEND
+            baseline = Draft(enabled, baseUrl, apiKey, model, marker, promptText, promptMode, force)
+        }
+        loading = false
+    }
 
     val draft = Draft(enabled, baseUrl.trim(), apiKey.trim(), model.trim(), marker,
         promptText.trim(), promptMode, force)
-    val baseline = Draft(initial.enabled, initial.baseUrl, initial.apiKey, initial.model,
-        initial.marker, initial.promptText,
-        if (initial.promptMode == TargetConfig.MODE_REPLACE) TargetConfig.MODE_REPLACE
-        else TargetConfig.MODE_APPEND, prefs.getBoolean(ModelPreferences.FORCE_UNSUPPORTED, false))
-    val dirty = draft != baseline
+    val dirty = baseline == null || draft != baseline
 
     // 分组标题在卡外、卡片之间 12dp；一页只有一个主操作（保存）。
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -204,17 +218,30 @@ fun ModelCard(
                     val error = persist(context, prefs, draft, nextRev)
                     if (error.isEmpty()) {
                         rev = nextRev
-                        onMessage("已保存（第 $nextRev 版），已生效")
+                        onMessage("已保存，已生效")
                     } else {
                         onMessage(error)
                     }
                     saving = false
                 }
             },
-            enabled = dirty && !saving,
+            enabled = dirty && !saving && !loading && loadError.isEmpty(),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(if (dirty) "保存" else "已保存")
+            Text(
+                when {
+                    loading -> "读取配置中…"
+                    dirty -> "保存"
+                    else -> "已保存"
+                },
+            )
+        }
+        if (loadError.isNotEmpty()) {
+            Text(
+                loadError,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
         }
 
         SectionLabel("危险操作")
