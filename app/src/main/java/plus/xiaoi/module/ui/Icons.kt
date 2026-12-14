@@ -143,6 +143,34 @@ object XiaoiIcons {
         )
     }
 
+    /** `volunteer_activism`（Material Symbols Outlined，Apache-2.0）。 */
+    val VolunteerActivism: ImageVector by lazy {
+        vector(
+            "VolunteerActivism",
+            960f,
+            "M 640 520 L 474 358 q -31 -30 -52.5 -66.5 T 400 212 q 0 -55 38.5 -93.5 T 532 80 q 32 0 60 13.5 t 48 36.5 q 20 -23 48 -36.5 t 60 -13.5 q 55 0 93.5 38.5 T 880 212 q 0 43 -21 79.5 T 807 358 L 640 520 Z m 0 -112 l 109 -107 q 19 -19 35 -40.5 t 16 -48.5 q 0 -22 -15 -37 t -37 -15 q -14 0 -26.5 5.5 T 700 182 l -60 72 l -60 -72 q -9 -11 -21.5 -16.5 T 532 160 q -22 0 -37 15 t -15 37 q 0 27 16 48.5 t 35 40.5 l 109 107 Z M 280 740 l 278 76 l 238 -74 q -5 -9 -14.5 -15.5 T 760 720 H 558 q -27 0 -43 -2 t -33 -8 l -93 -31 l 22 -78 l 81 27 q 17 5 40 8 t 68 4 q 0 -11 -6.5 -21 T 578 606 l -234 -86 h -64 v 220 Z M 40 880 v -440 h 304 q 7 0 14 1.5 t 13 3.5 l 235 87 q 33 12 53.5 42 t 20.5 66 h 80 q 50 0 85 33 t 35 87 v 40 L 560 900 l -280 -78 v 58 H 40 Z m 80 -80 h 80 v -280 h -80 v 280 Z m 520 -546 Z",
+        )
+    }
+
+    /** `favorite`（Material Symbols Outlined，Apache-2.0）。 */
+    val Favorite: ImageVector by lazy {
+        vector(
+            "Favorite",
+            960f,
+            // 原路径以相对 m 开头：先 M 0 960 把「隐含起点」摆到偏移后的原点，否则整枚图标会画在视口上方
+            "M 0 960 m 480 -120 l -58 -52 q -101 -91 -167 -157 T 150 512.5 Q 111 460 95.5 416 T 80 326 q 0 -94 63 -157 t 157 -63 q 52 0 99 22 t 81 62 q 34 -40 81 -62 t 99 -22 q 94 0 157 63 t 63 157 q 0 46 -15.5 90 T 810 512.5 Q 771 565 705 631 T 538 788 l -58 52 Z m 0 -108 q 96 -86 158 -147.5 t 98 -107 q 36 -45.5 50 -81 t 14 -70.5 q 0 -60 -40 -100 t -100 -40 q -47 0 -87 26.5 T 518 280 h -76 q -15 -41 -55 -67.5 T 300 186 q -60 0 -100 40 t -40 100 q 0 35 14 70.5 t 50 81 q 36 45.5 98 107 T 480 732 Z m 0 -273 Z",
+        )
+    }
+
+    /** `bolt`（Material Symbols Outlined，Apache-2.0）。 */
+    val Bolt: ImageVector by lazy {
+        vector(
+            "Bolt",
+            960f,
+            "M 0 960 m 422 -232 l 207 -248 H 469 l 29 -227 l -185 267 h 139 l -30 208 Z M 320 880 l 40 -280 H 160 l 360 -520 h 80 l -40 320 h 240 L 400 880 h -80 Z m 151 -390 Z",
+        )
+    }
+
     /** 960 视口的 Symbol（所有 Material Symbols 都是这个坐标系，y 已在生成时抬到 0..960）。 */
     private fun vector(name: String, viewport: Float, pathData: String): ImageVector =
         ImageVector.Builder(

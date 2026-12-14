@@ -2,7 +2,7 @@
 
 > **UI 与动效一律遵循 `.opencode/skills/md3e/`（Material 3 Expressive）**，改界面前先读。
 > 本文只写「有哪些页面、数据从哪来、哪些还没对齐」；组件白名单、尺寸、动效、检查表都在 skill 里。
-> 当前发布：**APK 1.0.5-20261214（versionCode 12）+ SDK 0.6.0**。
+> 当前发布：**APK 1.0.6-20261214（versionCode 13）+ SDK 0.6.0**。
 
 ## 页面结构
 
@@ -15,7 +15,7 @@
 ├─ 增强  第三方大模型 · 记忆 · MCP · 用量；「规划中」三项只读
 │        规划中：Skill、更多 Agent 能力、设备动作
 └─ 关于  APK 版本 / SDK 版本 / MCP 端口 / MCP 协议（四行）
-         + 已适配的小爱版本 + 导出数据 + 作者与许可
+         + 已适配的小爱版本 + 导出数据 + 作者与许可 + 支持
 
 二级（顶栏返回箭头，无底栏）
 ├─ 第三方大模型（端点 / 密钥 / 模型名 / 标识 / 连通性测试 / 提示词 / 危险操作）
@@ -23,12 +23,30 @@
 ├─ MCP（令牌、端口、工具、连接示例）
 ├─ 日志（自动刷新、清空、运行记录）
 ├─ 用量（本地 token / 中转站账本 / 官方估算，三份数分开）
-└─ 设置（root 检测、重启小爱）
+├─ 设置（root 检测、重启小爱）
+└─ 支持（GitHub Sponsors / 爱发电 / 微信收款码）
 
 右上角（一级页恒定）：⚙ 设置 · ↻ 重启小爱
 ```
 
 一级页只有三个路由，见 `Dest.kt`；二级页见 `Detail.kt`。
+
+### 支持（赞助）页
+
+关于页底部一行「支持小爱plus」进来，三个渠道：
+
+| 渠道 | 形态 | 地址 / 资源 |
+|---|---|---|
+| GitHub Sponsors | 跳系统浏览器 | `Links.SPONSORS` = `github.com/sponsors/xuanyuanluoxue` |
+| 爱发电 | 跳系统浏览器 | `Links.AFDIAN` = `afdian.com/a/chatxavier` |
+| 微信收款码 | **页内直接铺图**，不跳转、不用先存图 | `res/drawable-nodpi/sponsor_wechat.png`（1325×1806 的收款海报） |
+
+- 收款图按原图比例给高度（`aspectRatio(1325f / 1806f)`）。少这一句时 `Image` 会按像素内禀
+  尺寸量高，一张图撑满整屏；宽度用 `widthIn(max = 260.dp)` 封顶，平板上不会铺成一整块。
+- 本页和设置页一样**不读模块配置**（`Detail.needsConfig = false`）：模块没加载时照样能进来。
+- 跳转失败**不再静默**：`Links.openUrl` 返回布尔，失败时 Snackbar 给出原地址，用户还能自己复制。
+  关于页的仓库 / Issue 链接仍按静默处理（那里失败不影响任何操作）。
+- 赞助不解锁功能，页面底部有一句明说——避免「捐了才有 X」的误解。
 
 ## 主页为什么是这三块
 
@@ -128,7 +146,8 @@ SDK 就是内核——协议层、内核与宿主适配层一起发版，所以�
   Apache-2.0；零依赖、零资源，每个图标几百字节到 1 KB
 - 语义对照：增强 `tune` / 第三方大模型 `psychology` / 记忆 `database` / MCP `hub` /
   用量 `bar_chart` / 日志 `receipt_long` / 导出 `file_download` / 外链 `link` /
-  反馈 `bug_report` / 状态 `check_circle`·`error` / 不可达 `link_off` / 重启小爱 `restart_alt`
+  反馈 `bug_report` / 状态 `check_circle`·`error` / 不可达 `link_off` / 重启小爱 `restart_alt` /
+  支持 `volunteer_activism` / GitHub 赞助 `favorite` / 爱发电 `bolt`
 - 不引第三方图标库；也不引 `material-icons-extended`——Google 已声明停止维护，
   且本项目 `isMinifyEnabled = false`，它会整包进 APK（涨几十 MB）
 
@@ -156,7 +175,7 @@ SDK 就是内核——协议层、内核与宿主适配层一起发版，所以�
 
 ### 本版已收口
 
-图标语义（「增强」扳手 → `tune`、顶栏「刷新」→ `restart_alt`）、增强页两个开关行高低不齐
+图标语义（「增强」扳手 → `tune`、顶栏「刷新」→ `restart_alt`）、关于页新增「支持」入口（三渠道二级页）、增强页两个开关行高低不齐
 （说明折行把行撑到三行高）、主页开关裸行、主页下拉刷新、预测性返回缺上一级页面预览、
 关于页单列内核版本。真机复测记录见 `docs/v1.0.md`。
 

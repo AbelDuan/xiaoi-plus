@@ -111,6 +111,7 @@ RowGroup {                        // = Column(spacedBy(ListItemDefaults.Segmente
 ## 本项目既定结构
 
 - 一级：**主页 / 增强 / 关于**，底栏 `ShortNavigationBar`（Expressive）
-- 二级：从「增强」的行点进去（模型参数 / 记忆 / MCP），顶栏带返回箭头、**无底栏**
+- 二级：从「增强」的行点进去（模型参数 / 记忆 / MCP），顶栏带返回箭头、**无底栏**；
+  关于页底部的「支持」也是二级页（赞助渠道，靠 `Detail.needsConfig = false` 不读配置）
 - 列表一律「卡外小标题 + 分段圆角的行卡片组（缝隙 2dp）」
 - 详情页是表单，允许更密的卡片分组；但字段组标题字号要与行卡片对齐

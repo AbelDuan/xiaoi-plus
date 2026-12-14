@@ -186,6 +186,20 @@ fun AboutScreen(
                 modifier = Modifier.padding(20.dp),
             )
         }
+
+        SectionLabel("支持")
+        RowGroup {
+            // 只放一行入口：三个渠道（GitHub Sponsors / 爱发电 / 微信收款码）在二级页里，
+            // 关于页本来就长，常驻三行会把版本与数据挤下去。
+            EntryCard(
+                index = 0,
+                count = 1,
+                icon = XiaoiIcons.VolunteerActivism,
+                title = "支持小爱plus",
+                subtitle = "GitHub Sponsors · 爱发电 · 微信收款码",
+                onClick = { onOpenDetail(Detail.Support) },
+            )
+        }
     }
 }
 

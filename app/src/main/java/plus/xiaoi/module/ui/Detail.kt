@@ -7,11 +7,14 @@ package plus.xiaoi.module.ui
  * 只有「参数多、需要慢慢填 / 需要整屏看」的板块才有二级页；简单开关留在列表里一键切换。
  * 二级页顶部是返回箭头，底部不放导航栏——用户是进来改一件事的，不是来切页的。
  */
-enum class Detail(val title: String) {
+enum class Detail(val title: String, val needsConfig: Boolean = true) {
     Model("第三方大模型"),
     Memory("记忆"),
     Mcp("MCP"),
     Logs("日志"),
     Usage("用量"),
-    Settings("设置"),
+
+    /** 设置与支持只读常量，不碰模块配置：模块没加载时也要能进来（root 检测 / 赞助）。 */
+    Settings("设置", needsConfig = false),
+    Support("支持", needsConfig = false),
 }

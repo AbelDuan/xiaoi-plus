@@ -27,8 +27,8 @@ android {
         applicationId = "plus.xiaoi.module"
         minSdk = 26
         targetSdk = 34
-        versionCode = 12
-        versionName = "1.0.5-20261214"
+        versionCode = 13
+        versionName = "1.0.6-20261214"
     }
 
     buildFeatures {

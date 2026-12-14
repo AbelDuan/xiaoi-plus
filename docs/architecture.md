@@ -53,7 +53,7 @@
 | `rust/xiaoi-core` | Rust crate | Apache-2.0 | `version.rs` 版本映射、`policy.rs` 改写决策、`prompt.rs` 提示词合并与渲染 | I/O、Android、unsafe |
 | `rust/xiaoi-jni` | Rust cdylib | Apache-2.0 | JNI 导出符号 → `libxiaoi_jni.so` | 业务逻辑 |
 | `hook` | Java 17 library | GPL-3.0 | `XposedModule` 入口、`HookInstaller`、`UsageHook`、`Bridge` + `bridge/*`（工具集） | 依赖 app、Compose |
-| `app` | Kotlin / Compose | GPL-3.0 | 三页一级 + 六个二级页、`BridgeRepo`、导出、根权限探针 | 拼 HTTP、解析 JSON、import hook |
+| `app` | Kotlin / Compose | GPL-3.0 | 三页一级 + 七个二级页、`BridgeRepo`、导出、根权限探针 | 拼 HTTP、解析 JSON、import hook |
 | `tests` | 纯 JVM | GPL-3.0 | `bash tests/run.sh` 的 467 条断言（无 JUnit） | 依赖 Android |
 | `examples/sdk-demo` | 纯 JVM | Apache-2.0 | 第三方用 SDK 起一个 MCP 服务端的最小可运行示例 | — |
 | `baselineprofile` | `com.android.test` | GPL-3.0 | 采集 baseline profile；不进 APK | — |
@@ -84,7 +84,7 @@ app        : implementation(sdk-protocol, sdk-client, sdk-native, hook) + Compos
 └─ 小爱自己的 LLM 客户端 → 被改写的 BASE_URL / API_KEY / MODEL
 
 App（plus.xiaoi.module）
-├─ Compose：主页 / 增强 / 关于 + 六个二级页
+├─ Compose：主页 / 增强 / 关于 + 七个二级页
 ├─ BridgeRepo → sdk-client → HTTP(8771)
 └─ 只存 bridge / token 两个 prefs 键
 

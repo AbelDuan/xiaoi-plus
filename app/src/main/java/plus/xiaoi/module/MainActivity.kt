@@ -67,6 +67,7 @@ import plus.xiaoi.module.ui.LogsScreen
 import plus.xiaoi.module.ui.MemoryCard
 import plus.xiaoi.module.ui.ModelCard
 import plus.xiaoi.module.ui.SettingsScreen
+import plus.xiaoi.module.ui.SupportScreen
 import plus.xiaoi.module.ui.UsageCard
 import plus.xiaoi.module.ui.XiaoiIcons
 import plus.xiaoi.module.ui.theme.XiaoiTheme
@@ -367,7 +368,7 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
                             },
                     ) {
                         val target = shownDetail
-                        if (target != null && (prefs != null || target == Detail.Settings)) {
+                        if (target != null && (prefs != null || !target.needsConfig)) {
                             // 顶栏 + 内容是一个整体：规范里的「全屏表面」就是指这一整块，
                             // 只有整块一起缩放淡出，才不会有中间那条半透明的接缝。
                             Column(Modifier.fillMaxSize()) {
@@ -460,9 +461,17 @@ private fun DetailContent(
         return
     }
 
+    // 支持页只有渠道地址和一张内置二维码，同样不依赖模块配置
+    if (detail == Detail.Support) {
+        SupportScreen(modifier = modifier, onMessage = onMessage)
+        return
+    }
+
     val p = prefs ?: return
     when (detail) {
-        Detail.Settings -> Unit   // 上面已处理
+        // 这两个在上面已处理（都不需要模块配置）
+        Detail.Settings -> Unit
+        Detail.Support -> Unit
         Detail.Model -> Column(
             modifier = modifier
                 .fillMaxSize()

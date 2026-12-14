@@ -1,7 +1,7 @@
 # PLAN — 交接
 
-> 更新 2026-12-14 · 分支 `feat/sdk-xiaoi` · 当前发布 **APK 1.0.5-20261214（versionCode 12）+ SDK 0.6.0**
-> 真机证据与限制全文见 [docs/v1.0.md](docs/v1.0.md)；发布说明见 [docs/release-1.0.5.md](docs/release-1.0.5.md)。
+> 更新 2026-12-14 · 分支 `feat/sdk-xiaoi` · 当前发布 **APK 1.0.6-20261214（versionCode 13）+ SDK 0.6.0**
+> 真机证据与限制全文见 [docs/v1.0.md](docs/v1.0.md)；发布说明见 [docs/release-1.0.6.md](docs/release-1.0.6.md)。
 
 ## 1. 本轮做了什么
 

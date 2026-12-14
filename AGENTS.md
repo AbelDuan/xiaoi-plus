@@ -13,7 +13,7 @@
 
 | 项 | 值 |
 |---|---|
-| APK | `versionName = "1.0.5-20261214"` / `versionCode = 12`（`app/build.gradle.kts`） |
+| APK | `versionName = "1.0.6-20261214"` / `versionCode = 13`（`app/build.gradle.kts`） |
 | SDK | `sdkVersion = 0.6.0`（`gradle.properties` + `SdkInfo.VERSION`） |
 | 内核 | `0.2.0`（`XiaoiCore.version()`，不对外单列） |
 | 测试 | `bash tests/run.sh` → 467；`cargo test` → 40 |

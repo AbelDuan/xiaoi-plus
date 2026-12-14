@@ -25,19 +25,34 @@ internal object Links {
     /** 贡献者头像：GitHub 约定 {@code /<user>.png} 会 302 到 avatars.githubusercontent.com。 */
     const val GITHUB_AVATAR = "https://github.com/xuanyuanluoxue.png?size=120"
 
-    fun openRepo(context: Context) = open(context, GITHUB_REPO)
+    /**
+     * GitHub Sponsors：账号级赞助页。
+     *
+     * <p>它不是仓库页的一块——没有 `.github/FUNDING.yml` 时 GitHub 只在用户主页放赞助入口，
+     * 仓库地址后面加 `#sponsors` 是打不开的。所以这里写的是账号赞助页。</p>
+     */
+    const val SPONSORS = "https://github.com/sponsors/xuanyuanluoxue"
 
-    fun openNewIssue(context: Context) = open(context, GITHUB_NEW_ISSUE)
+    /** 爱发电：与 0.16 时期的赞助页用同一个收款页。 */
+    const val AFDIAN = "https://afdian.com/a/chatxavier"
 
-    fun openProfile(context: Context) = open(context, GITHUB_PROFILE)
+    fun openRepo(context: Context): Boolean = openUrl(context, GITHUB_REPO)
 
-    private fun open(context: Context, url: String) {
-        // 打不开就静默失败：跳转失败不该把设置页搞崩（没有浏览器/被限制都属正常）
-        runCatching {
-            context.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        }
-    }
+    fun openNewIssue(context: Context): Boolean = openUrl(context, GITHUB_NEW_ISSUE)
+
+    fun openProfile(context: Context): Boolean = openUrl(context, GITHUB_PROFILE)
+
+    /**
+     * 用系统浏览器打开一个地址，返回是否成功。
+     *
+     * <p>失败不抛也不崩（没有浏览器 / 被策略限制都属正常），但结果要交给调用方：
+     * 关于页的链接可以静默失败，赞助页不行——点了没反应会被当成「坏了」，
+     * 那里会把地址放进 Snackbar，用户还能自己复制。</p>
+     */
+    internal fun openUrl(context: Context, url: String): Boolean = runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }.isSuccess
 }

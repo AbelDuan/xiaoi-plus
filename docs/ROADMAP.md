@@ -61,3 +61,4 @@
 | 1.0.4 | `sdk-server` 抽出、安装协商、集成指南 | [release-1.0.4](release-1.0.4.md) |
 | 1.0.5 | 界面改读 MCP、token 计数、内核加载目录修复 | [release-1.0.5](release-1.0.5.md) |
 | 1.0.5-20261214 | 主页三板块、热切换、本地计数、头像缓存、动效与下拉刷新、MCP 9 工具 | [release-1.0.5](release-1.0.5.md) |
+| 1.0.6-20261214 | 关于页「支持」二级页（GitHub Sponsors / 爱发电 / 微信收款码） | [release-1.0.6](release-1.0.6.md) |
