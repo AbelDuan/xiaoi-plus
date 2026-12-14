@@ -3,17 +3,24 @@
 > 更新 2026-12-14 · 分支 `feat/sdk-xiaoi` · 当前发布 **APK 1.0.6-20261214（versionCode 13）+ SDK 0.6.0**
 > 真机证据与限制全文见 [docs/v1.0.md](docs/v1.0.md)；发布说明见 [docs/release-1.0.6.md](docs/release-1.0.6.md)。
 
-## 1. 本轮做了什么
+## 1. 本轮做了什么（1.0.6-20261214）
+
+| 项 | 状态 |
+|---|---|
+| 关于页「支持」二级页（GitHub Sponsors / 爱发电 / 微信收款码） | ✅ 真机截图在 `artifacts/ui/review/2026-12-14/` |
+| 版本号：`versionName=1.0.6-20261214` / `versionCode=13` | ✅ |
+| `:app:assembleRelease` | ✅ BUILD SUCCESSFUL |
+| `bash tests/run.sh` | ✅ 467 通过 / 0 失败 + 示例 OK（`cargo test` 本版未重跑：`rust/` 没动） |
+| APK 落地 `artifacts/xiaoi-plus-1.0.6-20261214.apk` + `.sha256` | ✅ 10,163,089 字节 |
+| tag `v1.0.6-20261214` + GitHub Release | ✅ 已推远端 `xuanyuanluoxue/xiaoi-plus` |
+
+### 1.1 上一轮（1.0.5-20261214）
 
 | 项 | 状态 |
 |---|---|
 | 版本号：`versionName=1.0.5-20261214` / `versionCode=12` | ✅ |
-| `:app:assembleRelease` | ✅ BUILD SUCCESSFUL |
-| `bash tests/run.sh` | ✅ 467 通过 / 0 失败 + 示例 OK |
-| `cargo test` | ✅ 40 通过 |
-| APK 落地 `artifacts/xiaoi-plus-1.0.5-20261214.apk` + `.sha256` | ✅ 10,028,209 字节 |
 | 文档重写：`README.md`、`AGENTS.md`、`docs/` 全部 21 篇 | ✅ |
-| 本地 tag `v1.0.5-20261214` | ✅（不推远端：本仓库没有 remote） |
+| tag `v1.0.5-20261214` + GitHub Release | ✅ 已推远端 |
 
 ## 2. 上一轮（1.0.5 之后）的能力改动
 
