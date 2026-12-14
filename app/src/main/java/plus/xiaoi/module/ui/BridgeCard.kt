@@ -26,10 +26,10 @@ import plus.xiaoi.module.core.Contract
 import plus.xiaoi.module.core.config.ModelPreferences
 
 /**
- * 「增强 → MCP（能力桥）」。
+ * 「增强 → MCP」。
  *
  * 这一页管的是「外部能不能连进来」：开关、令牌、端口、有哪些工具、怎么连。
- * 它和模型重定向是两件事——桥关着，重定向照常工作；反过来也一样。
+ * 它和模型重定向是两件事——MCP 关着，重定向照常工作；反过来也一样。
  *
  * 全部塞在一张卡里既长又难扫，所以按动作切成五段（卡外小标题 + 卡内一组），
  * 顺序就是用户的思路：先开开关，再拿令牌，然后确认端口、看有哪些工具、最后连。
@@ -57,16 +57,16 @@ fun BridgeCard(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionLabel("开关")
         SectionCard(
-            title = "能力桥",
+            title = "MCP",
             subtitle = "让外部客户端（adb 转发 / 桌面 AI）读取并操作本模块",
         ) {
             SwitchRow(
-                headline = "启用能力桥（8771）",
+                headline = "启用 MCP 服务（8771）",
                 supporting = "独立于模型重定向：重定向关着也能用",
                 checked = enabled,
                 onCheckedChange = { on ->
                     enabled = on
-                    // 首次启用顺手生成令牌：否则用户开着桥却拿到一个连不上的空壳。
+                    // 首次启用顺手生成令牌：否则用户开着 MCP 却拿到一个连不上的空壳。
                     if (on && token.isBlank()) token = newToken()
                     save(prefs, on, token)
                     onMessage(if (on) "已启用，重启小爱生效" else "已关闭")
@@ -115,20 +115,20 @@ fun BridgeCard(
         SectionLabel("端口")
         // 两个都是「连哪儿」的事实，用紧凑的信息行并排贴近，不各占一张大卡。
         RowGroup {
-            InfoCard(0, 1, "能力桥（小爱进程）", "${Contract.BRIDGE_PORT}")
+            InfoCard(0, 1, "MCP 服务（小爱进程）", "${Contract.BRIDGE_PORT}")
         }
 
         SectionLabel("工具")
         SectionCard(
             title = "可用工具",
-            subtitle = "桥可达时才列得出来",
+            subtitle = "MCP 可达时才列得出来",
         ) {
             val s = snapshot
-            // 还没拿到快照时说「检查中」，别先闪一句「桥不可达」吓人。
+            // 还没拿到快照时说「检查中」，别先闪一句「MCP 不可达」吓人。
             StatusPill(
                 on = s?.reachable == true,
-                onText = "桥可达 · 端口 ${s?.port ?: 0}",
-                offText = if (s == null) "检查中…" else "桥不可达（未启用 / 未重启 / 令牌不符）",
+                onText = "MCP 可达 · 端口 ${s?.port ?: 0}",
+                offText = if (s == null) "检查中…" else "MCP 不可达（未启用 / 未重启 / 令牌不符）",
                 warnOnFalse = false,
             )
             if (s != null && s.reachable) {

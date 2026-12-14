@@ -79,7 +79,7 @@ fun MemoryCard(
         ) {
             when {
                 loadError.isNotEmpty() -> EmptyHint(loadError)
-                sections.isEmpty() -> EmptyHint("还没有记忆，或能力桥未启动")
+                sections.isEmpty() -> EmptyHint("还没有记忆，或 MCP 未启动")
                 else -> {
                     KeyValueRow("小节数", "${sections.size} 个")
                     KeyValueRow("总长度", "$totalChars 字符")

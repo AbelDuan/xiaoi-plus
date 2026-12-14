@@ -29,7 +29,7 @@ public final class TargetConfig {
     public final boolean marker;
     /** 视觉开关：是否让第三方模型拿到图片。 */
     public final boolean vision;
-    /** 能力桥开关。 */
+    /** MCP 开关。 */
     public final boolean bridge;
     public final String token;
     /** 追加/替换的自定义系统提示词；空串表示不注入。 */

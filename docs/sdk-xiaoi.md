@@ -3,7 +3,7 @@
 > 2026-12-12 设计 · 2026-12-14 更新 · **已实施**（P2–P5 落在 0.5.0，0.6.0 补用量账本）
 >
 > 一句话：**别人 `implementation` 一个库，就能在自己的 Xposed 模块里获得小爱能力**
-> （切模型、视觉、标识、提示词、记忆、能力桥）；配置由 SDK 自己管理；
+> （切模型、视觉、标识、提示词、记忆、MCP）；配置由 SDK 自己管理；
 > 多个模块同时集成时自动协商出一个「提供者」，其余退化为客户端。
 
 ## 1. 目标与非目标
@@ -42,7 +42,7 @@
 1. `<小爱 filesDir>/xiaoi-plus/config.json` —— hook（小爱 uid）可读写，这是主位置
 2. 迁移期回退：旧 `XposedService` prefs（`xiaoi_model`），只读
 
-我们的 App 是另一个 uid，读不到小爱的 filesDir → **App 一律通过能力桥（8771）读写**，
+我们的 App 是另一个 uid，读不到小爱的 filesDir → **App 一律通过 MCP 服务端（8771）读写**，
 这正是「客户端只是壳」的落地方式。
 
 **格式**（JSON，带 `version` 便于迁移）：
@@ -71,14 +71,14 @@
 - 备份：每次成功写入前把旧文件复制为 `config.json.bak`（保留最近 1 份）——顺手给「撤销」留口子。
 - 权限：`0600`；目录 `0700`。
 - 热更新：写完即生效（`HookInstaller.setConfig`），不需要重启小爱。
-- 多进程：小爱有多个进程（主进程 / `:voice_trigger` 等）都会加载模块；**只有主进程负责起桥与写文件**，
+- 多进程：小爱有多个进程（主进程 / `:voice_trigger` 等）都会加载模块；**只有主进程负责启动 MCP 服务与写文件**，
   其余进程只读 + 跟随（文件变更用 mtime 轮询，1s 一次，成本可忽略）。
 
 **`bridge` 段的例外（0.3.1 起的小爱宿主）**
 
 `schema` 里保留了 `bridge` 段（第三方宿主可以照用），但小爱宿主**不把它当真相**：
 
-- 能力桥是设置页唯一的写入通道；把「桥开不开」放进只能经桥写的文件里，第一次关掉就锁死自己；
+- MCP 是设置页唯一的写入通道；把「MCP 开不开」放进只能经 MCP 写的文件里，第一次关掉就锁死自己；
 - 所以 `bridge` / `token` 存在 App 侧 `SharedPreferences`（hook 侧 `RemotePreferences` 只读读取），
   读配置时由 `ConfigChannel.overlay()` 覆盖文件值；
 - `ConfigWrite` 直接拒收这两个键——从通道里改通道自身，一律不允许。
@@ -91,9 +91,9 @@ LSPosed 会让每个模块各自加载进小爱进程，各装一份 hook 就是
 install(module):
   1) 若 127.0.0.1:8771 可连通 → 角色=CLIENT（不装 hook，API 走 HTTP）
   2) 否则尝试 System.setProperty("xiaoiplus.owner", 自己包名)
-       - 成功 → 角色=PROVIDER：装 hook（原子）+ 起桥（仅主进程）
+       - 成功 → 角色=PROVIDER：装 hook（原子）+ 启动 MCP 服务（仅主进程）
        - 失败 → 角色=CLIENT
-  3) 非主进程一律 CLIENT（避免多进程各起一个桥）
+  3) 非主进程一律 CLIENT（避免多进程各起一个 MCP）
 ```
 
 - `System.setProperty` 是**进程级**状态，跨 classloader 可见，正好用来做「进程内单例」。
@@ -113,7 +113,7 @@ XiaoiPlus.switchModel(model, baseUrl, apiKey) // 写配置 + 热更新
 XiaoiPlus.setEnabled(bool) / setMarker(bool) / setVision(bool)
 XiaoiPlus.setPrompt(text, mode)
 XiaoiPlus.memory(file) / memorySection(file, section) / memoryAppend(...) / memoryReplace(...)
-XiaoiPlus.bridge(token)                       // 在 PROVIDER 模式下手动起桥
+XiaoiPlus.bridge(token)                       // 在 PROVIDER 模式下手动启动 MCP 服务
 XiaoiPlus.observe(listener)                   // 配置变化回调
 ```
 
@@ -153,14 +153,14 @@ XiaoiPlus.observe(listener)                   // 配置变化回调
 > **P2 第一步已完成**（`feat/sdk-xiaoi`）：配置读写已切到 `config.json`，8772 relay 三个类
 > （`PrefsRelay` / `RelayServer` / `ConfigRelay`）已删除；`ConfigWrite` 白名单按信任级别分档。
 > 一个关键结论：**通道自己的开关不能放在通道后面**——`bridge` / `token` 留在 App 侧 prefs，
-> 由 `ConfigChannel.overlay` 在读的时候覆盖文件值，从桥里写这两个键一律拒绝。
+> 由 `ConfigChannel.overlay` 在读的时候覆盖文件值，从 MCP 里写这两个键一律拒绝。
 > **P2 / P3 / P4 / P5 已完成**（0.5.0）：
 > - P4（0.4.0）：内核抽成 `sdk-native`（AAR，`plus.xiaoi.sdk.kernel.XiaoiCore`），
 >   JNI 符号前缀随之改为 `Java_plus_xiaoi_sdk_kernel_XiaoiCore_`；`app` 里不再有任何 `hook` 层引用。
 > - P3（0.5.0）：协议层抽成 `sdk-server`，`McpBridge` 改工具注册表（宿主登记 `McpTool`），
 >   小爱的七个工具搬到 `XiaoiToolSet`，150 条协议断言原样通过——行为没变，只是搬了家。
 > - P2（0.5.0）：`XiaoiPlus` 收口协商输入并接进 `onPackageReady`。关键修正：**hook 是每进程判断，
->   桥才是全局一个**——旧规则「8771 可连 → CLIENT」会让非主进程不装 hook，已删。
+>   MCP 才是全局一个**——旧规则「8771 可连 → CLIENT」会让非主进程不装 hook，已删。
 > - P5（0.5.0）：`docs/sdk-integration.md` + `examples/sdk-demo`（可运行、进 CI）。
 >
 > 剩下的只有「第二家宿主」的验证：协商在多模块并存时才真正被检验，本项目只有一个模块。
@@ -177,6 +177,6 @@ XiaoiPlus.observe(listener)                   // 配置变化回调
 
 1. **配置文件里存 API Key**：目录权限 0700/0600；导出默认脱敏；日志永不打印。
 2. **hook 崩在小爱进程**：SDK 内部全部 try/catch + 失败回滚；`onPackageLoaded` 里不做事（只登记）。
-3. **多模块协商失败**（例如两个都抢不到锁）：退化为 CLIENT；连不上桥就只读、不写。
+3. **多模块协商失败**（例如两个都抢不到锁）：退化为 CLIENT；连不上 MCP 就只读、不写。
 4. **SDK 体积**：`.so` 约 1 MB（4 ABI）；如果集成方只要客户端，可以只依赖 `sdk-client`。
 5. **API 兼容**：0.x 期间每次 minor 都可能改 API；1.0 才冻结。

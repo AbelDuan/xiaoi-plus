@@ -11,18 +11,18 @@ import plus.xiaoi.sdk.HostTools
 import plus.xiaoi.sdk.McpClient
 
 /**
- * 界面唯一的数据入口：全部走能力桥的 HTTP 接口。
+ * 界面唯一的数据入口：全部走 MCP 的 HTTP 接口。
  *
  * <p>为什么 UI 不直接读内部状态：设置页跑在自己的进程里，读不到小爱进程里的
- * hook 状态、日志环、注入计数。桥就是为这个场景存在的——界面和外部客户端
- * 用的是同一套接口，所以「界面显示正常」本身就是桥可用的一条证据。</p>
+ * hook 状态、日志环、注入计数。MCP 就是为这个场景存在的——界面和外部客户端
+ * 用的是同一套接口，所以「界面显示正常」本身就是 MCP 可用的一条证据。</p>
  *
  * <p><b>协议细节全在 SDK</b>：JSON-RPC 信封、`?profile=` 档位、工具名与参数名、
  * 两步确认流程都由 `sdk-client`（`HostTools` / `McpClient`）负责。本类只做
  * 「调用方视角的聚合」和「把失败翻成用户能行动的一句话」。</p>
  *
  * <p>所有调用都在 IO 线程，且失败只返回数据（带上原因），不抛异常——网络/服务端
- * 不在是常态（小爱没起、桥没开），界面要能安静降级。</p>
+ * 不在是常态（小爱没起、MCP 没开），界面要能安静降级。</p>
  */
 object BridgeRepo {
 
@@ -73,7 +73,7 @@ object BridgeRepo {
         }.getOrElse { return@withContext Snapshot.down(unreachable()) }
         if (!health.reachable) {
             return@withContext Snapshot.down(
-                health.error.ifEmpty { "能力桥未启动（code=${health.code}）" },
+                health.error.ifEmpty { "MCP 未启动（code=${health.code}）" },
             )
         }
 
@@ -170,10 +170,10 @@ object BridgeRepo {
     }
 
     /**
-     * 写配置（字段名与桥的工具参数一致）。null = 成功，否则错误文案。
+     * 写配置（字段名与 MCP 的工具参数一致）。null = 成功，否则错误文案。
      *
      * <p>这是界面唯一的配置写入路径：SDK 管的 {@code config.json} 在小爱侧，
-     * 我们（另一个 uid）只能经桥写。两步确认由 SDK 的 HostTools 代做。</p>
+     * 我们（另一个 uid）只能经 MCP 写。两步确认由 SDK 的 HostTools 代做。</p>
      */
     suspend fun saveConfig(token: String, fields: Map<String, Any?>): String? =
         withContext(Dispatchers.IO) {
@@ -190,7 +190,7 @@ object BridgeRepo {
     suspend fun setBridge(token: String, on: Boolean): String? =
         saveConfig(token, mapOf("bridge" to on))
 
-    /** 用量账本。null = 读不到（桥不可达/没令牌）。 */
+    /** 用量账本。null = 读不到（MCP 不可达/没令牌）。 */
     suspend fun usage(token: String, refresh: Boolean): Map<*, *>? = withContext(Dispatchers.IO) {
         if (token.isEmpty()) return@withContext null
         val r = hostTools(token).usage(refresh, 0)
@@ -201,8 +201,8 @@ object BridgeRepo {
     /**
      * 模型连通性测试：真发一次最小 chat 请求。
      *
-     * <p>请求由小爱进程里的桥发出，与「小爱真实对话」同一份配置、同一个网络出口；
-     * 设置页自己不拼 HTTP。返回 {@code null} = 桥调不通（不是模型不行）。</p>
+     * <p>请求由小爱进程里的 MCP 发出，与「小爱真实对话」同一份配置、同一个网络出口；
+     * 设置页自己不拼 HTTP。返回 {@code null} = MCP 调不通（不是模型不行）。</p>
      */
     suspend fun testModel(
         token: String,

@@ -70,7 +70,7 @@ public final class XiaoiToolSet {
 
         @Override
         public String description() {
-            return "探活：返回模块内核版本、hook 是否生效、配置是否可写、能力桥端口、鉴权与已适配版本。"
+            return "探活：返回模块内核版本、hook 是否生效、配置是否可写、MCP 端口、鉴权与已适配版本。"
                     + "排查「模块到底装上了没」时第一个调它。";
         }
 
@@ -181,7 +181,7 @@ public final class XiaoiToolSet {
 
         @Override
         public String description() {
-            return "能力桥自身调用统计：按天聚合、按工具分桶。这是「工具被调用次数」，不是模型请求次数。";
+            return "MCP 自身调用统计：按天聚合、按工具分桶。这是「工具被调用次数」，不是模型请求次数。";
         }
 
         @Override
@@ -487,7 +487,7 @@ public final class XiaoiToolSet {
             return "写配置：模型 / 端点 / API Key / 开关 / 标识 / 视觉 / 提示词，只改传了的字段。"
                     + "写完立即生效（getter 每次读当前配置，不用重启小爱）。"
                     + "端点、密钥与开关只有本机完整档（?profile=full）能写；"
-                    + "能力桥开关与令牌存在 App 侧，本接口不接受。"
+                    + "MCP 开关与令牌存在 App 侧，本接口不接受。"
                     + "写操作需要两步：先不带 confirmToken 调用拿令牌，再带令牌执行。";
         }
 
@@ -561,7 +561,7 @@ public final class XiaoiToolSet {
                 // 通道自身的开关/凭据：不是「忘了参数」，而是刻意拒绝——说清楚，别让人以为是拼错。
                 if (Json.has(args, "bridge") || Json.has(args, "token")) {
                     throw new McpTool.ParamException(
-                            "能力桥开关与令牌存在 App 侧 prefs，桥里改不了"
+                            "MCP 开关与令牌存在 App 侧 prefs，不能从 MCP 改"
                                     + "（从通道里改通道本身，第一次关掉就再没人能打开）");
                 }
                 throw new McpTool.ParamException(
@@ -592,7 +592,7 @@ public final class XiaoiToolSet {
                 preview.put("keys", keys);
                 preview.put("payload", shown);
                 preview.put("note", "端点 / API Key / 开关只有本机完整档能改；"
-                        + "能力桥开关与令牌存在 App 侧，桥里改不了");
+                        + "MCP 开关与令牌存在 App 侧，不能从 MCP 改");
                 return ctx.confirm(ctx.gate.issue(action, payload, now), preview);
             }
             if (ctx.gate.redeem(given, action, payload, now) == null) {

@@ -90,7 +90,7 @@ RowGroup {                        // = Column(spacedBy(ListItemDefaults.Segmente
     EntryCard(index = 0, count = 3, icon = Icons.Filled.List, title = …, subtitle = …, onClick = …)
     SwitchEntryCard(index = 1, count = 3, icon = …, title = …, subtitle = …,
         checked = …, onCheckedChange = …, onOpen = …)
-    InfoCard(index = 2, count = 3, title = "能力桥端口", value = "8771")
+    InfoCard(index = 2, count = 3, title = "MCP 端口", value = "8771")
 }
 ```
 

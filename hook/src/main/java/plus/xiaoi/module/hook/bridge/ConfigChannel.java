@@ -9,7 +9,7 @@ import plus.xiaoi.sdk.xiaoi.XiaoiConfig;
 /**
  * 「通道自身的开关」与配置文件的关系（纯 JVM）。
  *
- * <p>{@code bridge} 与 {@code token} 是能力桥（也就是客户端唯一的写入通道）自己的
+ * <p>{@code bridge} 与 {@code token} 是 MCP（也就是客户端唯一的写入通道）自己的
  * 开关与凭据，它们<b>住在客户端的 prefs 里，不住在配置文件里</b>。理由只有一个，
  * 但足够硬：把通道的开关放进通道里，第一次关掉它就再也没人能打开。</p>
  *

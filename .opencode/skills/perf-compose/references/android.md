@@ -19,7 +19,7 @@ release {
 |---|---|
 | libxposed 用 `Class.forName` 从 `META-INF/xposed/java_init.list` 加载入口类 | 类名被改成 `a.b.c`，框架找不到入口 |
 | `NativeCore` 用 **JNI 名称发现**（`Java_plus_xiaoi_module_hook_NativeCore_nativeVersion`） | 方法/类名改名 → `UnsatisfiedLinkError: No implementation found` |
-| hook 侧按槽位名 `Class.forName` 找小爱的混淆类 | 我们的 keep 规则写不全就会连自己的桥接类也搞丢 |
+| hook 侧按槽位名 `Class.forName` 找小爱的混淆类 | 我们的 keep 规则写不全就会连自己的 MCP 相关类也搞丢 |
 | `RemotePreferences` / `XposedService` 里的 key、常量字符串 | R8 可能内联/重排，跨进程协议对不上 |
 
 **什么时候能开**（按顺序做，别一步到位）：
@@ -32,7 +32,7 @@ release {
 3. 用 `-printseeds` / R8 Configuration Analyzer 找过宽的 keep 规则；
    <https://developer.android.com/topic/performance/app-optimization/r8-configuration-analyzer>
 4. **只在 release 开**，debug 保持关（否则调试体验崩掉），并且 release 装上真机跑一遍
-   `cargo test` 覆盖不到的那几条链路：模块加载、能力桥 8771、写 relay 8772、日志页。
+   `cargo test` 覆盖不到的那几条链路：模块加载、MCP 8771、写 relay 8772、日志页。
 
 > AGP 版本注意：本项目 AGP **9.5.1**（≥9.3），新 DSL 是 `optimization { enable = true }` +
 > `src/<variant>/keepRules/*.keep`；老的 `isMinifyEnabled` 仍可用，但 resource shrinking

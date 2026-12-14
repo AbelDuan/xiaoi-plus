@@ -21,7 +21,7 @@ import plus.xiaoi.sdk.kernel.XiaoiCore;
  * 工具的数据来源：把「模块自己知道的事」整理成 JSON。
  *
  * <p>读配置走 <b>实时</b> {@code RemotePreferences}，不是启动时的快照——
- * 否则用户在设置页改了模型，能力桥还在报旧值，等于骗人。</p>
+ * 否则用户在设置页改了模型，MCP 还在报旧值，等于骗人。</p>
  *
  * <p>脱敏规则（沿用全局约定）：端点只给 host，密钥只给长度。工具输出会被
  * 模型看到，也可能被日志留下，任何一处泄露都是不可逆的。</p>
@@ -82,7 +82,7 @@ final class HostTools implements plus.xiaoi.module.hook.bridge.XiaoiTools {
         m.put("coreError", core.length() == 0 ? XiaoiCore.loadError() : "");
         m.put("hooksActive", HookInstaller.coreActive());
         m.put("prefsWritable", prefsWritable());
-        m.put("prefsError", port == null ? "能力桥未启动" : port.error());
+        m.put("prefsError", port == null ? "MCP 未启动" : port.error());
         m.put("redirectActive", XiaoiCore.safeIsActive(c.enabled, c.baseUrl, c.model));
         m.put("enabled", c.enabled);
         m.put("supportedVersions", XiaoiCore.safeSupportedList());
@@ -174,7 +174,7 @@ final class HostTools implements plus.xiaoi.module.hook.bridge.XiaoiTools {
         Map<String, Object> m = Json.obj();
         m.put("summary", stats.summary());
         m.put("days", stats.snapshot(days, System.currentTimeMillis()));
-        m.put("note", "统计的是能力桥 tools/call 次数，不是小爱的模型请求次数");
+        m.put("note", "统计的是 MCP tools/call 次数，不是小爱的模型请求次数");
         return m;
     }
 

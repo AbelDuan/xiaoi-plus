@@ -47,7 +47,7 @@ final class McpServerConfig {
     static boolean sync(boolean enabled, int port, String token) {
         File target = file();
         if (target == null) {
-            Bridge.log("小爱配置目录不可用，能力桥未注册（不影响已启动的端口）");
+            Bridge.log("小爱配置目录不可用，MCP 未注册（不影响已启动的端口）");
             return false;
         }
         String current;
@@ -73,7 +73,7 @@ final class McpServerConfig {
         try {
             File dir = target.getParentFile();
             if (dir != null && !dir.isDirectory() && !dir.mkdirs()) {
-                Bridge.log("无法创建 " + dir + "，能力桥未注册");
+                Bridge.log("无法创建 " + dir + "，MCP 未注册");
                 return false;
             }
             if (target.isFile() && dir != null) {

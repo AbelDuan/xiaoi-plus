@@ -9,7 +9,7 @@ import java.util.List;
  * 进程内日志环形缓冲（纯 JVM，无 Android 依赖）。
  *
  * <p>存在的理由：{@code XposedBridge.log} 只写 logcat，MCP 客户端读不到。
- * 能力桥要能回答「刚才那几个 hook 装上了吗、有没有生效」，就必须有一份
+ * MCP 要能回答「刚才那几个 hook 装上了吗、有没有生效」，就必须有一份
  * 可被读取的进程内副本。</p>
  *
  * <p>容量固定（{@code Contract.LOGS_CAPACITY}）：日志是诊断工具，不是审计

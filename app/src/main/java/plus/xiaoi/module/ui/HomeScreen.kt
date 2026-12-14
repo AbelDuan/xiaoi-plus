@@ -3,6 +3,7 @@ package plus.xiaoi.module.ui
 
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -22,6 +24,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,6 +36,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -51,7 +55,7 @@ import plus.xiaoi.module.core.config.ModelPreferences
  * 刻意不再显示的东西（都还能在别处查到，或本来就没人看）：
  * 工具清单、只读/完整档工具数、提示词遥测、内核版本（移到「关于」）。
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeScreen(
     prefs: SharedPreferences?,
@@ -64,16 +68,35 @@ fun HomeScreen(
     var snapshot by remember { mutableStateOf<BridgeRepo.Snapshot?>(null) }
     var usage by remember { mutableStateOf<Map<*, *>?>(null) }
 
-    // 下拉刷新：只重读桥上的数据，不改任何配置（这里是只读页）。
+    // 下拉刷新：只重读 MCP 上的数据，不改任何配置（这里是只读页）。
     var refreshing by remember { mutableStateOf(false) }
     var refreshTick by remember { mutableIntStateOf(0) }
+    // 只有「手动下拉」才去打上游账本并回提示；换页/重载沿用缓存值。
+    var pulled by remember { mutableStateOf(false) }
     LaunchedEffect(token, reloadKey, refreshTick) {
+        val manual = pulled
+        val started = System.currentTimeMillis()
         snapshot = BridgeRepo.snapshot(token)
-        usage = BridgeRepo.usage(token, false)
-        refreshing = false
+        usage = BridgeRepo.usage(token, manual)
+        if (manual) {
+            // 本地读一次 MCP 只要几十毫秒：不兜一下时间，官方加载动画一闪就没了，
+            // 用户看到的就是「刷了但什么也没发生」。
+            val spent = System.currentTimeMillis() - started
+            if (spent < 600) kotlinx.coroutines.delay(600 - spent)
+            pulled = false
+            refreshing = false
+            val s = snapshot
+            onMessage(
+                when {
+                    s == null -> "刷新失败：MCP 不可达"
+                    !s.reachable -> "刷新失败：" + s.error.ifEmpty { "MCP 不可达" }
+                    else -> "已刷新 · 端口 " + s.port + " · 只读档 " + s.toolsReadonly.size + " 个工具"
+                },
+            )
+        }
     }
 
-    // 配置服务没连上时也要能进页面：只说明原因，不拿整屏挡住。
+    // 模块配置读不到时也要能进页面：只说明原因，不拿整屏挡住。
     val body: @Composable () -> Unit = if (prefs == null) {
         {
             ServiceWaitCard()
@@ -89,8 +112,8 @@ fun HomeScreen(
                 else -> if (!s.reachable) {
                     EmptyState(
                         icon = XiaoiIcons.LinkOff,
-                        title = "能力桥不可达",
-                        body = s.error.ifEmpty { "桥没开、令牌不对，或小爱进程还没启动。" },
+                        title = "MCP 不可达",
+                        body = s.error.ifEmpty { "MCP 没开、令牌不对，或小爱进程还没启动。" },
                         action = { Button(onClick = onOpenEnhance) { Text("去增强页检查") } },
                     )
                 } else {
@@ -106,14 +129,32 @@ fun HomeScreen(
 
     // 下拉刷新用官方的 PullToRefreshBox：指示器是 Material 3 的容器式加载圈，
     // 不是自己画的箭头/文字——规范只允许官方组件，动效也随组件走。
-    // 下拉只是重读桥上的数据（只读页），不会写配置。
+    // 下拉只是重读 MCP 上的数据（只读页），不会写配置。
+    val pullState = rememberPullToRefreshState()
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = {
             refreshing = true
+            pulled = true
             refreshTick++
         },
+        state = pullState,
         modifier = modifier.fillMaxSize(),
+        indicator = {
+            // 官方 M3 Expressive 加载指示器：几何体不断形变（不是自画的转圈箭头）。
+            // 下拉时跟着距离浮现，松手后停在顶部一直转。
+            val shown = if (refreshing) 1f else pullState.distanceFraction.coerceIn(0f, 1f)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .graphicsLayer {
+                        alpha = shown
+                        translationY = size.height * 0.5f * shown
+                    },
+            ) {
+                ContainedLoadingIndicator()
+            }
+        },
     ) {
         Column(
             modifier = Modifier
@@ -152,9 +193,9 @@ private fun SystemSection(
             else -> "已切回官方模型"
         },
         body = when {
-            !s.hooksOn -> "配置未启用、版本不适配，或内核不可用。到「增强」开启或补齐参数"
+            !s.hooksOn -> "配置未启用、版本不适配，或 SDK 未加载。到「增强」开启或补齐参数"
             enabled -> "小爱的请求正走第三方端点；关掉开关立刻回到官方模型，不用重启小爱"
-            else -> "第三方配置已保存、hook 也装着；打开开关后需要重启小爱，才会切回第三方模型"
+            else -> "第三方配置已保存、重定向也已装上；打开开关后需要重启小爱，才会切回第三方模型"
         },
     )
 
@@ -177,7 +218,7 @@ private fun SystemSection(
         InfoCard(1, rowCount, "端点", endpoint.ifEmpty { "（未配置）" })
         InfoCard(
             2, rowCount,
-            "能力桥",
+            "MCP",
             if (s.prefsWritable) "端口 ${s.port} · 可写" else "端口 ${s.port} · 不可写",
         )
         // 一键切换：改的是配置里的 enabled，每条请求现读；hook 始终装着，
@@ -325,7 +366,7 @@ private fun ContributorsSection() {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun LoadingCard(text: String = "正在连接能力桥…") {
+private fun LoadingCard(text: String = "正在连接 MCP…") {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
@@ -380,7 +421,7 @@ private fun StatusBanner(ok: Boolean, title: String, body: String) {
     }
 }
 
-/** 没连上配置服务时：先转 2 秒（框架绑定需要一点时间），再把原因写清楚。 */
+/** 读不到模块配置时：先转 2 秒（框架绑定需要一点时间），再把原因写清楚。 */
 @Composable
 private fun ServiceWaitCard() {
     var waited by remember { mutableStateOf(false) }
@@ -388,5 +429,5 @@ private fun ServiceWaitCard() {
         kotlinx.coroutines.delay(2000)
         waited = true
     }
-    if (waited) ServiceMissingCard() else LoadingCard("正在连接配置服务…")
+    if (waited) ServiceMissingCard() else LoadingCard("正在读取模块配置…")
 }

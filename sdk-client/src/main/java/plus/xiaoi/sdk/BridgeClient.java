@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 能力桥客户端：在 {@link McpClient} 之上补上宿主专属的只读端点。
+ * MCP 客户端：在 {@link McpClient} 之上补上宿主专属的只读端点。
  *
  * <p>分工：</p>
  * <ul>

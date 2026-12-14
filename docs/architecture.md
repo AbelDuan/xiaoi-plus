@@ -29,7 +29,7 @@
 └───────┬───────┘                       │
         └───────────────┬───────────────┘
                 ┌───────▼───────┐
-                │     hook      │  libxposed 实现 + 能力桥 + 用量采集
+                │     hook      │  libxposed 实现 + MCP + 用量采集
                 └───────┬───────┘
                 ┌───────▼───────┐
                 │      app      │  设置界面（依赖 hook 只为打包入口）
@@ -45,7 +45,7 @@
 | `sdk-native` | AAR | Apache-2.0 | `XiaoiCore`（JNI）+ 3 个 ABI 的 `.so` | 业务逻辑 |
 | `rust/xiaoi-core` | Rust | Apache-2.0 | 版本映射、改写决策、提示词合并与渲染 | I/O、Android |
 | `rust/xiaoi-jni` | Rust cdylib | Apache-2.0 | JNI 导出符号 | 业务逻辑 |
-| `hook` | Java 17 | GPL-3.0 | `XposedModule` 入口、`HookInstaller`、能力桥工具集、`UsageHook` | 依赖 app |
+| `hook` | Java 17 | GPL-3.0 | `XposedModule` 入口、`HookInstaller`、MCP 工具集、`UsageHook` | 依赖 app |
 | `app` | Kotlin / Compose | GPL-3.0 | 三页一级 + 六个二级页 | 拼 HTTP、解析 JSON、import hook |
 
 依赖方向（`build.gradle.kts` 实测）：
@@ -66,7 +66,7 @@ app         : implementation(sdk-protocol, sdk-client, sdk-native, hook) + Compo
 ```
 小爱（com.miui.voiceassist，3 个进程各装一次 hook）
 ├─ onModuleLoaded  → 从模块 APK 里提 .so 再按绝对路径加载
-├─ onPackageReady  → 读 config.json → 协商 → 起桥 → 装 hook
+├─ onPackageReady  → 读 config.json → 协商 → 启动 MCP 服务 → 装 hook
 │   ├─ HookInstaller  三个 getter + 视觉 + 标识 + 提示词出口（原子安装 / 独立降级）
 │   ├─ UsageHook      读上游 usage（只读放行）
 │   └─ Bridge         127.0.0.1:8771 的 MCP 服务端（仅主进程）
@@ -139,9 +139,9 @@ plus.xiaoi.sdk.kernel.XiaoiCore.nativeVersion()
 | 要加什么 | 改哪里 | 别忘 |
 |---|---|---|
 | 新的小爱版本 | `rust/xiaoi-core/src/version.rs` 加 `Profile` | `cargo test`；`verified` 只写有证据的能力 |
-| 新的桥工具 | `hook/…/bridge/XiaoiToolSet.java` | 协议层不认工具名；写操作走 `WriteGate` |
+| 新的 MCP 工具 | `hook/…/bridge/XiaoiToolSet.java` | 协议层不认工具名；写操作走 `WriteGate` |
 | 新的配置键 | `sdk-xiaoi`（字段）+ `ConfigWrite`（白名单）+ `XiaoiConfig` | 敏感键要标档位 |
-| 新的界面页 | `app/…/ui/`（一级改 `Dest`，二级改 `Detail`） | 只用官方组件；数据走桥 |
+| 新的界面页 | `app/…/ui/`（一级改 `Dest`，二级改 `Detail`） | 只用官方组件；数据走 MCP |
 | 新的协议能力 | `sdk-protocol` 的 `Contract` | SDK 保持 Java 8 + 零依赖 |
 
 ## 8. 分层禁区

@@ -25,7 +25,7 @@
 | 提示词注入 | `promptText` / `promptMode` | 版本表里的多个提示词出口 + `AgentDefinition.systemPrompt` 字段注入 | 只关闭该能力 |
 | 本地 token 计数 | 自动（hook 装上就有） | hook LLM 客户端的 usage 处理入口，只读放行 | 只影响统计 |
 | 官方 ↔ 第三方切换 | 主页开关 | hook 一直装着，`enabled` 只决定「这次是否改写」 | 保持当时那一路 |
-| 能力桥 | `bridge` + 令牌 | `127.0.0.1:8771` 上的 MCP 服务端，注册进小爱「个人 MCP 服务」 | 桥不可用，重定向照常 |
+| MCP | `bridge` + 令牌 | `127.0.0.1:8771` 上的 MCP 服务端，注册进小爱「个人 MCP 服务」 | MCP 不可用，重定向照常 |
 
 提示词合并是**幂等**的（注入块带 `<!-- xiaoi-sdk:prompt v1 -->` 标记），
 `append`（默认）追加到原生提示词末尾、`replace` 整段覆盖；
@@ -105,7 +105,7 @@ sdk-server     Java 8   MCP 服务端：HTTP + JSON-RPC 分发 + 工具注册表
 sdk-native     AAR       内核的 JNI 入口 XiaoiCore + 预编译 .so（3 个 ABI）
 rust/xiaoi-core          版本映射表 + 改写决策 + 提示词合并（纯逻辑，cargo test）
 rust/xiaoi-jni           JNI 桥 → libxiaoi_jni.so
-hook           Java 17  libxposed 实现 + 能力桥（8771）+ 用量采集
+hook           Java 17  libxposed 实现 + MCP 服务端（8771）+ 用量采集
 app            Kotlin   设置界面（Material 3 Expressive）
 tests          纯 JVM   467 条断言（无 JUnit）
 ```
@@ -139,16 +139,16 @@ Profile::new("8.2.90.11316", "模型重定向 / 视觉开关 / 请求头标识 /
 
 ---
 
-## 能力桥（8771）
+## MCP 服务端（8771）
 
 模块在小爱进程内开 `127.0.0.1:8771`，把自己注册进小爱的「个人 MCP 服务」。
 
 | 工具 | 档位 | 作用 |
 |---|---|---|
-| `xiaoai_status` | 只读 | 内核版本、hook 是否真生效、配置可否写、桥端口、已适配版本 |
+| `xiaoai_status` | 只读 | 内核版本、hook 是否真生效、配置可否写、MCP 端口、已适配版本 |
 | `xiaoai_config` | 只读 | 当前配置（端点只给 host，密钥只给长度；full 档额外带明文用于回填） |
 | `xiaoai_logs` | 只读 | 进程内环形日志（最多 300 条，可按 `seq` 增量拉） |
-| `xiaoai_stats` | 只读 | **桥工具**的调用统计（不是模型请求数） |
+| `xiaoai_stats` | 只读 | **MCP 工具**的调用统计（不是模型请求数） |
 | `xiaoai_prompt` | 只读 | 提示词模式 / 正文 / 占位符 / 出口数 / 注入命中次数 |
 | `xiaoai_usage` | 只读 | `local`（第三方，实采）/ `official`（另一路，实采）/ `upstream`（中转站账本）/ `officialDeltaEstimate`（估算） |
 | `xiaoai_memory` | 完整 | 按 `##` 小节读写 `MEMORY.md` / `outline.md`（两步确认） |
@@ -166,12 +166,12 @@ Profile::new("8.2.90.11316", "模型重定向 / 视觉开关 / 请求头标识 /
 
 | 页面 | 回答什么 | 写操作 |
 |---|---|---|
-| 主页 | 系统信息与核心状态（生效状态 / 当前模型 / 端点 / 能力桥 / 开关 / 调用量）、GitHub 帮助与反馈、贡献人员 | 只有「使用第三方模型」开关 |
+| 主页 | 系统信息与核心状态（生效状态 / 当前模型 / 端点 / MCP / 开关 / 调用量）、GitHub 帮助与反馈、贡献人员 | 只有「使用第三方模型」开关 |
 | 增强 | 第三方大模型 / 记忆 / MCP / 用量；Skill 与更多 Agent 能力「规划中」 | 有（写前确认） |
-| 关于 | APK / SDK / 内核 / 桥端口 / MCP 协议、已适配版本、导出、作者与许可 | 无 |
+| 关于 | APK / SDK / MCP 端口 / MCP 协议、已适配版本、导出、作者与许可 | 无 |
 
 二级页：第三方大模型、记忆、MCP、日志、用量、设置（右上角 ⚙）。
-界面与外部客户端走**同一套 HTTP 接口**，所以「界面正常」本身就是桥可用的一条证据；
+界面与外部客户端走**同一套 HTTP 接口**，所以「界面正常」本身就是 MCP 可用的一条证据；
 不可用就显示原因，不显示假数据。详见 [docs/ui.md](docs/ui.md)。
 
 ---
@@ -186,7 +186,7 @@ cargo test --manifest-path rust/Cargo.toml     # 40 项（36 + 4）
 bash tests/run.sh                              # 467 项 + 可运行示例
 ```
 
-`tests/run.sh` 直接按源码编译 `sdk-protocol` + `sdk-client` + 桥的纯逻辑 + 测试，
+`tests/run.sh` 直接按源码编译 `sdk-protocol` + `sdk-client` + MCP 的纯逻辑 + 测试，
 零依赖、无需 Gradle；它把 `hook/…/bridge/` 一起编进来，编译通过本身就证明这些类没有 android 引用。
 
 | 依赖 | 用途 | 缺失时 |
@@ -210,8 +210,8 @@ Rust 不在默认 PATH：用 `$env:USERPROFILE\.cargo\bin\cargo.exe`。装法见
 | 附加能力降级 | 视觉 / 标识 / 提示词 / 用量任一失败只关闭该能力 |
 | 凭据脱敏 | 日志只记长度；`xiaoai_config` 只给 host 与长度；`xiaoai_switch_model` 的预览与审计同样只给长度 |
 | 版本+APK 绑定 | 配置记录目标版本；小爱升级后映射可能过期，默认拒绝而非硬套（可手动开「未适配版本手动安装」） |
-| 通道开关不进通道 | `bridge` / `token` 存在 App 侧 prefs，从桥里改一律拒绝 |
-| 桥鉴权 | Bearer 令牌，空令牌不启动；只绑 `127.0.0.1` |
+| 通道开关不进通道 | `bridge` / `token` 存在 App 侧 prefs，从 MCP 里改一律拒绝 |
+| MCP 鉴权 | Bearer 令牌，空令牌不启动；只绑 `127.0.0.1` |
 
 ---
 
@@ -233,7 +233,7 @@ Rust 不在默认 PATH：用 `$env:USERPROFILE\.cargo\bin\cargo.exe`。装法见
 |---|---|
 | [docs/v1.0.md](docs/v1.0.md) | **当前实现总览 + 真机证据 + 限制清单**（先看这份） |
 | [docs/architecture.md](docs/architecture.md) | 模块分层、依赖方向、能力矩阵 |
-| [docs/bridge.md](docs/bridge.md) | 能力桥：档位、工具、写闸门、注册机制、限制 |
+| [docs/bridge.md](docs/bridge.md) | MCP：档位、工具、写闸门、注册机制、限制 |
 | [docs/ui.md](docs/ui.md) | 页面结构、数据来源、M3 Expressive 约束 |
 | [docs/sdk.md](docs/sdk.md) | SDK 使用手册：坐标、API、错误码 |
 | [docs/sdk-xiaoi.md](docs/sdk-xiaoi.md) | 小爱能力 SDK 设计（配置、协商、Rust/Java 分工） |

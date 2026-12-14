@@ -14,13 +14,13 @@ package plus.xiaoi.sdk.xiaoi;
  * 没抢到          → CLIENT（别人装，我别重复）
  * </pre>
  *
- * <h2>为什么 hook 与桥分成两个判断</h2>
+ * <h2>为什么 hook 与 MCP 分成两个判断</h2>
  *
  * <p>小爱是多进程的（主进程 / {@code :core} / {@code :voice_trigger}），每个进程都会
  * 加载模块、也各自需要自己的 hook——只有本进程装了，本进程发出的请求才会被改写。
  * 所以 {@link #installsHook} 是<b>每进程</b>判断。</p>
  *
- * <p>能力桥正相反：它只该起<b>一个</b>（主进程、8771），别的进程连上就行。
+ * <p>MCP 正相反：它只该起<b>一个</b>（主进程、8771），别的进程连上就行。
  * 所以 {@link #startsBridge} 单独判断：主进程 + 配置里开了 + 端口没被占。</p>
  *
  * <p>早期版本把「8771 已可连」也算成 CLIENT，那会让非主进程不装 hook——真机日志显示
@@ -61,12 +61,12 @@ public final class Negotiation {
     }
 
     /**
-     * 本进程是否应该起能力桥。
+     * 本进程是否应该起 MCP。
      *
-     * <p>与 {@code enabled} 无关：桥是诊断通道，重定向坏掉时更需要它。</p>
+     * <p>与 {@code enabled} 无关：MCP 是诊断通道，重定向坏掉时更需要它。</p>
      *
-     * @param bridgeConfigured 配置里开了桥且令牌非空
-     * @param mainProcess      是否小爱主进程（多进程各起一个桥会让端口顺延成 8771/8772/…）
+     * @param bridgeConfigured 配置里开了 MCP 且令牌非空
+     * @param mainProcess      是否小爱主进程（多进程各起一个 MCP 会让端口顺延成 8771/8772/…）
      * @param portTaken        8771 是否已被占（同机别的模块/上一次没退干净的实例）
      */
     public static boolean startsBridge(boolean bridgeConfigured, boolean mainProcess,

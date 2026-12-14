@@ -13,7 +13,7 @@ import plus.xiaoi.module.core.Contract;
 /**
  * 「写配置」请求的解析与白名单校验（纯 JVM）。
  *
- * <p>能力桥只接受经过这里校验的操作。白名单按<b>信任级别</b>分三档：</p>
+ * <p>MCP 只接受经过这里校验的操作。白名单按<b>信任级别</b>分三档：</p>
  *
  * <table>
  *   <tr><th>键</th><th>谁能写 / 为什么</th></tr>
@@ -55,7 +55,7 @@ public final class ConfigWrite {
     public static final String K_VISION = "vision";
     /** 未适配版本手动安装。 */
     public static final String K_FORCE = "force_unsupported";
-    /** 能力桥开关。 */
+    /** MCP 开关。 */
     public static final String K_BRIDGE = "bridge";
     /** 访问令牌。 */
     public static final String K_TOKEN = "token";
@@ -112,8 +112,8 @@ public final class ConfigWrite {
         Map<String, String> m = new LinkedHashMap<String, String>();
         m.put("target_version", "版本绑定只能在手机 App 内修改");
         m.put("target_apk", "版本绑定只能在手机 App 内修改");
-        m.put("bridge", "能力桥开关是写入通道本身，存放在 App 侧；从通道里改它等于自断后路");
-        m.put("token", "能力桥令牌是写入通道本身，存放在 App 侧；从通道里改它等于自断后路");
+        m.put("bridge", "MCP 开关是写入通道本身，存放在 App 侧；从通道里改它等于自断后路");
+        m.put("token", "MCP 令牌是写入通道本身，存放在 App 侧；从通道里改它等于自断后路");
         return m;
     }
 
@@ -193,7 +193,7 @@ public final class ConfigWrite {
         if (K_BASE_URL.equals(key)) return "端点只能在手机 App 内修改";
         if (K_API_KEY.equals(key)) return "API Key 只能在手机 App 内修改";
         if (K_ENABLED.equals(key)) return "总开关只能在手机 App 内修改（远程能关掉它就等于能锁死你）";
-        if (K_BRIDGE.equals(key)) return "能力桥开关只能在手机 App 内修改";
+        if (K_BRIDGE.equals(key)) return "MCP 开关只能在手机 App 内修改";
         if (K_TOKEN.equals(key)) return "访问令牌只能在手机 App 内修改";
         if (K_VISION.equals(key)) return "视觉开关只能在手机 App 内修改";
         if (K_FORCE.equals(key)) return "手动安装开关只能在手机 App 内修改";

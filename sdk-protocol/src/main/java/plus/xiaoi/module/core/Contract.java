@@ -35,7 +35,7 @@ public final class Contract {
     /** 本模块自己的包名。用于进程级归属协商（{@code Owner.claim}）与日志。 */
     public static final String MODULE_PACKAGE = "plus.xiaoi.module";
 
-    /** 能力桥的首选端口；被占用时顺延。 */
+    /** MCP 的首选端口；被占用时顺延。 */
     public static final int BRIDGE_PORT = 8771;
 
 

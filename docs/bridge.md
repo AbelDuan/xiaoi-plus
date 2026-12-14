@@ -1,4 +1,4 @@
-# 能力桥（8771 MCP）
+# MCP 服务端（8771）
 
 > 真机验证：v0.3 首次、v0.4 补配置写入与 profile 隔离、1.0.6 补 `xiaoai_usage` 与 8 个工具（见 `v1.0.md`）。
 
@@ -10,21 +10,21 @@
 
 ```
 小爱（宿主）──┐
-              ├──HTTP+MCP──> 8771 能力桥（跑在小爱进程内）
+              ├──HTTP+MCP──> 8771 MCP（跑在小爱进程内）
 外部客户端 ───┘                 │
 （adb forward）                └─> 配置快照 / 环形日志 / 调用统计 / 用量
 ```
 
 | 选择 | 理由 |
 |---|---|
-| 跑在**小爱进程** | 配置、日志、hook 状态都在这里，不需要跨进程桥。代价是小爱退出服务就没了 |
+| 跑在**小爱进程** | 配置、日志、hook 状态都在这里，不需要跨进程转发。代价是小爱退出服务就没了 |
 | **只绑回环** `127.0.0.1` | 跨设备用 `adb forward` 隧道；不为「方便」开 `0.0.0.0` |
 | 与模型重定向**解耦** | 重定向坏了正是最需要诊断的时候，不能让诊断通道依赖被诊断的链路 |
 
 ## 启动条件
 
 同时满足：`bridge=true`、`token` 非空、当前是**主进程**（`com.miui.voiceassist`）。
-与 `enabled`（模型重定向开关）无关——重定向关着，桥照样可用。
+与 `enabled`（模型重定向开关）无关——重定向关着，MCP 照样可用。
 端口从 8771 起最多试 10 个，被占用就顺延；实际端口写进注册地址。
 
 ## 鉴权
@@ -71,7 +71,7 @@
 
 | 工具 | 档位 | 参数 | 返回要点 |
 |---|---|---|---|
-| `xiaoai_status` | 只读 | — | 内核版本、`hooksActive`、`prefsWritable`、`redirectActive`、已适配版本、桥端口 |
+| `xiaoai_status` | 只读 | — | 内核版本、`hooksActive`、`prefsWritable`、`redirectActive`、已适配版本、MCP 端口 |
 | `xiaoai_config` | 只读 | — | `endpointHost`、`apiKeyChars`、模型、标识、提示词模式与长度；full 档额外带 `editable`（明文，供界面回填） |
 | `xiaoai_logs` | 只读 | `limit`(1–300) / `since` | `entries[{seq,t,level,msg}]`、`lastSeq`、`capacity` |
 | `xiaoai_stats` | 只读 | `days`(1–90) | `summary` + `days[{date,total,tools{}}]` |
@@ -90,7 +90,7 @@
 | `upstream` | 中转站 `GET /v1/usage` 账本 | 最权威，只有整账号金额 |
 | `officialDeltaEstimate` | 账本 `used` 的增量 | 估算，混着「本地缺成本」的部分，字段名就是这么写的 |
 
-**口径注意**：`xiaoai_stats` 统计的是**能力桥工具被调用次数**，不是小爱的模型请求次数。
+**口径注意**：`xiaoai_stats` 统计的是**MCP 工具被调用次数**，不是小爱的模型请求次数。
 
 ## 写操作：两步确认
 
@@ -133,7 +133,7 @@
 
 ### 通道的开关不放在通道后面
 
-能力桥是设置页**唯一的写入通道**。如果把「桥开不开」也做成配置项、只能经桥写，
+MCP 是设置页**唯一的写入通道**。如果把「MCP 开不开」也做成配置项、只能经 MCP 写，
 第一次关掉就锁死自己。所以 `bridge` / `token` 永远在 App 的 `SharedPreferences`
 （hook 侧通过 `RemotePreferences` 只读），其余字段在 `config.json`，读的时候以 prefs 覆盖文件值。
 
@@ -165,7 +165,7 @@
 
 注册在后台线程做，最多重试 5 次 × 2 秒：`onPackageReady` 可能早于 `Application` 创建完成。
 
-> 实测会出现 `小爱配置目录不可用，能力桥未注册（不影响已启动的端口）`：
+> 实测会出现 `小爱配置目录不可用，MCP 未注册（不影响已启动的端口）`：
 > 端口照常可用，只是小爱「个人 MCP 服务」里可能看不到我们，需要重启小爱再注册。
 
 ## 怎么用
@@ -195,7 +195,7 @@ tool=cli  command=xiaoi-plus__xiaoai_status {}  duration_ms=26
 
 | 限制 | 影响 | 备注 |
 |---|---|---|
-| 桥跑在小爱进程 | 小爱退出即消失 | 想要常驻得放 App 进程 |
+| MCP 服务跑在小爱进程 | 小爱退出即消失 | 想要常驻得放 App 进程 |
 | 绑定回环 | 局域网直连不可用 | 需要时 `adb forward` |
 | 注册可能失败 | 小爱看不到我们的工具 | 端口仍可用；重启小爱再试 |
 | 记忆写无文件锁 | 两个客户端同时写会 last-write-wins | 低频场景可接受 |

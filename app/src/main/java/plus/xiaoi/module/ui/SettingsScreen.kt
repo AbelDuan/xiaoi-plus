@@ -135,7 +135,7 @@ fun SettingsScreen(
         SectionLabel("动作")
         SectionCard(
             title = "重启超级小爱",
-            subtitle = "等于把小爱进程杀掉；下次唤醒它会重新加载本模块（hook 也随之重装）",
+            subtitle = "等于把小爱进程杀掉；下次唤醒它会重新加载本模块（重定向也随之重装）",
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
@@ -157,7 +157,7 @@ fun SettingsScreen(
                     enabled = !busy && root is RootShell.State.Granted,
                 ) { Text("重启超级小爱") }
             }
-            EmptyHint("重启后能力桥会短暂不可达，这是正常的——小爱没起来之前没有进程提供 8771。")
+            EmptyHint("重启后 MCP 会短暂不可达，这是正常的——小爱没起来之前没有进程提供 8771。")
         }
 
         SectionLabel("目标")
@@ -170,7 +170,7 @@ fun SettingsScreen(
         RowGroup {
             // 引擎版本只有 SDK 一个（内核随 SDK 发版），不再单列 内核版本
             InfoCard(0, 2, "SDK 版本", SdkInfo.VERSION)
-            InfoCard(1, 2, "配置服务", if (prefs == null) "未连接" else "已连接")
+            InfoCard(1, 2, "模块配置", if (prefs == null) "读不到" else "可读")
         }
     }
 }

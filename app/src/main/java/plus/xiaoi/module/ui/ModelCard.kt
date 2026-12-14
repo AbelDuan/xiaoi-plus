@@ -63,8 +63,8 @@ fun ModelCard(
     context: Context,
     onMessage: (String) -> Unit,
 ) {
-    // 配置的唯一真相在小爱侧 config.json，只有能力桥能读到它。
-    // 旧写法读 prefs 会在 P2 之后永远显示「未配置」（写入走桥、读取没跟上）。
+    // 配置的唯一真相在小爱侧 config.json，只有 MCP 能读到它。
+    // 旧写法读 prefs 会在 P2 之后永远显示「未配置」（写入走 MCP、读取没跟上）。
     val token = prefs.getString(ModelPreferences.TOKEN, "").orEmpty()
     var enabled by remember { mutableStateOf(false) }
     var baseUrl by remember { mutableStateOf("") }
@@ -84,12 +84,12 @@ fun ModelCard(
     var testResult by remember { mutableStateOf<Map<*, *>?>(null) }
     val scope = rememberCoroutineScope()
 
-    // 读一次桥上的完整配置，回填所有输入框。
+    // 读一次 MCP 上的完整配置，回填所有输入框。
     LaunchedEffect(token, rev) {
         loading = true
         val e = BridgeRepo.editableConfig(token)
         if (e == null) {
-            loadError = if (token.isEmpty()) "需要先打开「MCP（能力桥）」" else "能力桥不可达，读不到配置"
+            loadError = if (token.isEmpty()) "需要先打开「MCP」" else "MCP 不可达，读不到配置"
         } else {
             loadError = ""
             enabled = e["enabled"] as? Boolean ?: false
@@ -156,7 +156,7 @@ fun ModelCard(
             SwitchRow(
                 headline = "未适配版本手动安装",
                 supporting = "小爱升级后映射可能失效。打开后用最新一条已适配的混淆名去尝试；" +
-                    "名字没变就能直接用，变了的槽位会各自失败并记日志（不会乱 hook）",
+                    "名字没变就能直接用，变了的槽位会各自失败并记日志（不会乱改）",
                 checked = force,
                 onCheckedChange = { force = it },
             )
@@ -165,7 +165,7 @@ fun ModelCard(
         SectionLabel("连通性测试")
 
         // 端点可达 ≠ 能对话：模型名写错、key 没开这个模型、额度为 0 都只有真发一次才看得出来。
-        // 测试走桥（与小爱真实对话同一个出口），设置页自己不拼 HTTP。
+        // 测试走 MCP（与小爱真实对话同一个出口），设置页自己不拼 HTTP。
         SectionCard(
             title = "发一次最小请求",
             subtitle = "max_tokens=8，只确认「现在能不能对话」，不写任何配置",
@@ -196,7 +196,7 @@ fun ModelCard(
                         )
                         testing = false
                         testResult = res
-                        if (res == null) onMessage("桥不可达：先打开「MCP（能力桥）」")
+                        if (res == null) onMessage("MCP 不可达：先在「增强」里打开它")
                     }
                 },
                 enabled = !testing && baseUrl.isNotBlank() && apiKey.isNotBlank() && model.isNotBlank(),
@@ -267,7 +267,7 @@ fun ModelCard(
                         is SaveResult.Saved -> {
                             rev = nextRev
                             onMessage(
-                                if (result.warning.isEmpty()) "已保存，已生效"
+                                if (result.warning.isEmpty()) "已保存，重启小爱后生效"
                                 else "已保存（${result.warning}）",
                             )
                         }
@@ -300,7 +300,7 @@ fun ModelCard(
         SectionCard(title = "恢复官方模型", tone = CardTone.Warn) {
             Text(
                 "停用只改开关：端点、密钥、提示词都会保留，随时可以再打开。" +
-                    "停用后重启小爱即回到官方模型。",
+                    "停用后立刻回到官方模型，不用重启。",
                 style = MaterialTheme.typography.bodyMedium,
             )
             Button(
@@ -377,7 +377,7 @@ private suspend fun persist(
             }
         }
         require(d.promptText.length <= PROMPT_MAX) { "提示词最多 $PROMPT_MAX 字符" }
-        // 配置写入走桥（SDK 在小爱侧把它落进 config.json 并热更新）。
+        // 配置写入走 MCP（SDK 在小爱侧把它落进 config.json 并热更新）。
         // rev 只对旧 prefs 有意义，这里保留参数是为了不改调用方。
         val token = prefs.getString(ModelPreferences.TOKEN, "").orEmpty()
         val err = BridgeRepo.saveConfig(

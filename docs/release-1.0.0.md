@@ -8,7 +8,7 @@
 ## 这个版本是什么
 
 第一个正式版。模型重定向、图片理解、请求头标识、提示词注入（含占位符）都已真机验证；
-新增能力桥（8771 MCP，7 个工具）、App 侧写 relay（8772）与三页 Material 3 Expressive 界面。
+新增 MCP 服务端（8771，7 个工具）、App 侧写 relay（8772）与三页 Material 3 Expressive 界面。
 
 ## 内容清单
 
@@ -18,7 +18,7 @@
 | 图片理解（`getSupportsVision`） | ✅ | `docs/v0.2-verification.md` |
 | 请求头标识（`X-Model-Provider-Id`） | ✅ | 同上 |
 | 系统提示词注入 + 占位符渲染 | ✅ | `docs/v0.3-verification.md`（`占位符已渲染 51→56 字`、`注入后 115`） |
-| 能力桥：8771 只读档 5 工具 / 完整档 7 工具 | ✅ | `docs/v0.4-verification.md` |
+| MCP：8771 只读档 5 工具 / 完整档 7 工具 | ✅ | `docs/v0.4-verification.md` |
 | 小爱在真实对话里调用本模块工具 | ✅ | `docs/v0.3-verification.md`（`tool=cli command=xiaoi-plus__xiaoai_status`） |
 | 记忆读写（`MEMORY.md` 按小节） | ✅ | `docs/v0.4-verification.md`（写入后按备份还原，md5 一致） |
 | 配置热切换（改模型无需重启小爱） | ✅ | `docs/v0.4-verification.md`（`生效 MODEL = model-B`） |
@@ -38,7 +38,7 @@ adb install xiaoi-plus-1.0.0.apk
 3. 打开设置页 → 「增强」→ 填端点 / API Key / 模型 → 保存 → 重启小爱
 
 **首次从旧 debug 包升级必须先卸载**：1.0.0 用新的正式签名，`install -r` 会报
-`INSTALL_FAILED_UPDATE_INCOMPATIBLE`。卸载会清掉模块配置（桥令牌等），需要重设一次。
+`INSTALL_FAILED_UPDATE_INCOMPATIBLE`。卸载会清掉模块配置（MCP 令牌等），需要重设一次。
 
 ## 校验
 

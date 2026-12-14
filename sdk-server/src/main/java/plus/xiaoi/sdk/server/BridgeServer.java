@@ -8,7 +8,7 @@ import java.util.Map;
 import plus.xiaoi.module.core.Contract;
 
 /**
- * 能力桥的 HTTP 路由层（8771）。
+ * MCP 的 HTTP 路由层（8771）。
  *
  * <p>生命周期（监听、接受、超时、线程池）在 {@link HttpServer}；这里只做三件事：
  * 验令牌、按路径路由、把请求交给 {@link McpBridge}。</p>
@@ -28,7 +28,7 @@ public final class BridgeServer extends HttpServer {
     private final Sink sink;
 
     public BridgeServer(McpBridge bridge, LogRing log, Sink sink, int preferredPort) {
-        super("能力桥", preferredPort);
+        super("MCP", preferredPort);
         if (bridge == null) throw new IllegalArgumentException("bridge 不能为空");
         this.bridge = bridge;
         this.log = log;

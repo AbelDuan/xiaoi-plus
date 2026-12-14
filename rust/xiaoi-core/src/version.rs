@@ -27,11 +27,11 @@ pub enum Slot {
     RequestBuilder = 3,
     /// LLM 客户端基类
     LlmClient = 4,
-    /// facade 实现（能力桥要用）
+    /// facade 实现（MCP 要用）
     Facade = 5,
     /// Agent 定义（提示词注入点）
     AgentDefinition = 6,
-    /// CLI 命令服务（能力桥要用）
+    /// CLI 命令服务（MCP 要用）
     CliService = 7,
 }
 
@@ -134,7 +134,7 @@ const KNOWN: &[Profile] = &[
     ),
     Profile::new(
         "8.2.70.8421",
-        "模型重定向 / 请求头标识 / 调用统计 / 能力桥",
+        "模型重定向 / 请求头标识 / 调用统计 / MCP",
         [
             "sm.a",
             "sm.a#getSystemPrompt",

@@ -17,7 +17,7 @@ public final class ErrorCatalog {
     public enum Code {
         /** 小爱进程未运行，或 LSPosed 未加载模块。 */
         NO_XIAOI,
-        /** 用户关闭了 MCP（能力桥）。 */
+        /** 用户关闭了 MCP。 */
         MCP_OFF,
         /** MCP 已开启但没有令牌，数据面不会启动。 */
         NO_TOKEN,
@@ -65,17 +65,17 @@ public final class ErrorCatalog {
                     "小爱未运行或模块未加载",
                     "打开小爱同学，并确认 LSPosed 已启用本模块后重试"),
             new Entry(Code.MCP_OFF,
-                    "能力桥未开启",
-                    "到「增强」页打开「MCP（能力桥）」，重启小爱后重试"),
+                    "MCP 未开启",
+                    "到「增强」页打开「MCP」，重启小爱后重试"),
             new Entry(Code.NO_TOKEN,
-                    "未设置能力桥令牌",
-                    "到「增强」页打开「MCP（能力桥）」，令牌会自动生成"),
+                    "未设置 MCP 令牌",
+                    "到「增强」页打开「MCP」，令牌会自动生成"),
             new Entry(Code.CONTROL_OFFLINE,
                     "控制面未连接",
                     "小爱已超过 30 秒未上报状态；重启小爱或点按重新通知"),
             new Entry(Code.PORT_UNREACHABLE,
-                    "能力桥不可达",
-                    "配置只能经能力桥写入：确认它已开启，且小爱正在运行"),
+                    "MCP 不可达",
+                    "配置只能经 MCP 写入：确认它已开启，且小爱正在运行"),
             new Entry(Code.CONFIG_CORRUPT,
                     "配置文件损坏",
                     "在配置页恢复旧配置或重建默认配置；保存已被阻止"),

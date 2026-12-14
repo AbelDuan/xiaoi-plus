@@ -19,14 +19,14 @@
 
 ### P2：安装协商接入
 
-`Negotiation` 的规则改对了一件事：**hook 是每进程的判断，桥才是全局一个**。
+`Negotiation` 的规则改对了一件事：**hook 是每进程的判断，MCP 才是全局一个**。
 
 - 旧规则里「8771 已可连 → CLIENT」会让非主进程不装 hook。真机日志显示三个进程都装了
   hook 才是正常工作的状态，所以这条判据已删。
 - 现在：`decide(supported, enabled, ownerClaimed)` 决定本进程装不装 hook；
-  `startsBridge(bridgeConfigured, mainProcess, portTaken)` 单独决定桥。
+  `startsBridge(bridgeConfigured, mainProcess, portTaken)` 单独决定是否启动 MCP。
 - 新增 `XiaoiPlus`（hook 侧）收口真实输入：进程名、`Owner.claim`、8771 是否被占。
-  **顺序是先协商后起桥**——反过来的话自己刚起的端口会被判成「已有人提供」，hook 永远装不上。
+  **顺序是先协商后启动 MCP 服务**——反过来的话自己刚起的端口会被判成「已有人提供」，hook 永远装不上。
 
 ### P5：集成指南 + 可运行示例
 
@@ -51,7 +51,7 @@ adb -s 192.168.0.118:5555 shell 'am force-stop com.miui.voiceassist'
 adb -s 192.168.0.118:5555 logcat -d -s 'xiaoi+'
 ```
 
-预期看到：主进程 `能力桥 已监听 127.0.0.1:8771`，其余进程 `本进程不起能力桥`，
+预期看到：主进程 `MCP 已监听 127.0.0.1:8771`，其余进程 `本进程不起 MCP`，
 配置启用后三个进程都 `hook 已生效 3/3`。**在看到这些日志之前，本版按「待验证」对待。**
 
 ## 升级注意

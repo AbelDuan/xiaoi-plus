@@ -26,7 +26,7 @@ import plus.xiaoi.sdk.server.StatsCounter;
 import plus.xiaoi.sdk.BridgeClient;
 
 /**
- * 能力桥的纯 JVM 测试：日志缓冲、统计、小爱配置合并、MCP 协议分发、HTTP 传输。
+ * MCP 的纯 JVM 测试：日志缓冲、统计、小爱配置合并、协议分发、HTTP 传输。
  *
  * <p>这些类跑在小爱进程里，真机上出问题时日志很难看。所以把能脱离设备验证的
  * 部分全部压到桌面 JVM 上跑，真机只负责最后那一次「装上了没有」。</p>

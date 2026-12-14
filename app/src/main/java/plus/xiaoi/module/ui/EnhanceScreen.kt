@@ -34,7 +34,7 @@ fun EnhanceScreen(
     modifier: Modifier = Modifier,
     onMessage: (String) -> Unit,
 ) {
-    // 配置服务没连上：只说明原因，不显示一堆点不动的开关。
+    // 模块配置读不到：只说明原因，不显示一堆点不动的开关。
     if (prefs == null) {
         Column(
             modifier = modifier
@@ -49,7 +49,7 @@ fun EnhanceScreen(
     var token by remember(reloadKey) {
         mutableStateOf(prefs.getString(ModelPreferences.TOKEN, "").orEmpty())
     }
-    // 配置的唯一真相在小爱侧：界面只能经桥读。用 mutableState 承接，读完刷新。
+    // 配置的唯一真相在小爱侧：界面只能经 MCP 读。用 mutableState 承接，读完刷新。
     var cfgModel by remember { mutableStateOf("") }
     var cfgEnabled by remember { mutableStateOf(false) }
     var cfgBaseUrl by remember { mutableStateOf("") }
@@ -70,7 +70,7 @@ fun EnhanceScreen(
             cfgApiKey = ""
             return@LaunchedEffect
         }
-        // 摘要行也要读桥上的真实配置（读 prefs 会永远显示「未配置」）
+        // 摘要行也要读 MCP 上的真实配置（读 prefs 会永远显示「未配置」）
         val e = BridgeRepo.editableConfig(token)
         cfgModel = e?.get("model") as? String ?: ""
         cfgEnabled = e?.get("enabled") as? Boolean ?: false
@@ -92,7 +92,7 @@ fun EnhanceScreen(
                 total += (m["completionTokens"] as? Number)?.toLong() ?: 0L
                 total += (m["reasoningTokens"] as? Number)?.toLong() ?: 0L
             }
-            usageSummary = if (total > 0) "本地 $total tokens" else ""
+            usageSummary = if (total > 0) "本地累计 $total tokens" else ""
         }
 
         val snap = BridgeRepo.snapshot(token)
@@ -125,7 +125,7 @@ fun EnhanceScreen(
                     if (on && (cfgBaseUrl.isBlank() || cfgModel.isBlank() || cfgApiKey.isBlank())) {
                         onMessage("参数没填完，先进详情页补齐")
                     } else if (!bridgeEnabled) {
-                        onMessage("先打开「MCP（能力桥）」——配置只能经它写入")
+                        onMessage("先打开「MCP」——配置只能经它写入")
                     } else {
                         writeScope.launch {
                             val err = BridgeRepo.setEnabled(token, on)
@@ -151,12 +151,12 @@ fun EnhanceScreen(
                 index = 2,
                 count = 4,
                 icon = XiaoiIcons.Hub,
-                title = "MCP（能力桥）",
+                title = "MCP",
                 subtitle = bridgeSummary,
                 checked = bridgeEnabled,
                 onCheckedChange = { on ->
-                    // 通道自身的开关写在 App 侧 prefs 里，不经过桥——
-                    // 否则「关掉桥」就等于「关掉改桥的能力」。
+                    // 通道自身的开关写在 App 侧 prefs 里，不经过 MCP——
+                    // 否则「关掉 MCP」就等于「关掉改 MCP 的能力」。
                     val tok = if (on && token.isBlank()) newToken() else token
                     val ok = runCatching {
                         prefs.edit().apply {
@@ -180,7 +180,7 @@ fun EnhanceScreen(
                 count = 4,
                 icon = XiaoiIcons.BarChart,
                 title = "用量",
-                subtitle = if (usageSummary.isBlank()) "token 消耗与官方消耗" else usageSummary,
+                subtitle = if (usageSummary.isBlank()) "第三方与官方的 token 消耗" else usageSummary,
                 onClick = { onOpen(Detail.Usage) },
             )
         }

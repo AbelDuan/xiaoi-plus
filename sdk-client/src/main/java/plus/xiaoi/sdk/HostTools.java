@@ -9,7 +9,7 @@ import plus.xiaoi.module.core.Contract;
 import plus.xiaoi.module.core.ToolCatalog;
 
 /**
- * 能力桥工具的强类型封装（7 个工具，纯 JVM，零依赖）。
+ * MCP 工具的强类型封装（7 个工具，纯 JVM，零依赖）。
  *
  * <p>为什么要这一层：{@link McpClient} 只认「方法名 + 参数对象」，调用方要自己拼
  * 工具名、参数名、档位（写类工具只在 {@code full} 档存在）、还要自己从
@@ -143,7 +143,7 @@ public final class HostTools {
 
     // ------------------------------------------------------------- 记忆
     //
-    // 读也在 full 档：桥只在 full 档暴露 xiaoai_memory（只读档刻意不含记忆）。
+    // 读也在 full 档：MCP 只在 full 档暴露 xiaoai_memory（只读档刻意不含记忆）。
 
     /** 概览：小节列表 + 每节前几条。 */
     public McpClient.Result memoryOverview(String file) {
@@ -177,14 +177,14 @@ public final class HostTools {
     /**
      * 写配置（完整字段，0.3.1 起）。
      *
-     * <p>能力桥的 {@code xiaoai_switch_model} 从「只换模型」扩展成「写配置」：
+     * <p>MCP 的 {@code xiaoai_switch_model} 从「只换模型」扩展成「写配置」：
      * 传哪些字段就改哪些，没传的不动。写类工具只在 {@code full} 档存在，
      * 并且会走两步确认（先拿令牌再重放）——与记忆写同一套闸门。</p>
      *
      * <p>可用键：{@code model} / {@code endpoint} / {@code apiKey} / {@code enabled} /
      * {@code marker} / {@code vision} / {@code forceUnsupported} / {@code promptText} /
      * {@code promptMode}。{@code bridge} / {@code token} 是写入通道本身的开关与凭据，
-     * 存在客户端一侧，桥会拒绝写它们（否则第一次关掉桥就再也打不开）。</p>
+     * 存在客户端一侧，MCP 会拒绝写它们（否则第一次关掉 MCP 就再也打不开）。</p>
      */
     public McpClient.Result writeConfig(Map<String, Object> fields) {
         if (fields == null || fields.isEmpty()) {

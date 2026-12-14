@@ -512,7 +512,7 @@ fun ToggleCard(
 }
 
 /**
- * 配置服务未连接时的说明卡。
+ * 读不到模块配置时的说明卡。
  *
  * 为什么不再用整屏「等待…」挡住：作用域没勾、刚装完没重启、框架服务没起来，
  * 这些情况下用户仍然该能进来看看版本、适配列表。挡住整页只会让人以为模块坏了。
@@ -540,7 +540,7 @@ fun ServiceMissingCard() {
             )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    "配置服务未连接 · 模块不可运行",
+                    "读不到模块配置 · 模块不可运行",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.error,

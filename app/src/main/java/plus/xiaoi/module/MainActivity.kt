@@ -3,6 +3,7 @@ package plus.xiaoi.module
 
 import android.content.SharedPreferences
 import android.os.Bundle
+import android.view.animation.PathInterpolator
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -85,13 +87,41 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             XiaoiTheme {
-                // 配置服务没连上也照样进主界面：主页会显示「不可运行 + 原因」，
+                // 模块配置读不到也照样进主界面：主页会显示「不可运行 + 原因」，
                 // 其余页面（版本、适配列表）仍可查看。
                 XiaoiApp((application as ModuleApplication).preferences)
             }
         }
     }
 }
+
+// ------------------------------------------------------- 预测性返回的动效参数
+//
+// 照 Google「全屏表面」规范（不是共享元素那套带 x/y 位移的）：
+// https://developer.android.com/design/ui/mobile/guides/patterns/predictive-back
+//
+//   退出面缩放  100% → 90%
+//   进入面缩放  110% → 100%
+//   退出面透明度 100% → 0%   到 35% 处已经全透明
+//   进入面透明度   0% → 100%  35% 之后才开始淡入
+//
+// 关键就是 35% 这个 fade-through 阈值：退出面在 35% 已经看不见，进入面才从这一帧开始淡入，
+// 所以任意一帧只有一层可见。以前两层同时带透明度（退出面只降到 70%）、还右移 18%，
+// 两张页面的文字就叠在了一起——真机上就是「一二级页面显示冲突」。
+// 插值器 (.1, .1, 0, 1) 与 SystemUI 的动画一致。
+private const val BackFadeThrough = 0.35f
+
+private val backPreviewEasing = PathInterpolator(0.1f, 0.1f, 0f, 1f)
+
+/** 退出面（二级页）缩放：100% → 90%。 */
+private fun exitScale(p: Float): Float = 1f - 0.1f * backPreviewEasing.getInterpolation(p)
+
+/** 退出面（二级页）透明度：35% 处已降到 0。 */
+private fun exitAlpha(p: Float): Float = (1f - p / BackFadeThrough).coerceIn(0f, 1f)
+
+/** 进入面（一级页）的进度：35% 之前恒为 0。 */
+private fun enterProgress(p: Float): Float =
+    ((p - BackFadeThrough) / (1f - BackFadeThrough)).coerceIn(0f, 1f)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -106,7 +136,8 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
     // 只有可动画状态能在「手势驱动」与「动画驱动」之间无缝接上。
     // 只在 graphicsLayer 里读 .value，不进重组。
     val backProgress = remember { Animatable(1f) }
-    val backSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    // 全屏表面转场用 M3 的默认时长（300ms）；fastEffectsSpec（150ms）在真机上偏硬。
+    val backSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     // 覆盖层是否还挂着、画的是哪一页：退场动画期间 detail 已经是 null，
     // 但覆盖层得把上一帧的页面画完，否则会闪一帧空白。
     var overlayMounted by remember { mutableStateOf(false) }
@@ -121,12 +152,13 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
     // 全部消失，只剩手势返回（真机踩过）。pinned 只负责滚到内容下方时换底色。
     val detailScrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
-    // 预测性返回：手势拖到哪里，二级页就跟到哪里右移淡出，**同时能看见后面的一级页**
-    // （从 0.94 放大回 1.0、并从左侧归位）。这就是「上一级页面的预览」。
+    // 预测性返回：手势拖到哪里，二级页就缩到 90% 并淡出（35% 处已全透明），
+    // 一级页从 110% 缩回 100%、在同一帧才开始淡入。这就是「上一级页面的预览」，
+    // 两层不会同时可见——否则文字会叠在一起。
     PredictiveBackHandler(enabled = detail != null) { events ->
         try {
             events.collect { event -> backProgress.snapTo(event.progress) }
-            // 手势完成：先把进度收尾到 1（一级页刚好完全归位），再卸载覆盖层。
+            // 手势完成：先把进度收尾到 1（一级页刚好完全淡入、回到 100%），再卸载覆盖层。
             // 反过来先置 null 会让退场动画丢掉起点，页面会「跳一下」。
             backProgress.animateTo(1f, backSpec)
             detail = null
@@ -181,7 +213,7 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
             val r = RootShell.restartPackage(ConfigProvider.Scope.DEFAULT_TARGET)
             when {
                 r.ok || r.code == 1 -> {
-                    // 小爱一死，能力桥（跑在小爱进程里）也就断了：立刻刷新一次，
+                    // 小爱一死，MCP（跑在小爱进程里）也就断了：立刻刷新一次，
                     // 让主页如实显示「不可达」，而不是留着上一秒的绿条。
                     reload++
                     snackbar.showSnackbar(
@@ -197,16 +229,44 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
     }
 
     Scaffold(
-        // 只有可见的那条顶栏参与嵌套滚动：二级页用 pinned，一级页用可折叠，两者互不污染
-        modifier = Modifier.nestedScroll(
-            if (detail == null) {
-                scrollBehavior.nestedScrollConnection
-            } else {
-                detailScrollBehavior.nestedScrollConnection
-            },
-        ),
-        topBar = {
-            if (detail == null) {
+        // Scaffold 这里**不出顶栏**：两层各带自己的顶栏（一级在下面的 Column 里，
+        // 二级在覆盖层里）。顶栏必须和它所属的那一层一起缩放淡出，
+        // 否则会出现「一层的内容已经淡掉、另一层的顶栏还满亮」的错位。
+        // 底栏也不放在 Scaffold 里：它属于一级层（见下面的 Column）。
+        // 放在这里的话，进二级页时它消失、返回提交那一刻又突然出现，
+        // 一级页的可用高度随之变化——真机上就是「返回有突兀的闪回」。
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { _ ->
+        val toast: (String) -> Unit = { msg -> scope.launch { snackbar.showSnackbar(msg) } }
+
+        // 一级页**始终留在树上**：预测性返回要能看见它，所以不能再和二级页共用
+        // AnimatedContent 的「二选一」槽位（那会把一级页整个从树上换掉）。
+        // 两层关系：一级页在下（永远在），二级页是覆盖在其上的 Surface。
+        Box(Modifier.fillMaxSize()) {
+            // 一级层 = 自己的顶栏 + 分页，**整层一起**缩放淡入。
+            // 顶栏放进来才不会被覆盖层单独留在上面（这正是之前的显示冲突之一）。
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    // 嵌套滚动连接跟着这一层的顶栏走
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .graphicsLayer {
+                        // 一级页是规范的「进入面」：110% → 100% 缩放，35% 之后才淡入。
+                        // 没有返回手势（覆盖层没挂）时是恒等变换，页面上看不出任何差别。
+                        // graphicsLayer 在 Draw 阶段读状态，不进重组。
+                        if (overlayMounted) {
+                            val e = enterProgress(backProgress.value)
+                            alpha = e
+                            val s = 1.1f - 0.1f * e
+                            scaleX = s
+                            scaleY = s
+                        } else {
+                            alpha = 1f
+                            scaleX = 1f
+                            scaleY = 1f
+                        }
+                    },
+            ) {
                 // 官方大标题模式：标题字号由组件自己按 expanded/collapsed 切换，
                 // 不要再往 64dp 的单行顶栏里塞 displaySmall（旧写法溢出了规范）。
                 //
@@ -214,7 +274,6 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
                 // settledPage 要等「滑动真的停在目标页」才更新，点按大约是 300–400ms 之后，
                 // 真机上就是「标题慢半拍」；滑动时 targetPage 在确定去哪页的那一帧变，
                 // 与底栏选中态（currentPage）同帧，不会一前一后。
-                // 读取写在 lambda 里，避免整个 Scaffold（含 pager、底栏）进重组作用域。
                 val titlePage = pagerState.targetPage.coerceIn(0, pages.lastIndex)
                 MediumFlexibleTopAppBar(
                     title = { Text(pages[titlePage].label) },
@@ -234,76 +293,14 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
                     ),
                     scrollBehavior = scrollBehavior,
                 )
-            } else {
-                TopAppBar(
-                    title = { Text(detail?.title ?: "") },
-                    navigationIcon = {
-                        IconButton(onClick = { closeDetail() }) {
-                            Icon(Icons.Filled.ArrowBack, contentDescription = "返回")
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = { detail = Detail.Settings }) {
-                            Icon(Icons.Filled.Settings, contentDescription = "设置")
-                        }
-                        IconButton(onClick = { confirmRestart = true }) {
-                            Icon(XiaoiIcons.RestartAlt, contentDescription = "重启超级小爱")
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
-                    scrollBehavior = detailScrollBehavior,
-                )
-            }
-        },
-        bottomBar = {
-            if (detail == null) {
-                ShortNavigationBar {
-                    pages.forEachIndexed { index, d ->
-                        ShortNavigationBarItem(
-                            selected = pagerState.currentPage == index,
-                            onClick = {
-                                scope.launch {
-                                    // 点底栏与滑动共用同一个 state：两边永远同步
-                                    pagerState.animateScrollToPage(index)
-                                }
-                            },
-                            icon = { Icon(d.icon, contentDescription = d.label) },
-                            label = { Text(d.label) },
-                        )
-                    }
-                }
-            }
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
-        val toast: (String) -> Unit = { msg -> scope.launch { snackbar.showSnackbar(msg) } }
-
-        // 一级页**始终留在树上**：预测性返回要能看见它，所以不能再和二级页共用
-        // AnimatedContent 的「二选一」槽位（那会把一级页整个从树上换掉）。
-        // 两层关系：一级页在下（永远在），二级页是覆盖在其上的 Surface。
-        Box(Modifier.fillMaxSize()) {
-            HorizontalPager(
-                state = pagerState,
-                contentPadding = PaddingValues(0.dp),
-                // 预组装相邻页：默认只组装当前页，翻页时在滑动中途现场 compose，
-                // 快速甩动时这一帧要 100ms+（实测 p95 125ms）。代价是三页常驻内存。
-                beyondViewportPageCount = 1,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .graphicsLayer {
-                        // 后景只跟返回手势走：0.94 → 1.0 放大，同时从左侧 4% 归位。
-                        // 这一层是 graphicsLayer（Draw 阶段读状态），不触发重组。
-                        val p = backProgress.value
-                        val s = 0.94f + 0.06f * p
-                        scaleX = s
-                        scaleY = s
-                        translationX = -size.width * 0.04f * (1f - p)
-                    },
-            ) { page ->
+                HorizontalPager(
+                    state = pagerState,
+                    contentPadding = PaddingValues(0.dp),
+                    // 预组装相邻页：默认只组装当前页，翻页时在滑动中途现场 compose，
+                    // 快速甩动时这一帧要 100ms+（实测 p95 125ms）。代价是三页常驻内存。
+                    beyondViewportPageCount = 1,
+                    modifier = Modifier.fillMaxSize().weight(1f),
+                ) { page ->
                 val content = Modifier
                 when (pages[page]) {
                         Dest.Home -> HomeScreen(
@@ -333,6 +330,24 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
                         )
                     }
                 }
+                // 底栏也在这一层里：进二级页时跟着淡出，返回时跟着淡入，
+                // 一级页的高度自始至终不变（所以提交那一帧不会跳）。
+                ShortNavigationBar {
+                    pages.forEachIndexed { index, d ->
+                        ShortNavigationBarItem(
+                            selected = pagerState.currentPage == index,
+                            onClick = {
+                                scope.launch {
+                                    // 点底栏与滑动共用同一个 state：两边永远同步
+                                    pagerState.animateScrollToPage(index)
+                                }
+                            },
+                            icon = { Icon(d.icon, contentDescription = d.label) },
+                            label = { Text(d.label) },
+                        )
+                    }
+                }
+            }
 
                 // 二级页压在「上面那一层」。底色必须是 surface：二级页自身背景是透明的，
                 // 不铺底就会透出下面的一级页（以前用 AnimatedContent 二选一，没这问题）。
@@ -342,25 +357,55 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
+                                // 二级页是规范的「退出面」：100% → 90% 缩放 + 淡出到 0。
+                                // 全屏表面不做水平位移（位移只属于共享元素转场）。
                                 val p = backProgress.value
-                                translationX = size.width * 0.18f * p
-                                alpha = 1f - 0.3f * p
-                                val s = 1f - 0.03f * p
+                                alpha = exitAlpha(p)
+                                val s = exitScale(p)
                                 scaleX = s
                                 scaleY = s
                             },
                     ) {
                         val target = shownDetail
                         if (target != null && (prefs != null || target == Detail.Settings)) {
-                            DetailContent(
-                                detail = target,
-                                prefs = prefs,
-                                context = context,
-                                reloadKey = reload,
-                                modifier = Modifier.padding(padding),
-                                onMessage = toast,
-                                onRequestRestart = { confirmRestart = true },
-                            )
+                            // 顶栏 + 内容是一个整体：规范里的「全屏表面」就是指这一整块，
+                            // 只有整块一起缩放淡出，才不会有中间那条半透明的接缝。
+                            Column(Modifier.fillMaxSize()) {
+                                TopAppBar(
+                                    title = { Text(target.title) },
+                                    navigationIcon = {
+                                        IconButton(onClick = { closeDetail() }) {
+                                            Icon(Icons.Filled.ArrowBack, contentDescription = "返回")
+                                        }
+                                    },
+                                    actions = {
+                                        IconButton(onClick = { detail = Detail.Settings }) {
+                                            Icon(Icons.Filled.Settings, contentDescription = "设置")
+                                        }
+                                        IconButton(onClick = { confirmRestart = true }) {
+                                            Icon(XiaoiIcons.RestartAlt, contentDescription = "重启超级小爱")
+                                        }
+                                    },
+                                    colors = TopAppBarDefaults.topAppBarColors(
+                                        containerColor = MaterialTheme.colorScheme.surface,
+                                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                    ),
+                                    scrollBehavior = detailScrollBehavior,
+                                )
+                                DetailContent(
+                                    detail = target,
+                                    prefs = prefs,
+                                    context = context,
+                                    reloadKey = reload,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        // 覆盖层铺满全屏，底部安全区得自己让出来
+                                        .navigationBarsPadding()
+                                        .nestedScroll(detailScrollBehavior.nestedScrollConnection),
+                                    onMessage = toast,
+                                    onRequestRestart = { confirmRestart = true },
+                                )
+                            }
                         }
                     }
                 }
@@ -375,7 +420,7 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
             text = {
                 Text(
                     "会立刻结束 com.miui.voiceassist 的进程：正在进行的语音会话会中断，" +
-                        "能力桥也会短暂不可达。下次唤醒小爱时会自动重启并重新加载本模块。",
+                        "MCP 也会短暂不可达。下次唤醒小爱时会自动重启并重新加载本模块。",
                 )
             },
             confirmButton = {

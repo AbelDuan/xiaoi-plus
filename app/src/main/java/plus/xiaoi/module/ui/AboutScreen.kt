@@ -90,7 +90,7 @@ fun AboutScreen(
             // 只有这一个对外版本。SDK 就是内核（协议 + 内核 + 宿主适配层一起发版），
             // 所以这里不再单列第二行「内核版本」——那会让用户以为有两样东西要分别升级。
             InfoCard(1, 4, "SDK 版本", SdkInfo.VERSION)
-            InfoCard(2, 4, "能力桥端口", "${Contract.BRIDGE_PORT}")
+            InfoCard(2, 4, "MCP 端口", "${Contract.BRIDGE_PORT}")
             InfoCard(3, 4, "MCP 协议", Contract.MCP_PROTOCOL)
         }
 
@@ -112,7 +112,7 @@ fun AboutScreen(
                     .filter { it.isNotEmpty() }
                 if (list.isEmpty()) {
                     Text(
-                        "内核未加载，读不到映射表",
+                        "SDK 未加载，读不到适配表",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

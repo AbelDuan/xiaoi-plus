@@ -58,7 +58,7 @@ public final class XiaoiHookModule extends XposedModule {
      *
      * <p>{@code onModuleLoaded} 跑得比 {@code Application} 创建还早，那一刻
      * {@code currentApplication()} 是 null。回退到 {@code /data/local/tmp} 会失败
-     * （app 进程写不了那个目录），于是内核加载不了、桥也起不来——真机实测过：
+     * （app 进程写不了那个目录），于是内核加载不了、MCP 也起不来——真机实测过：
      * {@code 内核=unavailable（无法创建目录 /data/local/tmp/xiaoi_jni）}。
      * 所以这里先按 {@code ApplicationInfo.dataDir} 直接算出 cache 目录。</p>
      */
@@ -190,20 +190,20 @@ public final class XiaoiHookModule extends XposedModule {
             plus.xiaoi.sdk.xiaoi.XiaoiConfig xcfg = ConfigFile.load(fields);
             TargetConfig config = ConfigFile.toTarget(xcfg);
 
-            // 协商：先算「本进程起不起桥 / 装不装 hook」，再动手。顺序不能反——
-            // 先起桥的话，探测会把自己刚起的端口当成「已有人提供」，于是永远不装 hook。
+            // 协商：先算「本进程起不起 MCP 服务 / 装不装 hook」，再动手。顺序不能反——
+            // 先启动 MCP 服务的话，探测会把自己刚起的端口当成「已有人提供」，于是永远不装 hook。
             XiaoiPlus.Result nx = XiaoiPlus.negotiate(this, xcfg, true);
 
-            // 能力桥独立于模型重定向：配置里开着就起（诊断通道不该依赖被诊断的链路）。
+            // MCP 独立于模型重定向：配置里开着就起（诊断通道不该依赖被诊断的链路）。
             // 只在小爱主进程起，且 8771 没被别人占。失败绝不影响后续 hook 安装。
             if (nx.startsBridge) {
                 try {
                     Bridge.ensureStarted(this, config);
                 } catch (Throwable t) {
-                    log(Log.WARN, "能力桥启动异常（已忽略）：" + t);
+                    log(Log.WARN, "MCP 启动异常（已忽略）：" + t);
                 }
             } else if (config.bridge) {
-                log(Log.INFO, "本进程不起能力桥（非主进程或端口已被占用）");
+                log(Log.INFO, "本进程不起 MCP（非主进程或端口已被占用）");
             }
 
             // 这里**只**看配置是否完整（端点 + 模型 + 密钥），不看 enabled。

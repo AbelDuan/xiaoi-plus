@@ -10,7 +10,7 @@ package plus.xiaoi.module.ui
 enum class Detail(val title: String) {
     Model("第三方大模型"),
     Memory("记忆"),
-    Mcp("MCP（能力桥）"),
+    Mcp("MCP"),
     Logs("日志"),
     Usage("用量"),
     Settings("设置"),

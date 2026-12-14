@@ -56,7 +56,7 @@ fun UsageCard(
         error = ""
         val data = BridgeRepo.usage(token, refresh)
         if (data == null) {
-            error = if (token.isEmpty()) "需要先打开「MCP（能力桥）」" else "能力桥不可达"
+            error = if (token.isEmpty()) "需要先打开「MCP」" else "MCP 不可达"
             loading = false
             return
         }
@@ -179,7 +179,7 @@ fun UsageCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (token.isEmpty()) {
-            Text("提示：打开「增强 → MCP（能力桥）」后这里才有数据。",
+            Text("提示：打开「增强 → MCP」后这里才有数据。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

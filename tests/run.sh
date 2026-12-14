@@ -15,9 +15,9 @@ mkdir -p "$OUT/protocol-only"
 javac -nowarn -source 8 -target 8 -d "$OUT/protocol-only" \
     $(find "$ROOT/sdk-protocol/src/main/java" -name '*.java')
 
-# 合并编译协议 + 客户端 + 能力桥纯逻辑 + 测试
+# 合并编译协议 + 客户端 + MCP 纯逻辑 + 测试
 #
-# 能力桥（hook/bridge）里除 McpServerConfig / Bridge / HostTools 之外都是纯 JVM，
+# MCP（hook/bridge）里除 McpServerConfig / Bridge / HostTools 之外都是纯 JVM，
 # 放在这里编译本身就是「它们没有 android 引用」的证明。
 javac -nowarn -source 8 -target 8 -d "$OUT" \
     $(find "$ROOT/sdk-protocol/src/main/java" \

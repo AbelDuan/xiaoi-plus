@@ -53,7 +53,7 @@ final class HookInstaller {
 
     /** 每个成员只记一次「生效」日志，避免高频调用刷屏。 */
     private static final AtomicInteger sAppliedMask = new AtomicInteger();
-    /** 核心 getter 实际安装个数（3 = 完整生效）。给能力桥的 xiaoai_status 用。 */
+    /** 核心 getter 实际安装个数（3 = 完整生效）。给 MCP 的 xiaoai_status 用。 */
     private static final AtomicInteger sCore = new AtomicInteger();
     /** 提示词出口装了几个（给 xiaoai_prompt 用）。 */
     private static final AtomicInteger sPromptExits = new AtomicInteger();
@@ -129,7 +129,7 @@ final class HookInstaller {
         return c == null ? "" : c.model;
     }
 
-    /** 核心 hook 是否完整生效；能力桥据此区分「装上了」和「配置没开」。 */
+    /** 核心 hook 是否完整生效；MCP 据此区分「装上了」和「配置没开」。 */
     static boolean coreActive() {
         return sCore.get() >= 3;
     }

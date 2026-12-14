@@ -94,7 +94,7 @@ public final class ContractTest {
         T.eq("islandBlocked 无令牌 → NO_TOKEN",
                 ErrorCatalog.Code.NO_TOKEN,
                 ErrorCatalog.islandBlocked(false, true, true, true, 8771));
-        T.eq("islandBlocked 关桥 → MCP_OFF",
+        T.eq("islandBlocked 关 MCP 服务 → MCP_OFF",
                 ErrorCatalog.Code.MCP_OFF,
                 ErrorCatalog.islandBlocked(true, false, true, true, 8771));
         T.eq("islandBlocked 一切正常 → null", null,

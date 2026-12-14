@@ -8,14 +8,14 @@
 
 **「增强 → 第三方大模型」永远显示「未配置」**，即使配置已经生效、对话确实走了第三方。
 
-原因是 P2 留下的半截：写配置走了能力桥（落到小爱侧 `config.json`），但**界面读的还是旧的
-prefs**。于是写入成功、界面空白。这一版把读也切到桥上：
+原因是 P2 留下的半截：写配置走了 MCP（落到小爱侧 `config.json`），但**界面读的还是旧的
+prefs**。于是写入成功、界面空白。这一版把读也切到 MCP 上：
 
-- 桥的 `xiaoai_config` 在完整档多返回一个 `editable` 段（端点、密钥、模型、开关、视觉、
+- MCP 的 `xiaoai_config` 在完整档多返回一个 `editable` 段（端点、密钥、模型、开关、视觉、
   手动安装、提示词）。**只读档拿不到它**——把明文密钥交给「只读诊断」档没有道理。
-- 「第三方大模型」页读完再回填输入框，读不到时明确说「能力桥不可达，读不到配置」，
+- 「第三方大模型」页读完再回填输入框，读不到时明确说「MCP 不可达，读不到配置」，
   并且禁用保存（不再让人以为「保存成功了」）。
-- 「增强」页那行摘要也改成读桥，现在会显示 `deepseek-v4.1-flash · https://api.ttyai.cc`。
+- 「增强」页那行摘要也改成读 MCP，现在会显示 `deepseek-v4.1-flash · https://api.ttyai.cc`。
 - 顺带把「设置」二级页和「关于」页的版本行统一成「SDK 版本」（0.6.0），不再单列内核版本。
 
 ## 新增：token 消耗计数（三份数分开）
@@ -50,15 +50,15 @@ $ curl https://api.ttyai.cc/v1/usage -H "Authorization: Bearer sk-…"
 协商（P2）在三个进程上的实测：
 
 ```
-I xiaoi+ : 能力桥 已监听 127.0.0.1:8771                 ← 主进程
-I xiaoi+ : 本进程不起能力桥（非主进程或端口已被占用）    ← :core / :voice_trigger
+I xiaoi+ : MCP 已监听 127.0.0.1:8771                 ← 主进程
+I xiaoi+ : 本进程不起 MCP（非主进程或端口已被占用）    ← :core / :voice_trigger
 I xiaoi+ : hook 已生效 3/3（配置类 sm.a，内核 0.2.0）    ← 三个进程都装
 ```
 
 ## 另一个真机 bug（本版已修）
 
 主进程 `onModuleLoaded` 早于 `Application` 创建，`currentApplication()` 为 null，
-`.so` 提取目录回退到 `/data/local/tmp` → 写不进去 → `内核=unavailable` → **桥起不来**。
+`.so` 提取目录回退到 `/data/local/tmp` → 写不进去 → `内核=unavailable` → **MCP 服务起不来**。
 现在先用模块自己的 `ApplicationInfo.dataDir/cache`，并在 `onPackageReady` 里失败重试一次。
 
 ## 测试

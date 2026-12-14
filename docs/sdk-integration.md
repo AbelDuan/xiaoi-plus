@@ -98,11 +98,11 @@ Negotiation.Role role = Negotiation.decide(supported, enabledByUser,
         Owner.claim(BuildConfig.APPLICATION_ID));
 if (Negotiation.installsHook(role)) { installMyHooks(); }
 
-// 桥的起停单独判断：主进程 + 配好了 + 端口没被占
+// MCP 的起停单独判断：主进程 + 配好了 + 端口没被占
 if (Negotiation.startsBridge(bridgeConfigured, isMainProcess, portTaken)) { startServer(); }
 ```
 
-**顺序不能反**：先协商、后起桥。反过来的话，自己刚起的端口会被「端口已占」探测到，
+**顺序不能反**：先协商、后启动 MCP 服务。反过来的话，自己刚起的端口会被「端口已占」探测到，
 把自己判成 CLIENT，hook 永远装不上（本项目真机上踩过）。
 
 ## 5. 必须知道的硬约束

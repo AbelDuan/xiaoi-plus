@@ -16,8 +16,8 @@ import java.util.Locale
  * 为什么导出这几样：记忆是「小爱对你的了解」，工具与能力是「模块能做什么」。
  * 换机、排障、备份、或者想看清楚模型到底能拿到什么，都靠这份文件。
  *
- * 数据全部走能力桥（`?profile=full`），不直接读小爱私有目录——界面在自己的进程里，
- * 读不到那些文件；走桥还能顺带证明桥是通的。
+ * 数据全部走 MCP（`?profile=full`），不直接读小爱私有目录——界面在自己的进程里，
+ * 读不到那些文件；走 MCP 还能顺带证明 MCP 是通的。
  *
  * 纯字符串拼接，不写盘：落盘交给系统的「创建文档」选择器，用户自己决定放哪。
  */
@@ -32,7 +32,7 @@ object Exporter {
         if (!snap.reachable) {
             return Doc(
                 "", "",
-                if (token.isBlank()) "先在「增强 → MCP」生成令牌" else "能力桥不可达：${snap.error}",
+                if (token.isBlank()) "先在「增强 → MCP」生成令牌" else "MCP 不可达：${snap.error}",
             )
         }
 
@@ -69,7 +69,7 @@ object Exporter {
         )
         sb.line("- 架构：${Build.SUPPORTED_ABIS.joinToString(", ")}")
         sb.line("- 小爱：${targetVersion(context)}")
-        sb.line("- 内核：${XiaoiCore.version().ifEmpty { "未加载（${XiaoiCore.loadError()}）" }}")
+        sb.line("- 原生核心：${XiaoiCore.version().ifEmpty { "未加载（${XiaoiCore.loadError()}）" }}")
         sb.line("- 已适配的小爱版本：${XiaoiCore.safeSupportedList().ifEmpty { "（读不到）" }}")
         sb.line("- MCP 协议：${Contract.MCP_PROTOCOL}")
         sb.line()
@@ -82,7 +82,7 @@ object Exporter {
         sb.line("|---|---|")
         sb.line("| 模型重定向 | ${if (snap.hooksOn) "已安装" else "未安装"} |")
         sb.line("| 配置写入 | ${if (snap.prefsWritable) "可写" else "不可写（配置目录）"} |")
-        sb.line("| 能力桥端口 | ${snap.port} |")
+        sb.line("| MCP 端口 | ${snap.port} |")
         sb.line("| 只读档工具数 | ${snap.toolsReadonly.size} |")
         sb.line("| 完整档工具数 | ${snap.toolsFull.size} |")
         sb.line()

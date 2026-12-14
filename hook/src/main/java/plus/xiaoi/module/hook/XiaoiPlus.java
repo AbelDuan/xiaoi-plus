@@ -17,7 +17,7 @@ import plus.xiaoi.sdk.xiaoi.XiaoiConfig;
  * 再交给纯逻辑的 {@link Negotiation} 判断。这样规则本身可以在桌面单测（sdk-xiaoi），
  * 而这里只做「取输入 + 执行」。</p>
  *
- * <p>顺序很重要：<b>先协商、后起桥</b>。反过来的话自己刚起的桥会被「端口已占」探测到，
+ * <p>顺序很重要：<b>先协商、后启动 MCP 服务</b>。反过来的话自己刚起的 MCP 会被「端口已占」探测到，
  * 把自己判成 CLIENT，hook 就永远装不上。</p>
  */
 final class XiaoiPlus {
@@ -43,7 +43,7 @@ final class XiaoiPlus {
     /**
      * 协商本进程的角色。
      *
-     * @param cfg       当前配置（决定是否启用、桥是否配好）
+     * @param cfg       当前配置（决定是否启用、MCP 是否配好）
      * @param supported 当前小爱版本已在映射表里（或开了手动安装）
      */
     static Result negotiate(XposedModule module, XiaoiConfig cfg, boolean supported) {
@@ -77,7 +77,7 @@ final class XiaoiPlus {
                 break;
         }
         if (bridge && role != Negotiation.Role.PROVIDER && !bridgeConfigured) {
-            reason += "；桥未配置";
+            reason += "；MCP 未配置";
         }
         return new Result(role, Negotiation.installsHook(role), bridge, reason);
     }

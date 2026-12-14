@@ -74,7 +74,7 @@ public final class ConfigStoreTest {
                     XiaoiConfig.defaults().withModel(true, "https://x.com", "", "m").validate() != null);
             T.eq("不启用时允许空端点", null,
                     XiaoiConfig.defaults().withModel(false, "", "", "").validate());
-            T.ok("开桥无 token 被拒",
+            T.ok("开 MCP 服务无 token 被拒",
                     XiaoiConfig.defaults().withBridge(true, "").validate() != null);
             T.ok("非法端点被拒", XiaoiConfig.checkBaseUrl("not a url") != null);
             T.eq("合法端点通过", null, XiaoiConfig.checkBaseUrl("https://api.x.com/v1"));
@@ -153,15 +153,15 @@ public final class ConfigStoreTest {
                     Boolean.valueOf(Negotiation.installsHook(Negotiation.Role.DISABLED)));
 
             // startsBridge 单独判断：主进程 + 配置了 + 端口没被占。与 enabled 无关。
-            T.eq("主进程且端口空闲 → 起桥", Boolean.TRUE,
+            T.eq("主进程且端口空闲 → 启动 MCP 服务", Boolean.TRUE,
                     Boolean.valueOf(Negotiation.startsBridge(true, true, false)));
-            T.eq("非主进程 → 不起桥", Boolean.FALSE,
+            T.eq("非主进程 → 不启动 MCP 服务", Boolean.FALSE,
                     Boolean.valueOf(Negotiation.startsBridge(true, false, false)));
-            T.eq("端口被占 → 不起桥", Boolean.FALSE,
+            T.eq("端口被占 → 不启动 MCP 服务", Boolean.FALSE,
                     Boolean.valueOf(Negotiation.startsBridge(true, true, true)));
-            T.eq("桥没配好 → 不起桥", Boolean.FALSE,
+            T.eq("MCP 没配好 → 不启动 MCP 服务", Boolean.FALSE,
                     Boolean.valueOf(Negotiation.startsBridge(false, true, false)));
-            T.eq("关掉重定向但配了桥 → 仍起桥（诊断通道）", Boolean.TRUE,
+            T.eq("关掉重定向但配了 MCP → 仍启动 MCP 服务（诊断通道）", Boolean.TRUE,
                     Boolean.valueOf(Negotiation.startsBridge(true, true, false)));
         } finally {
             deleteTree(tmp.toFile());

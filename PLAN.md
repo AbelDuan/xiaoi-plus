@@ -37,8 +37,8 @@
 
 | 动作 | 结果 |
 |---|---|
-| 桥写 `enabled=false`（`hotReloaded=true`） | 下一条消息官方作答，无 `生效 BASE_URL` ✅ |
-| 桥写 `enabled=true` | 连续三条消息（含 300 字短文）都**没有** `生效` 日志，也没有新 usage 记录 ❌ |
+| MCP 写 `enabled=false`（`hotReloaded=true`） | 下一条消息官方作答，无 `生效 BASE_URL` ✅ |
+| MCP 写 `enabled=true` | 连续三条消息（含 300 字短文）都**没有** `生效` 日志，也没有新 usage 记录 ❌ |
 | 强制停止 + 重开小爱 | 第一条消息就 `生效 BASE_URL = https://api.minimaxi.com` ✅ |
 
 待查方向：
@@ -79,7 +79,7 @@ adb -s 192.168.0.118:5555 shell "am start -n com.miui.voiceassist/com.xiaomi.voi
 adb -s 192.168.0.118:5555 logcat -d -s "xiaoi+:*"
 ```
 
-- 桥：`adb forward tcp:18771 tcp:8771`，`POST http://127.0.0.1:18771/mcp?profile=full`，
+- MCP：`adb forward tcp:18771 tcp:8771`，`POST http://127.0.0.1:18771/mcp?profile=full`，
   `Authorization: Bearer <App prefs 里的 token>`（在 `/data/data/com.miui.voiceassist/files/xiaoi-plus/config.json` 的 `bridge.token`）
 - **输入中文必须用 ADB 键盘**，用完切回微信输入法：
   `settings put secure default_input_method com.android.adbkeyboard/.AdbIME` →
@@ -94,4 +94,4 @@ adb -s 192.168.0.118:5555 logcat -d -s "xiaoi+:*"
 - 验证用替代端点：KeePass `/AI服务/MiniMax Coding Plan`（`https://api.minimaxi.com/v1`）—— 实测 200。
   模型 id 只有 `DeepSeek-Flash`（就是 DeepSeek V4.1 Flash）；上游拒绝 `deepseek-v4.1-flash`（400 unknown model），
   设备现已指向该端点，`enabled=true`
-- 桥令牌：App 自己的 prefs —— 不写文档、不进提交
+- MCP 令牌：App 自己的 prefs —— 不写文档、不进提交

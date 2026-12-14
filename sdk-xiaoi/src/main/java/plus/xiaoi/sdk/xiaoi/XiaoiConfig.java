@@ -166,7 +166,7 @@ public final class XiaoiConfig {
      * 校验；返回 null 表示通过，否则是可展示的原因。
      *
      * <p>规则与界面保存时一致：端点必须 https 且不含账号/参数/锚点；启用时模型与密钥必填；
-     * 提示词有长度上限；开桥必须有令牌。</p>
+     * 提示词有长度上限；开 MCP 服务必须有令牌。</p>
      */
     public String validate() {
         if (model.length() > Contract.MODEL_MAX) return "模型名过长（上限 " + Contract.MODEL_MAX + "）";
@@ -184,7 +184,7 @@ public final class XiaoiConfig {
             String urlError = checkBaseUrl(baseUrl);
             if (urlError != null) return urlError;
         }
-        if (bridgeEnabled && token.length() == 0) return "启用能力桥时必须生成访问令牌";
+        if (bridgeEnabled && token.length() == 0) return "启用 MCP 时必须生成访问令牌";
         return null;
     }
 

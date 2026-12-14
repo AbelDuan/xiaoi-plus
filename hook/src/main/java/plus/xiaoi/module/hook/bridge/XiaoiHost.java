@@ -19,7 +19,7 @@ public final class XiaoiHost implements Host {
     static final String INSTRUCTIONS_READONLY =
             "这是本机小米超级小爱（XiaoAI）的模块诊断接口，只读档。"
             + "xiaoai_status 看模块是否生效与配置可否写入；xiaoai_config 看当前配置（密钥已脱敏）；"
-            + "xiaoai_logs 看运行日志；xiaoai_stats 看本桥调用次数；"
+            + "xiaoai_logs 看运行日志；xiaoai_stats 看本 MCP 服务调用次数；"
             + "xiaoai_prompt 看系统提示词与注入命中情况。"
             + "本档位不含任何写操作。";
 
@@ -29,7 +29,7 @@ public final class XiaoiHost implements Host {
             + "记忆工具：xiaoai_memory 按小节读写 MEMORY.md 与 outline.md。"
             + "配置工具：xiaoai_switch_model 写模型/端点/密钥/开关/标识/视觉/提示词，写完立即生效。"
             + "所有写操作都必须先拿确认令牌（两步调用）。"
-            + "能力桥开关与令牌存在 App 侧，本接口不接受（通道不能改自己的开关）。";
+            + "MCP 开关与令牌存在 App 侧，本接口不接受（通道不能改自己的开关）。";
 
     private final XiaoiTools tools;
     private final String version;

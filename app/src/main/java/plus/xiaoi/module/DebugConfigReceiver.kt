@@ -22,7 +22,7 @@ import plus.xiaoi.module.ui.BridgeRepo
  * 正式版不存在。
  *
  * 落点与设置页完全一致：
- * - 通道自身的开关（bridge / token）写 App 侧 prefs——它不经桥，否则首次开启无从下手；
+ * - 通道自身的开关（bridge / token）写 App 侧 prefs——它不经 MCP，否则首次开启无从下手；
  * - 其余字段走 [BridgeRepo.saveConfig]，与界面同一个入口，最终落到小爱侧的 config.json。
  */
 class DebugConfigReceiver : BroadcastReceiver() {

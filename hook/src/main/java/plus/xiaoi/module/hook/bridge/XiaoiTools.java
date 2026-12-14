@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 小爱能力桥的数据来源（原 {@code McpBridge.Tools}）。
+ * 小爱 MCP 的数据来源（原 {@code McpBridge.Tools}）。
  *
  * <p>协议层已经不认识这些方法了——工具表在 {@link XiaoiToolSet} 里登记，
  * 这里只是「工具要什么数据」的契约，由 {@link plus.xiaoi.module.hook.HostTools} 实现。</p>

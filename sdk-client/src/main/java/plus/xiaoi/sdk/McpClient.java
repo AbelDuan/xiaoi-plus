@@ -12,7 +12,7 @@ import plus.xiaoi.module.core.ToolCatalog;
  *
  * <p>只实现 MCP Streamable HTTP 的最小子集：{@code initialize} / {@code ping} /
  * {@code tools/list} / {@code tools/call}。足够驱动任何兼容的服务端，
- * 包括本项目的 8771 能力桥。</p>
+ * 包括本项目的 8771 MCP。</p>
  *
  * <p>设计取向：**不抛异常**。网络失败、HTTP 非 2xx、JSON-RPC error
  * 统一收敛成 {@link Result}，调用方用 if 判断而不是 try/catch。</p>
@@ -220,7 +220,7 @@ public final class McpClient {
         /**
          * 把工具结果里的 {@code content[0].text} 解析成 JSON 对象。
          *
-         * <p>能力桥的工具统一把结构化结果放在 MCP content 的第一段文本里，
+         * <p>MCP 的工具统一把结构化结果放在 MCP content 的第一段文本里，
          * 调用方几乎总是想直接拿那个对象。解析失败、不是对象、没有 content 时返回 null，
          * 不抛异常（与整个客户端「不抛」的约定一致）。</p>
          */

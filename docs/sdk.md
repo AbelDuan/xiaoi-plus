@@ -56,7 +56,7 @@ dependencies {
 |---|---|
 | `McpClient` | **通用 MCP**（JSON-RPC 2.0），任何兼容端点都能用；支持工具档位（`?profile=`） |
 | `BridgeClient` | 在通用之上加**本项目的宿主端点**：`/health`、`/logs`、`/stats`，以及「工具名列表」「设备动作是否可用」 |
-| `HostTools` | **7 个能力桥工具**的强类型封装，写类自动走 full 档并代做两步确认 |
+| `HostTools` | **7 个 MCP 工具**的强类型封装，写类自动走 full 档并代做两步确认 |
 
 ### 最小用法
 

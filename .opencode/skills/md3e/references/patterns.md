@@ -82,7 +82,7 @@ SwitchEntryCard(
 ## 4. 信息行（标题在上，值在下）
 
 ```kotlin
-InfoCard(index = 0, count = 2, title = "能力桥端口", value = "8771")
+InfoCard(index = 0, count = 2, title = "MCP 端口", value = "8771")
 ```
 
 - 标题 `titleMedium`(16) + Medium

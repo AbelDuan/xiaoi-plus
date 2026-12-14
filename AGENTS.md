@@ -115,14 +115,14 @@ tests            纯 JVM 断言（无 JUnit）
   写进 `rust/xiaoi-core`，并配 `cargo test`。Java 侧不要再复制一份判断——两份真相必然走散。
 - **I/O 与协议留在 Java**：`sdk-protocol` / `sdk-client` / `sdk-server` 要同时跑桌面 JVM 与 Android，
   且零第三方依赖；Rust 侧一旦崩会带走小爱进程，所以 HTTP、JSON、JNI 胶水不放进去。
-- **Kotlin 只做界面**：`app` 里不写业务判断，判断来自 SDK 或桥；界面自己不拼 HTTP、不解析 JSON。
+- **Kotlin 只做界面**：`app` 里不写业务判断，判断来自 SDK 或 MCP；界面自己不拼 HTTP、不解析 JSON。
 
 ### MCP 优先
 
-新增能力**先做成桥上的 MCP 工具**（完整档 + 写闸门），界面只调用它。
+新增能力**先做成 MCP 工具**（完整档 + 写闸门），界面只调用它。
 
 理由：`curl`、小爱自己的工具目录、第三方 Agent 与设置页必须看到同一套能力，并且行为一致；
-为界面另造一条通道，等于让「界面显示正常」不再证明「桥可用」。新工具的登记位置：
+为界面另造一条通道，等于让「界面显示正常」不再证明「MCP 可用」。新工具的登记位置：
 `ToolCatalog`（名字与档位）→ `XiaoiToolSet`（描述/参数/执行）→ `HostTools`（强类型封装）→
 `BridgeRepo`（界面唯一数据入口）。
 
@@ -191,12 +191,12 @@ tests            纯 JVM 断言（无 JUnit）
 - `docs/release-1.0.2.md` — 1.0.2：配置落单文件（relay 删除）、类名指纹版本判定
 - `docs/release-1.0.3.md` — 1.0.3：内核抽成 `sdk-native`（AAR）、壳与宿主实现分离
 - `docs/release-1.0.4.md` — 1.0.4：`sdk-server` 抽出、安装协商接入、集成指南与可运行示例
-- `docs/release-1.0.5.md` — 1.0.5：界面改读桥（修「未配置」）、token 消耗计数、内核加载目录修复
+- `docs/release-1.0.5.md` — 1.0.5：界面改读 MCP（修「未配置」）、token 消耗计数、内核加载目录修复
 - `PLAN.md` — **根目录交接计划**：本轮已闭合项、遗留 P0（热切换「开」方向、`official` 桶语义）
 - `.opencode/skills/md3e/` — **改 UI 必读**：M3 Expressive 规范（行用官方 `SegmentedListItem` 16/4/2dp；卡用官方 filled card 12dp；一级页用 `MediumFlexibleTopAppBar`）、组件规格、检查表
 - `.opencode/skills/perf-compose/` — **改界面/查卡顿必读**：先按 `references/measure.md` 用 gfxinfo 实测，同一构建类型前后对比，结论用 release；含本机基线与 5 个实测案例
-- `docs/bridge.md` — 能力桥（8771）档位、工具、写闸门、注册机制、限制
-- `docs/v0.3-verification.md` — v0.3 占位符与能力桥真机证据
+- `docs/bridge.md` — MCP 服务端（8771）档位、工具、写闸门、注册机制、限制
+- `docs/v0.3-verification.md` — v0.3 占位符与 MCP 真机证据
 - `docs/v0.4-verification.md` — v0.4 配置写入探针、profile 隔离、记忆读写证据
 - `docs/v0.5-verification.md` — v0.5 配置落到单文件、relay 删除、类名指纹判定映射表
 
@@ -210,7 +210,7 @@ tests            纯 JVM 断言（无 JUnit）
   （安全但功能停摆，必须补映射）
 - **配置只有一个真相**：`<小爱 filesDir>/xiaoi-plus/config.json`（hook 与小爱同 uid，直接写）。
   例外是两个键：`bridge` / `token` 存在 App 侧 prefs（hook 经 RemotePreferences 只读读取），
-  读取时由 `ConfigChannel.overlay` 覆盖文件值，从桥里写这两个键一律拒绝——通道的开关不能放在通道后面
+  读取时由 `ConfigChannel.overlay` 覆盖文件值，从 MCP 里写这两个键一律拒绝——通道的开关不能放在通道后面
 - **配置目录要早定**：`onPackageReady` 早于 Application，必须用
   `param.getApplicationInfo().dataDir` 定位，等 `ActivityThread.currentApplication()` 会读不到配置
 - **compileSdk 37 的 `ApplicationInfo` 没有 `versionName`**：版本只在 `PackageInfo` 里（需要 Context），
