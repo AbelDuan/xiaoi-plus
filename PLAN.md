@@ -91,5 +91,7 @@ adb -s 192.168.0.118:5555 logcat -d -s "xiaoi+:*"
 ## 5. 凭据
 
 - 中转站 Key：KeePass `/AI服务/蓝色大头鱼中转 API（ttyai.cc）` —— **本次不可达**（PC 19s 超时）
-- 验证用替代端点：KeePass `/AI服务/MiniMax Coding Plan`（`https://api.minimaxi.com/v1`，模型 `DeepSeek-Flash`）—— 实测 200
+- 验证用替代端点：KeePass `/AI服务/MiniMax Coding Plan`（`https://api.minimaxi.com/v1`）—— 实测 200。
+  模型 id 只有 `DeepSeek-Flash`（就是 DeepSeek V4.1 Flash）；上游拒绝 `deepseek-v4.1-flash`（400 unknown model），
+  设备现已指向该端点，`enabled=true`
 - 桥令牌：App 自己的 prefs —— 不写文档、不进提交
