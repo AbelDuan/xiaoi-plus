@@ -245,7 +245,7 @@ public final class BridgeTest {
         McpBridge ro = withGate(fake, gate);
 
         T.eq("只读档工具数", 6, ro.toolCount(ToolProfile.READONLY_PROFILE));
-        T.eq("完整档工具数", 8, full.toolCount(ToolProfile.FULL_PROFILE));
+        T.eq("完整档工具数", 9, full.toolCount(ToolProfile.FULL_PROFILE));
 
         Map<?, ?> list = (Map<?, ?>) Json.read(full.handle(
                 "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
@@ -595,6 +595,15 @@ public final class BridgeTest {
             Map<String, Object> m = Json.obj();
             m.put("mode", "append");
             m.put("chars", 12);
+            return m;
+        }
+
+        @Override
+        public Map<String, Object> testModel(String baseUrl, String apiKey, String model) {
+            Map<String, Object> m = Json.obj();
+            m.put("ok", Boolean.TRUE);
+            m.put("status", Integer.valueOf(200));
+            m.put("reply", "pong");
             return m;
         }
 

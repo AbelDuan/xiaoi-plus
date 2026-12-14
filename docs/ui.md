@@ -13,11 +13,11 @@
 │   ③ 贡献人员：作者卡片（头像 + 名字 + 角色 + GitHub 用户名）+ 「参与贡献」
 ├─ 增强  第三方大模型 · 记忆 · MCP（能力桥）· 用量；「规划中」三项只读
 │        规划中：Skill、更多 Agent 能力、设备动作
-└─ 关于  APK 版本 / SDK 版本 / Rust 内核 / 能力桥端口 / MCP 协议（五行）
+└─ 关于  APK 版本 / SDK 版本 / 能力桥端口 / MCP 协议（四行）
          + 已适配的小爱版本 + 导出数据 + 作者与许可
 
 二级（顶栏返回箭头，无底栏）
-├─ 第三方大模型（端点 / 密钥 / 模型名 / 标识 / 提示词 / 危险操作）
+├─ 第三方大模型（端点 / 密钥 / 模型名 / 标识 / 连通性测试 / 提示词 / 危险操作）
 ├─ 记忆（小节浏览 + 追加 / 整段替换）
 ├─ MCP（令牌、端口、工具、连接示例）
 ├─ 日志（自动刷新、清空、运行记录）
@@ -83,8 +83,9 @@ Compose 页 → BridgeRepo → sdk-client（McpClient）→ 127.0.0.1:8771 → �
 例外只有两个键：`bridge` / `token`（通道自身的开关与凭据）存在 App 自己的 prefs，
 从桥里改它们会被拒绝——否则第一次关掉桥就再没人能打开。
 
-**版本只有一个**：`SDK 版本` 直接读 `SdkInfo.VERSION`（与 `gradle.properties` 由测试保证一致）；
-Rust 内核版本只在「关于」页作为扩展信息显示。
+**版本只有一个**：`SDK 版本` 直接读 `SdkInfo.VERSION`（与 `gradle.properties` 由测试保证一致）。
+SDK 就是内核——协议层、内核与宿主适配层一起发版，所以「关于」页**不再单列内核版本**；
+内核在不在，看「已适配的小爱版本」能否读出来，或导出报告里的 `coreVersion` / `coreError`。
 
 ## 失败态
 
@@ -101,19 +102,46 @@ Rust 内核版本只在「关于」页作为扩展信息显示。
   `ShortNavigationBar` / `HorizontalPager` / `Card` / `SegmentedListItem` / `ListItem` /
   `OutlinedTextField` / `Button` / `AlertDialog` / `SnackbarHost` / `LoadingIndicator`
 - **只用语义 token**：`colorScheme.*` / `typography.*` / `shapes.*`；不写 hex、不写 `fontSize`、不手写圆角
-- **动效走 MotionScheme**：一级 ↔ 二级用 shared axis X + `fastSpatialSpec`（约 150–250ms），
-  不做整屏缩放；返回手势用 `PredictiveBackHandler`
+- **动效走 MotionScheme**：一级页常驻、二级页覆盖其上；进入/退出由同一条进度驱动
+  （二级页右移 18% + 淡出，一级页 0.94 → 1.0 缩放并从左侧归位），时长取 `fastEffectsSpec`
+- **预测性返回要能看见上一级页面**：手势拖到哪里，二级页就跟到哪里退场，后面的一级页同时浮出；
+  进度只写进 `graphicsLayer`（Draw 阶段读状态），不触发重组
+- **下拉刷新**：主页用官方 `PullToRefreshBox`，指示器是组件自带的容器式加载圈；下拉只重读桥数据，不写配置
 - 官方没有组件的呈现（横幅 / 空态 / 数字卡 / 状态文字 / 键值行）只允许由官方原语组合成
   **pattern**，全项目只有 5 个，不许再加
+
+## 图标
+
+- 统一走 `XiaoiIcons`（`app/…/ui/Icons.kt`），路径数据来自 **Google Material Symbols（Outlined）**，
+  Apache-2.0；零依赖、零资源，每个图标几百字节到 1 KB
+- 语义对照：增强 `tune` / 第三方大模型 `psychology` / 记忆 `database` / MCP `hub` /
+  用量 `bar_chart` / 日志 `receipt_long` / 导出 `file_download` / 外链 `link` /
+  反馈 `bug_report` / 状态 `check_circle`·`error` / 不可达 `link_off` / 重启小爱 `restart_alt`
+- 不引第三方图标库；也不引 `material-icons-extended`——Google 已声明停止维护，
+  且本项目 `isMinifyEnabled = false`，它会整包进 APK（涨几十 MB）
+
+## 连通性测试（二级页）
+
+「第三方大模型」页里有一张「发一次最小请求」卡片：按当前填的端点 / 密钥 / 模型名
+真发一次 `max_tokens=8` 的 chat 请求，返回 `ok` / HTTP 状态 / 耗时 / 回复片段 / 失败原因。
+
+- 走桥的 `xiaoai_test_model`（完整档）：与小爱真实对话同一个出口，设置页自己不拼 HTTP
+- **测不过也能保存**：预检（`EndpointProbe`）失败只回一条警示，不再拦保存——
+  中转站抖动、内网端点、不支持 `/models` 的网关都会误报，拦住保存等于让人没处可去
+- 失败文案按状态码写成人话：401/403 密钥被拒、404 没有 `/chat/completions`、
+  429 限流或额度用尽、400 模型名不是该 API 认的 id、5xx 服务端未就绪
 
 ## 已知待收口
 
 | 位置 | 现状 | 计划 |
 |---|---|---|
-| 主页开关文案 | 「打开开关立刻切回第三方模型」——实测只有「关」方向立即生效 | 先定位原因，再改文案（见 v1.0 §4.3） |
 | 调用量「官方模型」卡 | 实际记的是路由层用量 | 改名或改分桶 |
 | 贡献卡片头像缓存名 | 中文名退化成 `____` | 换哈希前缀 |
 | 设置页 Root 检测 | KernelSU 设备显示「未授权 / 没有可用的 su」 | 按管理器分别探测 |
 | 令牌两个动作 | `AssistChip` | 换官方 XS `Button` |
 | API Key / 令牌 | `OutlinedTextField` + 密码变换 | `OutlinedSecureTextField` |
 | 行容器色 | `surfaceContainer`（官方是 `surface`） | 有意覆盖：同色会让 2dp 缝隙看不见 |
+
+> 本轮已收口（真机复测见 `docs/v1.0.md`）：图标语义（含「增强」扳手 → `tune`、
+> 顶栏「刷新」→ `restart_alt`）、增强页两个开关行高低不齐（说明折行撑高行）、
+> 主页开关裸行、主页下拉刷新、预测性返回缺上一级页面预览、关于页单列内核版本。

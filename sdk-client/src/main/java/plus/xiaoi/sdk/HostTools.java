@@ -122,6 +122,20 @@ public final class HostTools {
         return call(ToolCatalog.USAGE, args);
     }
 
+    /**
+     * 模型连通性测试：真发一次最小 chat 请求。
+     *
+     * <p>参数留空表示用服务端当前保存的值。它**不写配置**，但会让上游产生一次极小计费，
+     * 所以只在完整档暴露；不需要两步确认。</p>
+     */
+    public McpClient.Result testModel(String endpoint, String apiKey, String model) {
+        Map<String, Object> args = Json.obj();
+        if (endpoint != null && endpoint.trim().length() > 0) args.put("endpoint", endpoint.trim());
+        if (apiKey != null && apiKey.trim().length() > 0) args.put("apiKey", apiKey.trim());
+        if (model != null && model.trim().length() > 0) args.put("model", model.trim());
+        return mcp.toolsCall(toolName(ToolCatalog.TEST_MODEL), args, ToolCatalog.PROFILE_FULL);
+    }
+
     /** 工具清单。{@code profile} 为空时用服务端默认档。 */
     public McpClient.Result toolsList(String profile) {
         return mcp.toolsList(profile);

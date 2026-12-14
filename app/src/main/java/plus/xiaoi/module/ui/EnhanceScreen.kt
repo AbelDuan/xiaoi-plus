@@ -8,11 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -121,7 +116,7 @@ fun EnhanceScreen(
             SwitchEntryCard(
                 index = 0,
                 count = 4,
-                icon = Icons.Filled.Star,
+                icon = XiaoiIcons.Psychology,
                 title = "第三方大模型",
                 subtitle = if (cfgModel.isBlank()) "未配置 · 点此填端点与模型"
                 else "$cfgModel · ${hostOf(cfgBaseUrl)}",
@@ -147,7 +142,7 @@ fun EnhanceScreen(
             EntryCard(
                 index = 1,
                 count = 4,
-                icon = Icons.Filled.List,
+                icon = XiaoiIcons.Database,
                 title = "记忆",
                 subtitle = memorySummary,
                 onClick = { onOpen(Detail.Memory) },
@@ -155,7 +150,7 @@ fun EnhanceScreen(
             SwitchEntryCard(
                 index = 2,
                 count = 4,
-                icon = Icons.Filled.Settings,
+                icon = XiaoiIcons.Hub,
                 title = "MCP（能力桥）",
                 subtitle = bridgeSummary,
                 checked = bridgeEnabled,
@@ -183,7 +178,7 @@ fun EnhanceScreen(
             EntryCard(
                 index = 3,
                 count = 4,
-                icon = Icons.Filled.Info,
+                icon = XiaoiIcons.BarChart,
                 title = "用量",
                 subtitle = if (usageSummary.isBlank()) "token 消耗与官方消耗" else usageSummary,
                 onClick = { onOpen(Detail.Usage) },
@@ -208,11 +203,16 @@ fun newToken(): String {
     return sb.toString()
 }
 
-/** 只取 host（协议 + 主机 + 端口），不显示路径。 */
+/**
+ * 只取 host（主机 + 端口），**连协议一起去掉**。
+ *
+ * 行说明被锁死成一行（见 `RowSupporting`）：原来带 `https://` 的写法一放进来就折行，
+ * 把行撑高、开关被顶到标题行去。完整地址仍在二级页里。
+ */
 private fun hostOf(url: String): String {
     if (url.isBlank()) return "未配置端点"
     val scheme = url.indexOf("://")
     val start = if (scheme >= 0) scheme + 3 else 0
     val end = url.indexOf('/', start)
-    return if (end > 0) url.substring(0, end) else url
+    return if (end > 0) url.substring(start, end) else url.substring(start)
 }

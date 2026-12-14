@@ -99,6 +99,12 @@ final class HostTools implements plus.xiaoi.module.hook.bridge.XiaoiTools {
     }
 
     @Override
+    public Map<String, Object> testModel(String baseUrl, String apiKey, String model) {
+        // 真正的 I/O 在 ModelProbe：这里只做委托，保持 HostTools 只负责「取数据」。
+        return ModelProbe.test(baseUrl, apiKey, model);
+    }
+
+    @Override
     public Map<String, Object> usage(boolean refresh, int limit) {
         TargetConfig c = live();
         return UsageStore.snapshot(c.baseUrl, c.apiKey, refresh, limit);

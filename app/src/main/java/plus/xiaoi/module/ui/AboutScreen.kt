@@ -12,9 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -52,7 +49,6 @@ fun AboutScreen(
 ) {
     val context = LocalContext.current
     val apkVersion = remember(context) { versionName(context) }
-    val coreVersion = remember { XiaoiCore.version() }
     // 映射表内容要跨 JNI 读，放到 remember 里，别每次重组都读一遍。
     val supportedList = remember { XiaoiCore.safeSupportedList() }
     val token = prefs?.getString(ModelPreferences.TOKEN, "").orEmpty()
@@ -90,13 +86,12 @@ fun AboutScreen(
 
         SectionLabel("版本")
         RowGroup {
-            InfoCard(0, 5, "APK 版本", apkVersion)
-            // 对外版本只有一个（SDK）；Rust 内核的 crate 版本属于「扩展信息」，
-            // 就放这一页（主页不再显示它）。
-            InfoCard(1, 5, "SDK 版本", SdkInfo.VERSION)
-            InfoCard(2, 5, "Rust 内核", coreVersion.ifEmpty { "未加载" })
-            InfoCard(3, 5, "能力桥端口", "${Contract.BRIDGE_PORT}")
-            InfoCard(4, 5, "MCP 协议", Contract.MCP_PROTOCOL)
+            InfoCard(0, 4, "APK 版本", apkVersion)
+            // 只有这一个对外版本。SDK 就是内核（协议 + 内核 + 宿主适配层一起发版），
+            // 所以这里不再单列第二行「内核版本」——那会让用户以为有两样东西要分别升级。
+            InfoCard(1, 4, "SDK 版本", SdkInfo.VERSION)
+            InfoCard(2, 4, "能力桥端口", "${Contract.BRIDGE_PORT}")
+            InfoCard(3, 4, "MCP 协议", Contract.MCP_PROTOCOL)
         }
 
         SectionLabel("已适配的小爱版本")
@@ -145,7 +140,7 @@ fun AboutScreen(
             EntryCard(
                 index = 0,
                 count = 2,
-                icon = Icons.Filled.List,
+                icon = XiaoiIcons.ReceiptLong,
                 title = "日志",
                 subtitle = "模块运行日志（进程内环形缓冲，最多 300 条）",
                 onClick = { onOpenDetail(Detail.Logs) },
@@ -153,7 +148,7 @@ fun AboutScreen(
             EntryCard(
                 index = 1,
                 count = 2,
-                icon = Icons.Filled.Share,
+                icon = XiaoiIcons.FileDownload,
                 title = "导出数据",
                 subtitle = "记忆 + 工具清单 + 能力状态（Markdown）",
                 onClick = {

@@ -7,14 +7,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.Surface
 import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -46,7 +41,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,7 +48,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -73,6 +66,7 @@ import plus.xiaoi.module.ui.MemoryCard
 import plus.xiaoi.module.ui.ModelCard
 import plus.xiaoi.module.ui.SettingsScreen
 import plus.xiaoi.module.ui.UsageCard
+import plus.xiaoi.module.ui.XiaoiIcons
 import plus.xiaoi.module.ui.theme.XiaoiTheme
 
 /**
@@ -107,9 +101,16 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
     var detail by remember { mutableStateOf<Detail?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     var confirmRestart by remember { mutableStateOf(false) }
-    // 预测性返回手势的退场进度：0 = 静止，1 = 完全退出。只在 graphicsLayer 里读，不进重组。
-    // 注意初值必须是 0：绘制时直接拿它做位移/透明度，写 1 会让静止态也一直「半退出」。
-    var backProgress by remember { mutableFloatStateOf(0f) }
+    // 二级页的进退场进度：0 = 完全在位，1 = 完全退出。
+    // 用 Animatable 而不是裸 float：手势松手后还要把动画走完（取消回 0、完成到 1），
+    // 只有可动画状态能在「手势驱动」与「动画驱动」之间无缝接上。
+    // 只在 graphicsLayer 里读 .value，不进重组。
+    val backProgress = remember { Animatable(1f) }
+    val backSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    // 覆盖层是否还挂着、画的是哪一页：退场动画期间 detail 已经是 null，
+    // 但覆盖层得把上一帧的页面画完，否则会闪一帧空白。
+    var overlayMounted by remember { mutableStateOf(false) }
+    var shownDetail by remember { mutableStateOf<Detail?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -120,24 +121,42 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
     // 全部消失，只剩手势返回（真机踩过）。pinned 只负责滚到内容下方时换底色。
     val detailScrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
-    // 预测性返回：跟着手势实时把二级页往右推、淡出；松手完成才真的退出二级页。
-    // 取消手势由 PredictiveBackHandler 自己回滚——我们只需在 finally 里复位进度。
-    PredictiveBackHandler(enabled = detail != null) { progress ->
-        if (detail != null) {
-            try {
-                progress.collect { event -> backProgress = event.progress }
-                // 手势完成：只切状态，退场动画交给下面的 AnimatedContent；
-                // 进度先保在 1 上，否则会在退场途中突然弹回原位闪一下。
-                detail = null
-            } catch (e: CancellationException) {
-                // 手势取消：页面留下，进度必须归零，不然会一直「半退出」
-                backProgress = 0f
-                throw e
-            }
+    // 预测性返回：手势拖到哪里，二级页就跟到哪里右移淡出，**同时能看见后面的一级页**
+    // （从 0.94 放大回 1.0、并从左侧归位）。这就是「上一级页面的预览」。
+    PredictiveBackHandler(enabled = detail != null) { events ->
+        try {
+            events.collect { event -> backProgress.snapTo(event.progress) }
+            // 手势完成：先把进度收尾到 1（一级页刚好完全归位），再卸载覆盖层。
+            // 反过来先置 null 会让退场动画丢掉起点，页面会「跳一下」。
+            backProgress.animateTo(1f, backSpec)
+            detail = null
+            overlayMounted = false
+        } catch (e: CancellationException) {
+            // 手势取消：页面留下，进度回 0，不然会一直「半退出」
+            backProgress.animateTo(0f)
+            throw e
         }
     }
-    // 每次进入二级页都从 0 开始（上一次手势完成后进度还停在 1）。
-    LaunchedEffect(detail) { if (detail != null) backProgress = 0f }
+
+    // 进入二级页：挂上覆盖层，进度从 1 走到 0（滑入）。
+    LaunchedEffect(detail) {
+        val target = detail
+        if (target != null) {
+            shownDetail = target
+            overlayMounted = true
+            backProgress.animateTo(0f, backSpec)
+        }
+    }
+
+    // 点返回箭头关闭：与手势返回共用同一套进度动画，观感一致。
+    fun closeDetail() {
+        if (detail == null) return
+        scope.launch {
+            backProgress.animateTo(1f, backSpec)
+            detail = null
+            overlayMounted = false
+        }
+    }
 
     // 切页 / 回到一级页时把顶栏恢复成展开态，否则会继承上一页的折叠高度。
     // 用 settledPage 而不是 currentPage：currentPage 在拖拽过 50% 那一刻就变，
@@ -204,7 +223,9 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
                             Icon(Icons.Filled.Settings, contentDescription = "设置")
                         }
                         IconButton(onClick = { confirmRestart = true }) {
-                            Icon(Icons.Filled.Refresh, contentDescription = "重启超级小爱")
+                            // refresh（转圈箭头）意为「重新加载数据」，这个动作是「重启小爱进程」，
+                            // 语义要用 restart_alt。数据刷新已经在各页的下拉与自动刷新里。
+                            Icon(XiaoiIcons.RestartAlt, contentDescription = "重启超级小爱")
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -217,7 +238,7 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
                 TopAppBar(
                     title = { Text(detail?.title ?: "") },
                     navigationIcon = {
-                        IconButton(onClick = { detail = null }) {
+                        IconButton(onClick = { closeDetail() }) {
                             Icon(Icons.Filled.ArrowBack, contentDescription = "返回")
                         }
                     },
@@ -226,7 +247,7 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
                             Icon(Icons.Filled.Settings, contentDescription = "设置")
                         }
                         IconButton(onClick = { confirmRestart = true }) {
-                            Icon(Icons.Filled.Refresh, contentDescription = "重启超级小爱")
+                            Icon(XiaoiIcons.RestartAlt, contentDescription = "重启超级小爱")
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -260,61 +281,31 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
     ) { padding ->
         val toast: (String) -> Unit = { msg -> scope.launch { snackbar.showSnackbar(msg) } }
 
-        // 一级 ↔ 二级用 Material 的 shared axis X：进入时二级页从右侧滑入 30% 并淡入，
-        // 一级页向左退 15%；返回时反向。**不要缩放整屏**——那会生成离屏层，M3 的空间转场
-        // 靠位移表达层级，不靠 scale。
-        //
-        // 时长用 fast spec：Expressive 的 default spec 太软，实测一次转场 44 帧 ≈ 0.73s，
-        // 而 M3 的 medium 时长是 250–400ms。fast 约 150–250ms，观感才跟手。
-        // spec 必须在这里取（transitionSpec 不是 @Composable，读不了 MaterialTheme）。
-        val spatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>()
-        val effectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-        AnimatedContent(
-            targetState = detail,
-            transitionSpec = {
-                if (targetState != null) {
-                    // 进入二级页：新页从右滑入，旧页稍微左移
-                    (slideInHorizontally(spatialSpec) { it / 3 } + fadeIn(effectsSpec))
-                        .togetherWith(slideOutHorizontally(spatialSpec) { -it / 6 } + fadeOut(effectsSpec))
-                } else {
-                    // 回一级：旧页向右滑出，一级页从左侧回来
-                    (slideInHorizontally(spatialSpec) { -it / 6 } + fadeIn(effectsSpec))
-                        .togetherWith(slideOutHorizontally(spatialSpec) { it / 3 } + fadeOut(effectsSpec))
-                }
-            },
-            label = "detail",
-        ) { target ->
-            if (target != null && (prefs != null || target == Detail.Settings)) {
-                // 预测性返回手势的进度只改绘制（graphicsLayer 在 Draw 阶段读状态），
-                // 不会触发重组——这是官方推荐的「状态读取下沉」写法。
-                DetailContent(
-                    detail = target,
-                    prefs = prefs,
-                    context = context,
-                    reloadKey = reload,
-                    modifier = Modifier
-                        .padding(padding)
-                        .graphicsLayer {
-                            translationX = backProgress * size.width * 0.18f
-                            alpha = 1f - 0.3f * backProgress
-                            val s = 1f - 0.03f * backProgress
-                            scaleX = s
-                            scaleY = s
-                        },
-                    onMessage = toast,
-                    onRequestRestart = { confirmRestart = true },
-                )
-            } else {
-                HorizontalPager(
-                    state = pagerState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(0.dp),
-                    // 预组装相邻页：默认只组装当前页，翻页时在滑动中途现场 compose，
-                    // 快速甩动时这一帧要 100ms+（实测 p95 125ms）。代价是三页常驻内存。
-                    beyondViewportPageCount = 1,
-                ) { page ->
-                    val content = Modifier.padding(padding)
-                    when (pages[page]) {
+        // 一级页**始终留在树上**：预测性返回要能看见它，所以不能再和二级页共用
+        // AnimatedContent 的「二选一」槽位（那会把一级页整个从树上换掉）。
+        // 两层关系：一级页在下（永远在），二级页是覆盖在其上的 Surface。
+        Box(Modifier.fillMaxSize()) {
+            HorizontalPager(
+                state = pagerState,
+                contentPadding = PaddingValues(0.dp),
+                // 预组装相邻页：默认只组装当前页，翻页时在滑动中途现场 compose，
+                // 快速甩动时这一帧要 100ms+（实测 p95 125ms）。代价是三页常驻内存。
+                beyondViewportPageCount = 1,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .graphicsLayer {
+                        // 后景只跟返回手势走：0.94 → 1.0 放大，同时从左侧 4% 归位。
+                        // 这一层是 graphicsLayer（Draw 阶段读状态），不触发重组。
+                        val p = backProgress.value
+                        val s = 0.94f + 0.06f * p
+                        scaleX = s
+                        scaleY = s
+                        translationX = -size.width * 0.04f * (1f - p)
+                    },
+            ) { page ->
+                val content = Modifier
+                when (pages[page]) {
                         Dest.Home -> HomeScreen(
                             prefs = prefs,
                             reloadKey = reload,
@@ -342,9 +333,39 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
                         )
                     }
                 }
+
+                // 二级页压在「上面那一层」。底色必须是 surface：二级页自身背景是透明的，
+                // 不铺底就会透出下面的一级页（以前用 AnimatedContent 二选一，没这问题）。
+                if (overlayMounted) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val p = backProgress.value
+                                translationX = size.width * 0.18f * p
+                                alpha = 1f - 0.3f * p
+                                val s = 1f - 0.03f * p
+                                scaleX = s
+                                scaleY = s
+                            },
+                    ) {
+                        val target = shownDetail
+                        if (target != null && (prefs != null || target == Detail.Settings)) {
+                            DetailContent(
+                                detail = target,
+                                prefs = prefs,
+                                context = context,
+                                reloadKey = reload,
+                                modifier = Modifier.padding(padding),
+                                onMessage = toast,
+                                onRequestRestart = { confirmRestart = true },
+                            )
+                        }
+                    }
+                }
             }
         }
-    }
 
     // 重启小爱的确认框：它会打断正在进行的语音会话，属于「必须先说清楚」的动作。
     if (confirmRestart) {

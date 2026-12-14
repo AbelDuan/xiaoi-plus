@@ -168,7 +168,7 @@ fun SettingsScreen(
 
         SectionLabel("本模块")
         RowGroup {
-            // 引擎版本只有 SDK 一个（内核随 SDK 发版），不再单列 Rust 内核版本
+            // 引擎版本只有 SDK 一个（内核随 SDK 发版），不再单列 内核版本
             InfoCard(0, 2, "SDK 版本", SdkInfo.VERSION)
             InfoCard(1, 2, "配置服务", if (prefs == null) "未连接" else "已连接")
         }

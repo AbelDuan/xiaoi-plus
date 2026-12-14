@@ -11,6 +11,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -78,6 +79,9 @@ fun ModelCard(
     var saving by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf("") }
+    // 连通性测试的结果与耗时过程（与「保存」互不影响：测不过也能存）
+    var testing by remember { mutableStateOf(false) }
+    var testResult by remember { mutableStateOf<Map<*, *>?>(null) }
     val scope = rememberCoroutineScope()
 
     // 读一次桥上的完整配置，回填所有输入框。
@@ -158,6 +162,50 @@ fun ModelCard(
             )
         }
 
+        SectionLabel("连通性测试")
+
+        // 端点可达 ≠ 能对话：模型名写错、key 没开这个模型、额度为 0 都只有真发一次才看得出来。
+        // 测试走桥（与小爱真实对话同一个出口），设置页自己不拼 HTTP。
+        SectionCard(
+            title = "发一次最小请求",
+            subtitle = "max_tokens=8，只确认「现在能不能对话」，不写任何配置",
+        ) {
+            val result = testResult
+            if (result != null) {
+                val passed = result["ok"] == true
+                InfoBanner(
+                    text = if (passed) {
+                        "可对话 · HTTP " + result["status"] + " · " + result["ms"] + "ms · " +
+                            "回复「" + result["reply"] + "」"
+                    } else {
+                        "不可用：" + (result["error"] ?: "未知原因") + "（仍可保存）"
+                    },
+                    icon = if (passed) XiaoiIcons.CheckCircle else XiaoiIcons.Error,
+                    warn = !passed,
+                )
+            }
+            FilledTonalButton(
+                onClick = {
+                    testing = true
+                    scope.launch {
+                        val res = BridgeRepo.testModel(
+                            prefs.getString(ModelPreferences.TOKEN, "").orEmpty(),
+                            baseUrl.trim(),
+                            apiKey.trim(),
+                            model.trim(),
+                        )
+                        testing = false
+                        testResult = res
+                        if (res == null) onMessage("桥不可达：先打开「MCP（能力桥）」")
+                    }
+                },
+                enabled = !testing && baseUrl.isNotBlank() && apiKey.isNotBlank() && model.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(if (testing) "测试中…" else "测试连接")
+            }
+        }
+
         SectionLabel("系统提示词")
 
         SectionCard(
@@ -215,12 +263,15 @@ fun ModelCard(
                 saving = true
                 val nextRev = rev + 1
                 scope.launch {
-                    val error = persist(context, prefs, draft, nextRev)
-                    if (error.isEmpty()) {
-                        rev = nextRev
-                        onMessage("已保存，已生效")
-                    } else {
-                        onMessage(error)
+                    when (val result = persist(context, prefs, draft, nextRev)) {
+                        is SaveResult.Saved -> {
+                            rev = nextRev
+                            onMessage(
+                                if (result.warning.isEmpty()) "已保存，已生效"
+                                else "已保存（${result.warning}）",
+                            )
+                        }
+                        is SaveResult.Failed -> onMessage(result.error)
                     }
                     saving = false
                 }
@@ -278,13 +329,27 @@ fun ModelCard(
     }
 }
 
-/** 校验 + 探测 + 落盘。返回错误文案，空串表示成功。 */
+/**
+ * 保存结果。
+ *
+ * <p>{@code Saved.warning} 非空 = **存下了，但端点没通过预检**。这是刻意的：预检只是
+ * 「排除低级错误」的辅助判断（域名写错 / 服务没起 / 被墙），不是「这个模型能用」的证明。
+ * 用它拦住保存会让用户没处可去——中转站临时抖动、内网端点、预检不被支持的网关都会误报。
+ * 所以预检失败只提醒，保存照做；真要判断能不能对话，用「连通性测试」。</p>
+ */
+private sealed interface SaveResult {
+    data class Saved(val warning: String) : SaveResult
+    data class Failed(val error: String) : SaveResult
+}
+
+/** 校验 + 探测 + 落盘。 */
 private suspend fun persist(
     context: Context,
     prefs: SharedPreferences,
     d: Draft,
     rev: Long,
-): String = withContext(Dispatchers.IO) {
+): SaveResult = withContext(Dispatchers.IO) {
+    var warning = ""
     runCatching {
         if (d.enabled) {
             val info = context.packageManager
@@ -304,9 +369,10 @@ private suspend fun persist(
             ) { "端点必须是 https 且不含账号/参数/锚点" }
             require(d.model.isNotBlank()) { "请填写模型名" }
             require(d.apiKey.isNotBlank()) { "请填写 API Key" }
+            // 预检失败不再拦保存（用户明确要求「允许保存未通过的模型」）：
+            // 记一条警示，存完之后一起回给界面。
             when (val probe = EndpointProbe.check(d.baseUrl)) {
-                is EndpointProbe.Result.Fail ->
-                    throw IllegalArgumentException("${probe.reason}。为避免小爱无法对话，本次未保存")
+                is EndpointProbe.Result.Fail -> warning = probe.reason + "，小爱可能无法对话"
                 EndpointProbe.Result.Ok -> Unit
             }
         }
@@ -330,14 +396,16 @@ private suspend fun persist(
         )
         if (err != null) throw IllegalStateException(err)
     }.fold(
-        onSuccess = { "" },
+        onSuccess = { SaveResult.Saved(warning) },
         onFailure = { e ->
-            when (e) {
-                is java.net.URISyntaxException -> "端点格式无效"
-                is IllegalArgumentException -> e.message ?: "参数无效"
-                is IllegalStateException -> e.message ?: "写入失败"
-                else -> "保存失败：${e.javaClass.simpleName}"
-            }
+            SaveResult.Failed(
+                when (e) {
+                    is java.net.URISyntaxException -> "端点格式无效"
+                    is IllegalArgumentException -> e.message ?: "参数无效"
+                    is IllegalStateException -> e.message ?: "写入失败"
+                    else -> "保存失败：${e.javaClass.simpleName}"
+                },
+            )
         },
     )
 }

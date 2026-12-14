@@ -13,7 +13,7 @@
 ## 构建与测试
 
 ```bash
-# 完整构建（会调 cargo 交叉编译 Rust 内核，需要 NDK）
+# 完整构建（会调 cargo 交叉编译 内核，需要 NDK）
 ./gradlew :app:assembleDebug      # → app/build/outputs/apk/debug/app-debug.apk
 
 # 只出 SDK（不需要 NDK，第三方引用的就是这两个）
@@ -22,7 +22,7 @@
 ./gradlew :sdk-protocol:publishToMavenLocal              # → ~/.m2
 
 # 测试
-cargo test --manifest-path rust/Cargo.toml   # 40 项，Rust 内核
+cargo test --manifest-path rust/Cargo.toml   # 40 项，内核
 bash tests/run.sh                            # 467 项，Java 侧（含协议层、工具注册表、用量账本、配置与协商）+ 示例
 ```
 
@@ -53,7 +53,7 @@ sdk-protocol     协议契约 / ConfigProvider / TargetConfig / ModelPreferences
 sdk-client       McpClient / HttpTransport / ClientConfig / HostTools（Apache-2.0，零第三方依赖）
 sdk-xiaoi        小爱宿主适配层：XiaoiConfig / ConfigStore（单文件配置）+ Owner / Negotiation（Apache-2.0，纯 JVM）
 sdk-server       MCP 服务端：HTTP + JSON-RPC 分发 + 工具注册表 + 写闸门（Apache-2.0，纯 JVM）
-sdk-native       Rust 内核的 JNI 入口 XiaoiCore + 预编译 .so（Apache-2.0，AAR，自带 3 个 ABI）
+sdk-native       内核的 JNI 入口 XiaoiCore + 预编译 .so（Apache-2.0，AAR，自带 3 个 ABI）
 rust/xiaoi-core   版本映射表 + 改写决策 + 提示词合并（纯逻辑，零依赖，cargo test）
 rust/xiaoi-jni    JNI 桥 → libxiaoi_jni.so（cdylib）
 hook             libxposed 实现 + 小爱的工具定义（XiaoiToolSet/XiaoiHost）；协议走 sdk-server，内核走 sdk-native
@@ -109,13 +109,42 @@ tests            纯 JVM 断言（无 JUnit）
   **预览与审计**同样只给长度——踩过：预览里一度把 Key 明文回给调用方
 - 新功能必须有失效保护（参考端点预检 / 一键停用）
 
+### 语言分工：内核逻辑用 Rust，协议与 I/O 用 Java，界面用 Kotlin
+
+- **新增纯逻辑默认先想 Rust**：版本映射、改写决策、提示词合并、判定阈值这类「算出来是什么」的逻辑
+  写进 `rust/xiaoi-core`，并配 `cargo test`。Java 侧不要再复制一份判断——两份真相必然走散。
+- **I/O 与协议留在 Java**：`sdk-protocol` / `sdk-client` / `sdk-server` 要同时跑桌面 JVM 与 Android，
+  且零第三方依赖；Rust 侧一旦崩会带走小爱进程，所以 HTTP、JSON、JNI 胶水不放进去。
+- **Kotlin 只做界面**：`app` 里不写业务判断，判断来自 SDK 或桥；界面自己不拼 HTTP、不解析 JSON。
+
+### MCP 优先
+
+新增能力**先做成桥上的 MCP 工具**（完整档 + 写闸门），界面只调用它。
+
+理由：`curl`、小爱自己的工具目录、第三方 Agent 与设置页必须看到同一套能力，并且行为一致；
+为界面另造一条通道，等于让「界面显示正常」不再证明「桥可用」。新工具的登记位置：
+`ToolCatalog`（名字与档位）→ `XiaoiToolSet`（描述/参数/执行）→ `HostTools`（强类型封装）→
+`BridgeRepo`（界面唯一数据入口）。
+
+### 界面：强制 Material 3 Expressive
+
+- 每个视觉单元必须是 Compose Material3 **官方**组件；尺寸、字号、颜色只取语义 token。
+  白名单、几何与检查表见 `.opencode/skills/md3e/`，**改界面前先读**。
+- 图标只用 **Google Material Symbols（Outlined）**：把用到的图形路径数据放进
+  `app/…/ui/Icons.kt` 的 `XiaoiIcons`。不引第三方图标库；也不引 `material-icons-extended`
+  ——Google 已声明该工件停止维护，且本项目 `isMinifyEnabled = false`，它会让 APK 涨几十 MB。
+- 交互只用官方动效：下拉刷新 `PullToRefreshBox`、返回手势 `PredictiveBackHandler` +
+  「一级页常驻 / 二级页覆盖」双层结构（预测性返回要能看见上一级页面）。
+- **带开关的行，说明文字必须一行**：说明折行会把行撑到三行高，`SegmentedListItem` 的 trailing
+  随之顶到标题行，与同组其它开关行对不齐（真机实测差 20dp）。
+
 ### 版本只有一个：SDK 就是引擎
 
-- **对外版本只有 `sdkVersion`**（`SdkInfo.VERSION`）。协议层 + Rust 内核 + 宿主适配层一起发版，
-  界面「关于」页只显示「SDK 版本」一行，**不要再单列 Rust 内核版本**——那会让用户以为有两样
+- **对外版本只有 `sdkVersion`**（`SdkInfo.VERSION`）。协议层 + 内核 + 宿主适配层一起发版，
+  界面「关于」页只显示「SDK 版本」一行，**不要再单列内核版本**——那会让用户以为有两样
   东西要分别升级。内核在不在，看「已适配的小爱版本」能不能读出来，或导出报告里的
   `coreVersion` / `coreError`（诊断信息，不进界面主字段）。
-- Rust crate 的 `version` 是构建产物内部细节，不参与对外语义。
+- 内核 crate 的 `version` 是构建产物内部细节，不参与对外语义。
 - **APP 是壳**：界面只做交互与展示，配置与工具调用全部经 `BridgeRepo` → `sdk-client`
   （`HostTools` / `McpClient`）。不要在 app 里拼 HTTP、解析 JSON 或新增对 `hook` 层的依赖。
 
@@ -160,7 +189,7 @@ tests            纯 JVM 断言（无 JUnit）
 - `docs/release-1.0.0.md` — 1.0.0 发布说明（校验和、签名密钥位置、升级注意）
 - `docs/release-1.0.1.md` — 1.0.1：8.2.90 适配、未适配版本手动安装、数据导出
 - `docs/release-1.0.2.md` — 1.0.2：配置落单文件（relay 删除）、类名指纹版本判定
-- `docs/release-1.0.3.md` — 1.0.3：Rust 内核抽成 `sdk-native`（AAR）、壳与宿主实现分离
+- `docs/release-1.0.3.md` — 1.0.3：内核抽成 `sdk-native`（AAR）、壳与宿主实现分离
 - `docs/release-1.0.4.md` — 1.0.4：`sdk-server` 抽出、安装协商接入、集成指南与可运行示例
 - `docs/release-1.0.5.md` — 1.0.5：界面改读桥（修「未配置」）、token 消耗计数、内核加载目录修复
 - `PLAN.md` — **根目录交接计划**：本轮已闭合项、遗留 P0（热切换「开」方向、`official` 桶语义）

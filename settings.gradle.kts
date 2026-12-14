@@ -32,7 +32,7 @@ include(":sdk-client")
 include(":sdk-xiaoi")
 // MCP 服务端：HTTP + 协议分发 + 工具注册表（纯 JVM，宿主只登记工具）
 include(":sdk-server")
-// Rust 内核的 JNI 入口 + 预编译 .so（AAR）。宿主与壳都用它，所以留在 SDK 侧。
+// 内核的 JNI 入口 + 预编译 .so（AAR）。宿主与壳都用它，所以留在 SDK 侧。
 include(":sdk-native")
 
 // ---- 宿主实现（GPL-3.0） ----

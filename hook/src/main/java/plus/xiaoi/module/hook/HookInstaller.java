@@ -19,7 +19,7 @@ import plus.xiaoi.sdk.kernel.XiaoiCore;
 /**
  * 按版本映射表安装 hook。
  *
- * <p>类名与「是否改写」的判断全部来自 Rust 内核（{@link XiaoiCore}），
+ * <p>类名与「是否改写」的判断全部来自 内核（{@link XiaoiCore}），
  * 这里只负责反射与 hook 注册。</p>
  *
  * <p>设计原则（每条都对应一次真实故障）：</p>
@@ -165,7 +165,7 @@ final class HookInstaller {
         sCore.set(0);
         sConfig.set(config);
         if (!XiaoiCore.available()) {
-            log(module, "Rust 内核不可用（" + XiaoiCore.loadError() + "），不安装");
+            log(module, "内核不可用（" + XiaoiCore.loadError() + "），不安装");
             return 0;
         }
         // 同上：只看配置是否完整，不看 enabled——这样开关能热切换（不需要重启小爱）。

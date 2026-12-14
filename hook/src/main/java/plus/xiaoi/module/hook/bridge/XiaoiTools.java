@@ -43,6 +43,13 @@ public interface XiaoiTools {
     Map<String, Object> configWrite(List<ConfigWrite.Op> ops);
 
     /**
+     * 模型连通性测试：真发一次最小 chat 请求。
+     *
+     * <p>只读探针，不写任何配置；参数留空表示用当前保存的值。</p>
+     */
+    Map<String, Object> testModel(String baseUrl, String apiKey, String model);
+
+    /**
      * 用量账本。
      *
      * @param refresh 是否先拉一次上游账本（中转站 {@code /v1/usage}）

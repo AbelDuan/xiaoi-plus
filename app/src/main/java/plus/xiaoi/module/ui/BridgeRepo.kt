@@ -198,6 +198,24 @@ object BridgeRepo {
         r.toolPayload()
     }
 
+    /**
+     * 模型连通性测试：真发一次最小 chat 请求。
+     *
+     * <p>请求由小爱进程里的桥发出，与「小爱真实对话」同一份配置、同一个网络出口；
+     * 设置页自己不拼 HTTP。返回 {@code null} = 桥调不通（不是模型不行）。</p>
+     */
+    suspend fun testModel(
+        token: String,
+        endpoint: String,
+        apiKey: String,
+        model: String,
+    ): Map<*, *>? = withContext(Dispatchers.IO) {
+        if (token.isEmpty()) return@withContext null
+        val r = hostTools(token).testModel(endpoint, apiKey, model)
+        if (!r.ok) return@withContext null
+        r.toolPayload()
+    }
+
     /** 界面回填用的完整配置（含端点、密钥明文与两个策略位）。null = 读不到。 */
     suspend fun editableConfig(token: String): Map<*, *>? = withContext(Dispatchers.IO) {
         if (token.isEmpty()) return@withContext null

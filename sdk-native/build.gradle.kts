@@ -3,7 +3,7 @@ plugins {
     `maven-publish`
 }
 
-// sdk-native：Rust 内核的 JNI 入口 + 预编译 .so（Apache-2.0）。
+// sdk-native：内核的 JNI 入口 + 预编译 .so（Apache-2.0）。
 //
 // 为什么是 AAR 而不是 jar：.so 要按 ABI 打包，且要读 android.os.Build 判断设备 ABI。
 // 为什么放在 SDK 而不是 hook：宿主要用内核（类名/改写决策），壳也要（版本与适配信息）。
@@ -63,7 +63,7 @@ val jniLibsOut = layout.buildDirectory.dir("generated/rustJniLibs")
 val buildRust by tasks.registering(Exec::class) {
     workingDir = rustDir
     group = "build"
-    description = "交叉编译 Rust 内核为各 ABI 的 .so"
+    description = "交叉编译 内核为各 ABI 的 .so"
 
     // 只把这些当输入，避免每次全量重编
     inputs.dir(rustDir.resolve("xiaoi-core/src"))
@@ -80,7 +80,7 @@ val buildRust by tasks.registering(Exec::class) {
         if (!cargoBin.isFile) {
             throw GradleException(
                 "找不到 cargo：$cargoBin\n" +
-                    "Rust 内核是必需依赖，请先装 rustup 并执行 rustup target add。"
+                    "内核是必需依赖，请先装 rustup 并执行 rustup target add。"
             )
         }
         if (!ndkBin.isDirectory) {
@@ -136,7 +136,7 @@ publishing {
             artifactId = "xiaoi-sdk-native"
             pom {
                 name.set("xiaoi SDK native")
-                description.set("Rust 内核（版本映射 / 改写决策 / 提示词）的 JNI 入口，AAR 内自带 4 个 ABI 的 .so")
+                description.set("内核（版本映射 / 改写决策 / 提示词）的 JNI 入口，AAR 内自带 4 个 ABI 的 .so")
                 url.set("https://github.com/xuanyuanluoxue/xiaoi-sdk")
                 licenses {
                     license {

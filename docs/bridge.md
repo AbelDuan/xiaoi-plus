@@ -58,7 +58,7 @@
 | 档位 | 怎么进 | 工具 |
 |---|---|---|
 | `readonly`（默认） | 不写参数，或写别的任何值 | status / config / logs / stats / prompt / usage |
-| `full` | 必须显式 `?profile=full` | 上面 6 个 + `xiaoai_memory`、`xiaoai_switch_model` |
+| `full` | 必须显式 `?profile=full` | 上面 6 个 + `xiaoai_memory`、`xiaoai_test_model`、`xiaoai_switch_model` |
 
 默认只读是刻意的：URL 写错、参数漏传、别人抄了一段配置，失败方向都应该是「少给权限」。
 小爱自动注册用的就是 `?profile=readonly`。在只读档调完整档工具会**明确报错**，不静默降级：
@@ -67,7 +67,7 @@
 工具 xiaoai_memory 不在 readonly 档位内；需要 ?profile=full
 ```
 
-## 工具（6 只读 + 2 完整）
+## 工具（6 只读 + 3 完整）
 
 | 工具 | 档位 | 参数 | 返回要点 |
 |---|---|---|---|
@@ -78,6 +78,7 @@
 | `xiaoai_prompt` | 只读 | — | 模式、正文、长度、占位符、出口数、注入命中次数、最近命中时间 |
 | `xiaoai_usage` | 只读 | `refresh` / `limit` | `local` / `official` / `upstream` / `officialDeltaEstimate` + `entries` |
 | `xiaoai_memory` | 完整 | `file` / `op` / `section` / `text` / `limit` / `confirmToken` | `##` 小节读写 `MEMORY.md` / `outline.md` |
+| `xiaoai_test_model` | 完整 | `endpoint` / `apiKey` / `model`（都可不填＝用当前配置） | 真发一次 `max_tokens=8` 的 chat 请求：`ok` / `status` / `ms` / `reply` / `error`。不写配置、不需要确认令牌，但会消耗一次极小额度，所以**不在只读档** |
 | `xiaoai_switch_model` | 完整 | `model` / `marker` / `promptText` / `promptMode` / `endpoint` / `apiKey` / `enabled` / `vision` / `forceUnsupported` / `confirmToken` | 写配置并热更新（`hotReloaded`） |
 
 ### `xiaoai_usage` 的四份数

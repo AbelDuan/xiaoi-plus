@@ -9,10 +9,10 @@
 | 坐标 | 内容 | 体积 |
 |---|---|---|
 | `plus.xiaoi:xiaoi-sdk-protocol:0.6.0` | 契约常量、`ToolCatalog`（工具名/参数/档位）、配置端口、JSON、错误目录、`SdkInfo`、`UsageRecord` | ~17 KB |
-| `plus.xiaoi:xiaoi-sdk-client:0.6.0` | MCP JSON-RPC 客户端 + `HostTools`（8 个工具的强类型封装） | ~18 KB |
+| `plus.xiaoi:xiaoi-sdk-client:0.6.0` | MCP JSON-RPC 客户端 + `HostTools`（9 个工具的强类型封装） | ~18 KB |
 | `plus.xiaoi:xiaoi-sdk-server:0.6.0` | MCP 服务端：HTTP 监听、JSON-RPC 分发、工具注册表、写操作确认闸门 | ~30 KB |
 | `plus.xiaoi:xiaoi-sdk-xiaoi:0.6.0` | 小爱宿主适配层：单文件配置（`XiaoiConfig` / `ConfigStore`）+ 安装角色协商（`Owner` / `Negotiation`）+ 用量账本（`UsageLedger` / `UsageProbe`），纯 JVM | ~12 KB |
-| `plus.xiaoi:xiaoi-sdk-native:0.6.0` | Rust 内核的 JNI 入口 `plus.xiaoi.sdk.kernel.XiaoiCore` + 预编译 `libxiaoi_jni.so`（3 个 ABI） | ~0.4 MB |
+| `plus.xiaoi:xiaoi-sdk-native:0.6.0` | 内核的 JNI 入口 `plus.xiaoi.sdk.kernel.XiaoiCore` + 预编译 `libxiaoi_jni.so`（3 个 ABI） | ~0.4 MB |
 
 `xiaoi-sdk-client` 传递依赖 `xiaoi-sdk-protocol`，所以只用客户端时引一个就够。
 `sdk-xiaoi` 是「宿主怎么存配置、多个模块谁做主」那一层，自己写宿主时可以照抄或直接用。
@@ -21,7 +21,7 @@
 ## 版本约定：SDK 就是引擎
 
 五个模块一起发**一个**版本号：`gradle.properties` 的 `sdkVersion`，运行时读 `SdkInfo.VERSION`
-（`ContractTest` 保证两者一致）。Rust 内核（`libxiaoi_jni.so`）跟着 SDK 一起发，
+（`ContractTest` 保证两者一致）。内核（`libxiaoi_jni.so`）跟着 SDK 一起发，
 它的 crate 版本只在诊断输出里出现，**不作为对外版本、也不单独展示**——否则集成方会以为
 有两样东西要分别升级。
 
@@ -98,7 +98,7 @@ McpClient.Result call = b.mcp().toolsCall("xiaoai_status", "{}");
 界面与导出都读它，**不要在调用方写死版本号**；`SdkInfo.VERSION` 与 `gradle.properties` 的
 `sdkVersion` 不一致时，`ContractTest` 会直接失败。
 
-### `HostTools`（8 个工具，0.3.0 新增，0.6.0 补 `usage()`）
+### `HostTools`（9 个工具，0.3.0 新增，0.6.0 补 `usage()`，1.0 补 `testModel()`）
 
 ```java
 HostTools t = HostTools.loopback(token);          // 或 HostTools.of(host, port, token)

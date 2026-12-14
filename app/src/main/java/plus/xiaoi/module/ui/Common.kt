@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -34,6 +33,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /**
@@ -366,12 +366,22 @@ private fun RowTitle(text: String) {
     Text(text, style = MaterialTheme.typography.bodyLarge)
 }
 
+/**
+ * 行的说明文字。
+ *
+ * `maxLines` 默认 1：**带开关的行必须只有一行**。官方 `SegmentedListItem` 把 trailing
+ * 内容对齐到标题行，行一旦被两行说明撑高（实测三行行高 96dp），开关就顶到标题那一行去，
+ * 和同组其它开关行对不齐——真机实测同一组两个开关中心差了 20dp。
+ * 说明写不下时截断加省略号，完整内容放二级页。
+ */
 @Composable
-private fun RowSupporting(text: String) {
+private fun RowSupporting(text: String, maxLines: Int = 1) {
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
     )
 }
 
@@ -393,7 +403,8 @@ fun InfoCard(index: Int, count: Int, title: String, value: String) {
         index = index,
         count = count,
         headline = { RowTitle(title) },
-        supporting = { RowSupporting(value) },
+        // 信息行的值是正文而非辅助说明，允许折行（规划中那些长描述靠它）
+        supporting = { RowSupporting(value, maxLines = 2) },
     )
 }
 
@@ -421,7 +432,7 @@ fun EntryCard(
             )
         },
         headline = { RowTitle(title) },
-        supporting = { RowSupporting(subtitle) },
+        supporting = { RowSupporting(subtitle, maxLines = 2) },
     )
 }
 
@@ -466,7 +477,37 @@ fun SwitchEntryCard(
             }
         },
         headline = { RowTitle(title) },
-        supporting = { RowSupporting(subtitle) },
+        // 开关行锁死一行：两行说明会把行撑到三行高，开关随之上移、与同组对不齐
+        supporting = { RowSupporting(subtitle, maxLines = 1) },
+    )
+}
+
+/**
+ * 只有开关、没有二级页的行（主页的「使用第三方模型」）。
+ *
+ * 为什么不再是裸 `SwitchRow` 浮在页面背景上：那样它既没有行底色，也没有按压时的形状变形，
+ * 和上下的行组不是一套东西（真机上第一眼就不对）。这里复用同一套 `SegmentedRow`：
+ * 整行可点即切换，尾部只放开关——没有二级页就不放箭头。
+ */
+@Composable
+fun ToggleCard(
+    index: Int,
+    count: Int,
+    icon: ImageVector?,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    SegmentedRow(
+        index = index,
+        count = count,
+        onClick = if (enabled) { { onCheckedChange(!checked) } } else null,
+        leading = if (icon != null) { { RowIcon(icon) } } else null,
+        trailing = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
+        headline = { RowTitle(title) },
+        supporting = { RowSupporting(subtitle, maxLines = 1) },
     )
 }
 
@@ -492,7 +533,7 @@ fun ServiceMissingCard() {
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Icon(
-                Icons.Filled.Warning,
+                XiaoiIcons.Error,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.error,
                 modifier = Modifier.size(28.dp),

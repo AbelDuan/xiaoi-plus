@@ -4,7 +4,7 @@
 
 ## 1. 三条不变量
 
-1. **版本只有一个**：对外版本是 `sdkVersion`（`SdkInfo.VERSION`，当前 0.6.0）。协议层 + Rust 内核 +
+1. **版本只有一个**：对外版本是 `sdkVersion`（`SdkInfo.VERSION`，当前 0.6.0）。协议层 + 内核 +
    宿主适配层一起发版；APK 的 `versionName` 是壳的版本，独立演进。
 2. **配置只有一个真相**：`<小爱 filesDir>/xiaoi-plus/config.json`。hook 与小爱同 uid，直接读写。
    例外只有 `bridge` / `token` 两个键（存在 App 侧 prefs）——通道的开关不能放在通道后面。

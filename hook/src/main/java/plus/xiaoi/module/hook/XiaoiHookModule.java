@@ -22,7 +22,7 @@ import plus.xiaoi.sdk.kernel.XiaoiCore;
  *   <li>{@code onPackageReady} —— 目标包（小爱）类加载完成，识别版本并安装 hook</li>
  * </ol>
  *
- * <p>版本匹配与改写决策都在 Rust 内核（{@link XiaoiCore}）；这里只做编排与日志。</p>
+ * <p>版本匹配与改写决策都在 内核（{@link XiaoiCore}）；这里只做编排与日志。</p>
  */
 public final class XiaoiHookModule extends XposedModule {
 
@@ -181,7 +181,7 @@ public final class XiaoiHookModule extends XposedModule {
                 }
             }
             if (!XiaoiCore.available()) {
-                log(Log.WARN, "Rust 内核不可用（" + XiaoiCore.loadError() + "），保持小爱默认行为");
+                log(Log.WARN, "内核不可用（" + XiaoiCore.loadError() + "），保持小爱默认行为");
                 return;
             }
 

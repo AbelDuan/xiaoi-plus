@@ -99,7 +99,7 @@ kotlin {
 dependencies {
     implementation(project(":sdk-protocol"))
     implementation(project(":sdk-client"))
-    // Rust 内核（版本映射 / 适配信息）的 JNI 入口：壳不再直接 import hook 层的类
+    // 内核（版本映射 / 适配信息）的 JNI 入口：壳不再直接 import hook 层的类
     implementation(project(":sdk-native"))
     // hook 必须打包进 APK：框架要从 APK 里加载它
     implementation(project(":hook"))

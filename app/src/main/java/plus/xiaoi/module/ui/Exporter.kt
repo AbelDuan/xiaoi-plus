@@ -69,7 +69,7 @@ object Exporter {
         )
         sb.line("- 架构：${Build.SUPPORTED_ABIS.joinToString(", ")}")
         sb.line("- 小爱：${targetVersion(context)}")
-        sb.line("- Rust 内核：${XiaoiCore.version().ifEmpty { "未加载（${XiaoiCore.loadError()}）" }}")
+        sb.line("- 内核：${XiaoiCore.version().ifEmpty { "未加载（${XiaoiCore.loadError()}）" }}")
         sb.line("- 已适配的小爱版本：${XiaoiCore.safeSupportedList().ifEmpty { "（读不到）" }}")
         sb.line("- MCP 协议：${Contract.MCP_PROTOCOL}")
         sb.line()

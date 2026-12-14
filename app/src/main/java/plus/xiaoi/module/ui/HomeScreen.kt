@@ -12,21 +12,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,8 +49,9 @@ import plus.xiaoi.module.core.config.ModelPreferences
  * </ol>
  *
  * 刻意不再显示的东西（都还能在别处查到，或本来就没人看）：
- * 工具清单、只读/完整档工具数、提示词遥测、Rust 内核版本（移到「关于」）。
+ * 工具清单、只读/完整档工具数、提示词遥测、内核版本（移到「关于」）。
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     prefs: SharedPreferences?,
@@ -64,53 +64,66 @@ fun HomeScreen(
     var snapshot by remember { mutableStateOf<BridgeRepo.Snapshot?>(null) }
     var usage by remember { mutableStateOf<Map<*, *>?>(null) }
 
-    LaunchedEffect(token, reloadKey) {
+    // 下拉刷新：只重读桥上的数据，不改任何配置（这里是只读页）。
+    var refreshing by remember { mutableStateOf(false) }
+    var refreshTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(token, reloadKey, refreshTick) {
         snapshot = BridgeRepo.snapshot(token)
         usage = BridgeRepo.usage(token, false)
+        refreshing = false
     }
 
     // 配置服务没连上时也要能进页面：只说明原因，不拿整屏挡住。
-    if (prefs == null) {
-        Column(
-            modifier = modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+    val body: @Composable () -> Unit = if (prefs == null) {
+        {
             ServiceWaitCard()
             Spacer(Modifier.size(8.dp))
             GithubSection()
             Spacer(Modifier.size(8.dp))
             ContributorsSection()
         }
-        return
+    } else {
+        {
+            when (val s = snapshot) {
+                null -> LoadingCard()
+                else -> if (!s.reachable) {
+                    EmptyState(
+                        icon = XiaoiIcons.LinkOff,
+                        title = "能力桥不可达",
+                        body = s.error.ifEmpty { "桥没开、令牌不对，或小爱进程还没启动。" },
+                        action = { Button(onClick = onOpenEnhance) { Text("去增强页检查") } },
+                    )
+                } else {
+                    SystemSection(s, usage, token, onOpenEnhance, onMessage)
+                }
+            }
+            Spacer(Modifier.size(8.dp))
+            GithubSection()
+            Spacer(Modifier.size(8.dp))
+            ContributorsSection()
+        }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    // 下拉刷新用官方的 PullToRefreshBox：指示器是 Material 3 的容器式加载圈，
+    // 不是自己画的箭头/文字——规范只允许官方组件，动效也随组件走。
+    // 下拉只是重读桥上的数据（只读页），不会写配置。
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = {
+            refreshing = true
+            refreshTick++
+        },
+        modifier = modifier.fillMaxSize(),
     ) {
-        when (val s = snapshot) {
-            null -> LoadingCard()
-            else -> if (!s.reachable) {
-                EmptyState(
-                    icon = Icons.Filled.Warning,
-                    title = "能力桥不可达",
-                    body = s.error.ifEmpty { "桥没开、令牌不对，或小爱进程还没启动。" },
-                    action = { Button(onClick = onOpenEnhance) { Text("去增强页检查") } },
-                )
-            } else {
-                SystemSection(s, usage, token, onOpenEnhance, onMessage)
-            }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            body()
         }
-        Spacer(Modifier.size(8.dp))
-        GithubSection()
-        Spacer(Modifier.size(8.dp))
-        ContributorsSection()
     }
 }
 
@@ -141,16 +154,19 @@ private fun SystemSection(
         body = when {
             !s.hooksOn -> "配置未启用、版本不适配，或内核不可用。到「增强」开启或补齐参数"
             enabled -> "小爱的请求正走第三方端点；关掉开关立刻回到官方模型，不用重启小爱"
-            else -> "第三方配置已保存、hook 也装着；打开开关立刻切回第三方模型，不用重启小爱"
+            else -> "第三方配置已保存、hook 也装着；打开开关后需要重启小爱，才会切回第三方模型"
         },
     )
 
     val model = (cfg?.get("model") as? String).orEmpty()
     val endpoint = (cfg?.get("endpointHost") as? String).orEmpty()
 
+    // 开关和上面的信息行进同一组：它是「同一页里的一个可切换项」，
+    // 不该像以前那样裸着浮在卡片外面（那是另一种组件，视觉上对不上）。
+    val rowCount = if (model.isNotEmpty()) 4 else 3
     RowGroup {
         InfoCard(
-            0, 3,
+            0, rowCount,
             "当前模型",
             when {
                 !enabled && model.isNotEmpty() -> "$model（已切回官方）"
@@ -158,36 +174,43 @@ private fun SystemSection(
                 else -> "（未配置）"
             },
         )
-        InfoCard(1, 3, "端点", endpoint.ifEmpty { "（未配置）" })
+        InfoCard(1, rowCount, "端点", endpoint.ifEmpty { "（未配置）" })
         InfoCard(
-            2, 3,
+            2, rowCount,
             "能力桥",
             if (s.prefsWritable) "端口 ${s.port} · 可写" else "端口 ${s.port} · 不可写",
         )
-    }
-
-    // 一键切换：改的是配置里的 enabled，每条请求现读，所以立刻生效；hook 始终装着，
-    // 关掉时 safeOverride 返回 null → 走官方模型。这也是「不用重启小爱」的实现方式。
-    if (model.isNotEmpty()) {
-        SwitchRow(
-            headline = "使用第三方模型",
-            supporting = "关闭后立刻回到小爱官方模型，已填配置保留",
-            checked = enabled,
-            enabled = !switching,
-            onCheckedChange = { on ->
-                switching = true
-                scope.launch {
-                    val err = BridgeRepo.setEnabled(token, on)
-                    switching = false
-                    if (err == null) {
-                        enabled = on
-                        onMessage(if (on) "已切回第三方模型，立即生效" else "已切回官方模型，立即生效")
-                    } else {
-                        onMessage("切换失败：$err")
+        // 一键切换：改的是配置里的 enabled，每条请求现读；hook 始终装着，
+        // 关掉时 safeOverride 返回 null → 走官方模型。
+        // 实测只有「关」方向同进程内立即生效，「开」方向要重启小爱（见 docs/v1.0.md §4.3），
+        // 所以这里按实测写文案，不承诺做不到的事。
+        if (model.isNotEmpty()) {
+            ToggleCard(
+                index = 3,
+                count = rowCount,
+                icon = XiaoiIcons.Psychology,
+                title = "使用第三方模型",
+                subtitle = "关闭立刻回到官方模型；再打开需重启小爱生效",
+                checked = enabled,
+                enabled = !switching,
+                onCheckedChange = { on ->
+                    switching = true
+                    scope.launch {
+                        val err = BridgeRepo.setEnabled(token, on)
+                        switching = false
+                        if (err == null) {
+                            enabled = on
+                            onMessage(
+                                if (on) "已切回第三方模型，重启小爱后生效"
+                                else "已切回官方模型，立即生效",
+                            )
+                        } else {
+                            onMessage("切换失败：$err")
+                        }
                     }
-                }
-            },
-        )
+                },
+            )
+        }
     }
 
     // 调用量：三方 / 官方分开。
@@ -265,13 +288,13 @@ private fun GithubSection() {
     RowGroup {
         EntryCard(
             0, 2,
-            Icons.Filled.Info,
+            XiaoiIcons.Link,
             "项目主页",
             "github.com/xuanyuanluoxue/xiaoi-plus",
         ) { Links.openRepo(context) }
         EntryCard(
             1, 2,
-            Icons.Filled.Warning,
+            XiaoiIcons.BugReport,
             "问题反馈",
             "新建 Issue，把日志和复现步骤附上",
         ) { Links.openNewIssue(context) }
@@ -339,7 +362,7 @@ private fun StatusBanner(ok: Boolean, title: String, body: String) {
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Icon(
-                if (ok) Icons.Filled.Check else Icons.Filled.Warning,
+                if (ok) XiaoiIcons.CheckCircle else XiaoiIcons.Error,
                 contentDescription = null,
                 tint = if (ok) content else MaterialTheme.colorScheme.error,
                 modifier = Modifier.size(28.dp),

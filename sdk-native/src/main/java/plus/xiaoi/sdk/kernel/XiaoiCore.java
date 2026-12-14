@@ -12,7 +12,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * Rust 内核的 JNI 入口（SDK 的一部分，随 SDK 一起发版）。
+ * 内核的 JNI 入口（SDK 的一部分，随 SDK 一起发版）。
  *
  * <p>版本映射表与改写决策在 {@code rust/xiaoi-core}（Rust），通过
  * {@code libxiaoi_jni.so} 暴露给这里。Java 侧只做三件事：
@@ -54,7 +54,7 @@ public final class XiaoiCore {
     private static volatile String sError = "未初始化";
 
     /**
-     * 从模块 APK 加载 Rust 内核。幂等，可重复调用。
+     * 从模块 APK 加载 内核。幂等，可重复调用。
      *
      * @param apkPath 模块自己的 APK 路径（{@code ApplicationInfo.sourceDir}）
      * @param workDir 可写目录（宿主进程的 codeCacheDir 即可）
@@ -166,7 +166,7 @@ public final class XiaoiCore {
         }
     }
 
-    /** Rust 内核是否可用。false 时所有方法返回安全默认值。 */
+    /** 内核是否可用。false 时所有方法返回安全默认值。 */
     public static boolean available() {
         return sLoaded;
     }
@@ -183,7 +183,7 @@ public final class XiaoiCore {
     // 早前把 Java 方法写成 `version()` 而 Rust 导出 `nativeVersion`，
     // 结果库能加载但符号找不到，报 "No implementation found"。
 
-    /** Rust 内核版本，用于核对 .so 与 Java 是否配套。 */
+    /** 内核版本，用于核对 .so 与 Java 是否配套。 */
     private static native String nativeVersion();
 
     /** 逗号分隔的已适配版本。 */

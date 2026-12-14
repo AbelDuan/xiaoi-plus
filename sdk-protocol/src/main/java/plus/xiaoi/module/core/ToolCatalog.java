@@ -36,6 +36,8 @@ public final class ToolCatalog {
     /** token 消耗计数（本地 / 上游账本 / 官方差值）。只读档也有。 */
     public static final String USAGE = "xiaoai_usage";
     public static final String MEMORY = "xiaoai_memory";
+    /** 模型连通性测试：发一次最小 chat 请求。不写配置，但会消耗一次极小额度。 */
+    public static final String TEST_MODEL = "xiaoai_test_model";
     public static final String SWITCH_MODEL = "xiaoai_switch_model";
 
     // ------------------------------------------------------------- 记忆操作
@@ -70,9 +72,9 @@ public final class ToolCatalog {
     public static final List<String> READONLY = Collections.unmodifiableList(Arrays.asList(
             STATUS, CONFIG, LOGS, STATS, PROMPT, USAGE));
 
-    /** 完整档在只读档之外额外暴露的工具（写类）。 */
+    /** 完整档在只读档之外额外暴露的工具（写类 + 有副作用但只在本机的）。 */
     public static final List<String> WRITE_EXTRA = Collections.unmodifiableList(Arrays.asList(
-            MEMORY, SWITCH_MODEL));
+            MEMORY, TEST_MODEL, SWITCH_MODEL));
 
     /**
      * 给工具名加命名空间前缀。

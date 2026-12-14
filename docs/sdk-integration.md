@@ -14,7 +14,7 @@
 | `plus.xiaoi:xiaoi-sdk-server` | 想对外提供工具 | MCP 服务端：HTTP 监听、协议分发、工具注册表、写闸门；纯 JVM |
 | `plus.xiaoi:xiaoi-sdk-client` | 想调用别人的工具 | MCP 客户端 + `HostTools` 强类型封装；纯 JVM |
 | `plus.xiaoi:xiaoi-sdk-xiaoi` | 小爱宿主要管配置 | 单文件配置（`ConfigStore`）+ 安装角色协商（`Owner` / `Negotiation`）；纯 JVM |
-| `plus.xiaoi:xiaoi-sdk-native` | 要用版本映射表/改写决策 | Rust 内核的 JNI 入口 `XiaoiCore` + 预编译 `.so`（AAR） |
+| `plus.xiaoi:xiaoi-sdk-native` | 要用版本映射表/改写决策 | 内核的 JNI 入口 `XiaoiCore` + 预编译 `.so`（AAR） |
 
 四个纯 JVM 模块可以跑在桌面 JVM 上（这也是它们能秒级单测的原因）；
 只有 `sdk-native` 是 AAR，因为它要读设备 ABI 并带 `.so`。

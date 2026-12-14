@@ -2,7 +2,6 @@
 package plus.xiaoi.module.ui
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -17,6 +16,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
  */
 enum class Dest(val label: String, val icon: ImageVector) {
     Home("主页", Icons.Filled.Home),
-    Enhance("增强", Icons.Filled.Build),
+    // 扳手（Build）意为「施工/修东西」，与「调参数、接能力」不是一回事；
+    // 用 Material Symbols 的 tune（滑杆）才对应「调整」。
+    Enhance("增强", XiaoiIcons.Tune),
     About("关于", Icons.Filled.Info),
 }

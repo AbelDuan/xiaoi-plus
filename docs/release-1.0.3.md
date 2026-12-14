@@ -6,7 +6,7 @@
 
 ## 内容
 
-**Rust 内核搬进 SDK。** 之前 `NativeCore`（JNI 入口）+ `libxiaoi_jni.so` 长在 `:hook`（GPL 的宿主实现）里，
+**内核搬进 SDK。** 之前 `NativeCore`（JNI 入口）+ `libxiaoi_jni.so` 长在 `:hook`（GPL 的宿主实现）里，
 于是设置页 App 为了读内核版本要 `import plus.xiaoi.module.hook.NativeCore`——壳直接依赖宿主实现，
 「APP 只是壳」这句话在代码上不成立。
 
@@ -20,7 +20,7 @@
 | JNI 符号 | `Java_plus_xiaoi_module_hook_NativeCore_*` → `Java_plus_xiaoi_sdk_kernel_XiaoiCore_*`（15 个） |
 | 包名注意 | 不能叫 `plus.xiaoi.sdk.native`——`native` 是 Java 关键字 |
 | 壳解耦 | `app` 里已无任何 `plus.xiaoi.module.hook.*` 引用；`app` 仍依赖 `:hook`，只为把模块入口打进同一个 APK |
-| 版本 | **对外只有一个「SDK 版本」**（0.4.0）；关于页/设置页都不再单列 Rust 内核版本 |
+| 版本 | **对外只有一个「SDK 版本」**（0.4.0）；关于页/设置页都不再单列 内核版本 |
 
 顺带按计划（0.3.1 起的 deprecation 注记）删掉了 `Contract.RELAY_PORT`。
 

@@ -33,6 +33,8 @@ public final class XiaoiToolSet {
     /** token 消耗与官方消耗计数。只读档也给：这是诊断能力，不是写操作。 */
     public static final String T_USAGE = "xiaoai_usage";
     public static final String T_MEMORY = "xiaoai_memory";
+    /** 模型连通性测试。不是只读（会消耗一次极小额度），所以只在完整档。 */
+    public static final String T_TEST_MODEL = "xiaoai_test_model";
     public static final String T_SWITCH_MODEL = "xiaoai_switch_model";
 
     private XiaoiToolSet() {}
@@ -48,6 +50,7 @@ public final class XiaoiToolSet {
                 new PromptTool(tools),
                 new UsageTool(tools),
                 new MemoryTool(tools),
+                new TestModelTool(tools),
                 new SwitchModelTool(tools));
     }
 
@@ -393,6 +396,75 @@ public final class XiaoiToolSet {
             ctx.gate.audit(action, ok ? "executed" : "failed",
                     file + " / " + section + " / " + bytes + " 字节");
             return data;
+        }
+    }
+
+    // ------------------------------------------------------------- 模型测试
+
+    /**
+     * 发一次最小 chat 请求，回答「这套端点 / 密钥 / 模型名现在真的能对话吗」。
+     *
+     * <p>为什么不是只读档：它会让上游产生一次极小的计费，语义上不是纯读取。
+     * 但它**不改任何配置**，所以不需要两步确认。</p>
+     */
+    private static final class TestModelTool implements McpTool {
+        private final XiaoiTools t;
+
+        TestModelTool(XiaoiTools t) {
+            this.t = t;
+        }
+
+        @Override
+        public String name() {
+            return T_TEST_MODEL;
+        }
+
+        @Override
+        public String description() {
+            return "模型连通性测试：按给定（或当前保存的）端点 / 密钥 / 模型名真发一次最小 chat 请求，"
+                    + "返回 ok、HTTP 状态、耗时、回复片段与失败原因。"
+                    + "不写配置、不改开关；会消耗一次极小额度（max_tokens=8）。"
+                    + "端点与密钥只在请求头里用，返回值只给 host 与长度。";
+        }
+
+        @Override
+        public boolean readonly() {
+            return false;
+        }
+
+        @Override
+        public Map<String, Object> inputSchema() {
+            Map<String, Object> s = Schemas.empty();
+            Map<String, Object> props = Json.obj();
+            props.put("endpoint", Schemas.strProp("要测的端点（https，OpenAI 兼容）；不填用当前保存的"));
+            props.put("apiKey", Schemas.strProp("要测的密钥；不填用当前保存的"));
+            props.put("model", Schemas.strProp("要测的模型名；不填用当前保存的"));
+            s.put("properties", props);
+            return s;
+        }
+
+        @Override
+        public Map<String, Object> call(Context ctx, Map<String, Object> args) {
+            String endpoint = Json.optString(args, "endpoint", "");
+            String apiKey = Json.optString(args, "apiKey", "");
+            String model = Json.optString(args, "model", "");
+            if (endpoint.length() == 0 || apiKey.length() == 0 || model.length() == 0) {
+                // 缺哪项补哪项。注意明文（端点 / 密钥）在 `editable` 子段里，
+                // 顶层只有 endpointHost 与 apiKeyChars——直接读顶层会永远「端点未配置」（真机踩过）。
+                Map<String, Object> cur = t.config(true);
+                Object editable = cur == null ? null : cur.get("editable");
+                Map<?, ?> src = editable instanceof Map ? (Map<?, ?>) editable : cur;
+                if (endpoint.length() == 0) endpoint = text(src, "baseUrl");
+                if (apiKey.length() == 0) apiKey = text(src, "apiKey");
+                if (model.length() == 0) model = text(src, "model");
+            }
+            return t.testModel(endpoint, apiKey, model);
+        }
+
+        private static String text(Map<?, ?> m, String key) {
+            if (m == null) return "";
+            Object v = m.get(key);
+            return v == null ? "" : String.valueOf(v);
         }
     }
 

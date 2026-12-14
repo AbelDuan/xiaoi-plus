@@ -4,7 +4,7 @@
 > 产品名是 **小爱plus**；仓库目录沿用 `xiaoi-sdk`（历史原因），
 > `sdk-protocol` / `sdk-client` 只是其中两个模块，不是产品名。
 
-**当前发布：APK 1.0.5（versionCode 11）· SDK 0.6.0 · Rust 内核 0.2.0**
+**当前发布：APK 1.0.5（versionCode 11）· SDK 0.6.0 · 内核 0.2.0**
 1.0.6 的改动已在 `feat/sdk-xiaoi` 上完成开发与真机验证，**尚未发布**；
 本轮验证的具体证据与限制见 [docs/v1.0.md](docs/v1.0.md)。
 
@@ -102,7 +102,7 @@ sdk-protocol   Java 8   协议契约 / TargetConfig / ModelPreferences / Json（
 sdk-client     Java 8   MCP 客户端 + HostTools（Apache-2.0，只依赖 sdk-protocol，零第三方依赖）
 sdk-xiaoi      Java 8   小爱宿主适配：XiaoiConfig / ConfigStore / Owner / Negotiation / UsageLedger / UsageProbe
 sdk-server     Java 8   MCP 服务端：HTTP + JSON-RPC 分发 + 工具注册表 + 写闸门
-sdk-native     AAR       Rust 内核的 JNI 入口 XiaoiCore + 预编译 .so（3 个 ABI）
+sdk-native     AAR       内核的 JNI 入口 XiaoiCore + 预编译 .so（3 个 ABI）
 rust/xiaoi-core          版本映射表 + 改写决策 + 提示词合并（纯逻辑，cargo test）
 rust/xiaoi-jni           JNI 桥 → libxiaoi_jni.so
 hook           Java 17  libxposed 实现 + 能力桥（8771）+ 用量采集
@@ -152,6 +152,7 @@ Profile::new("8.2.90.11316", "模型重定向 / 视觉开关 / 请求头标识 /
 | `xiaoai_prompt` | 只读 | 提示词模式 / 正文 / 占位符 / 出口数 / 注入命中次数 |
 | `xiaoai_usage` | 只读 | `local`（第三方，实采）/ `official`（另一路，实采）/ `upstream`（中转站账本）/ `officialDeltaEstimate`（估算） |
 | `xiaoai_memory` | 完整 | 按 `##` 小节读写 `MEMORY.md` / `outline.md`（两步确认） |
+| `xiaoai_test_model` | 完整 | 真发一次最小 chat 请求，回答「这套端点/密钥/模型现在能不能对话」；不写配置，会消耗一次极小额度 |
 | `xiaoai_switch_model` | 完整 | 写配置并热更新；预览里的 API Key 只给长度 |
 
 档位由 `?profile=` 决定，默认只读。写操作两步确认（令牌带参数指纹、一次性、60 秒）。
@@ -167,7 +168,7 @@ Profile::new("8.2.90.11316", "模型重定向 / 视觉开关 / 请求头标识 /
 |---|---|---|
 | 主页 | 系统信息与核心状态（生效状态 / 当前模型 / 端点 / 能力桥 / 开关 / 调用量）、GitHub 帮助与反馈、贡献人员 | 只有「使用第三方模型」开关 |
 | 增强 | 第三方大模型 / 记忆 / MCP / 用量；Skill 与更多 Agent 能力「规划中」 | 有（写前确认） |
-| 关于 | APK / SDK / Rust 内核 / 桥端口 / MCP 协议、已适配版本、导出、作者与许可 | 无 |
+| 关于 | APK / SDK / 内核 / 桥端口 / MCP 协议、已适配版本、导出、作者与许可 | 无 |
 
 二级页：第三方大模型、记忆、MCP、日志、用量、设置（右上角 ⚙）。
 界面与外部客户端走**同一套 HTTP 接口**，所以「界面正常」本身就是桥可用的一条证据；
@@ -237,7 +238,7 @@ Rust 不在默认 PATH：用 `$env:USERPROFILE\.cargo\bin\cargo.exe`。装法见
 | [docs/sdk.md](docs/sdk.md) | SDK 使用手册：坐标、API、错误码 |
 | [docs/sdk-xiaoi.md](docs/sdk-xiaoi.md) | 小爱能力 SDK 设计（配置、协商、Rust/Java 分工） |
 | [docs/sdk-integration.md](docs/sdk-integration.md) | 集成指南：拿哪些坐标、怎么起服务端、写操作两步确认 |
-| [docs/rust-integration.md](docs/rust-integration.md) | Rust 内核集成与 JNI 踩坑 |
+| [docs/rust-integration.md](docs/rust-integration.md) | 内核集成与 JNI 踩坑 |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | 路线图与已知风险 |
 | [docs/release-1.0.x.md](docs/release-1.0.5.md) | 各版本发布说明（历史） |
 | [docs/v0.x-verification.md](docs/v0.1-verification.md) | 早期真机验收记录（历史） |
@@ -246,7 +247,7 @@ Rust 不在默认 PATH：用 `$env:USERPROFILE\.cargo\bin\cargo.exe`。装法见
 
 ## 版本策略
 
-- **对外版本只有 `sdkVersion`**（`SdkInfo.VERSION`，当前 0.6.0）：协议层 + Rust 内核 +
-  宿主适配层一起发版。界面「关于」页把 APK / SDK / Rust 内核分行显示，但只有 SDK 是引擎版本。
+- **对外版本只有 `sdkVersion`**（`SdkInfo.VERSION`，当前 0.6.0）：协议层 + 内核 +
+  宿主适配层一起发版。界面「关于」页把 APK / SDK / 内核分行显示，但只有 SDK 是引擎版本。
 - **APK 是壳**：`versionName` / `versionCode` 在 `app/build.gradle.kts`，与 SDK 独立演进。
 - 版本号只改 `gradle.properties` 的 `sdkVersion`（SDK）与 `app/build.gradle.kts`（APK）。
