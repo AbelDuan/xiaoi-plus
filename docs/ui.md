@@ -1,60 +1,119 @@
-# 小爱plus 界面
+# 界面
 
-> 2026-12-12 · **UI 与动效一律遵循 `.opencode/skills/md3e/`（Material 3 Expressive）**。
-> 本文只写「有哪些页面、数据从哪来」；规范细节（组件白名单、尺寸、动效、检查表）全在 skill 里。
+> 2026-12-14 · **UI 与动效一律遵循 `.opencode/skills/md3e/`（Material 3 Expressive）**。
+> 本文只写「有哪些页面、数据从哪来、哪些地方还没对齐」；组件白名单、尺寸、动效、检查表都在 skill 里。
 
 ## 页面结构
 
 ```
 一级（底栏三项，可左右滑动）
-├─ 主页   三板块：① 系统信息与核心状态（生效状态 / 当前模型 / 端点 / 能力桥 / 使用第三方模型开关 / 调用量）
-│         ② 帮助与反馈（项目主页 / 问题反馈 → GitHub）③ 贡献人员（作者 + 参与贡献 → 仓库首页）
-├─ 增强   第三方大模型 · 记忆 · MCP（能力桥）· 用量；「规划中」三项只读
-└─ 关于   版本（APK / SDK / Rust 内核 / 端口 / MCP 协议，全部读自各自来源，不写死）、适配列表、导出数据、作者与许可
+├─ 主页  三板块
+│   ① 系统信息与核心状态：生效横幅 / 当前模型 / 端点 / 能力桥 / 「使用第三方模型」开关 / 调用量
+│   ② 帮助与反馈：项目主页（仓库）/ 问题反馈（新建 Issue）
+│   ③ 贡献人员：作者卡片（头像 + 名字 + 角色 + GitHub 用户名）+ 「参与贡献」
+├─ 增强  第三方大模型 · 记忆 · MCP（能力桥）· 用量；「规划中」三项只读
+│        规划中：Skill、更多 Agent 能力、设备动作
+└─ 关于  APK 版本 / SDK 版本 / Rust 内核 / 能力桥端口 / MCP 协议（五行）
+         + 已适配的小爱版本 + 导出数据 + 作者与许可
 
 二级（顶栏返回箭头，无底栏）
-├─ 第三方大模型（端点/密钥/模型名/标识/提示词/危险操作）
-├─ 记忆（小节浏览 + 追加/整段替换）
+├─ 第三方大模型（端点 / 密钥 / 模型名 / 标识 / 提示词 / 危险操作）
+├─ 记忆（小节浏览 + 追加 / 整段替换）
 ├─ MCP（令牌、端口、工具、连接示例）
 ├─ 日志（自动刷新、清空、运行记录）
-└─ 用量（本地 token 计数 / 中转站账本 / 官方估算；三份数分开显示）
+├─ 用量（本地 token / 中转站账本 / 官方估算，三份数分开）
+└─ 设置（root 检测、重启小爱）
 
-右上角（所有页面恒定）：⚙ 设置（root 检测 / 重启小爱） · ↻ 重启超级小爱（需 root，先确认）
+右上角（一级页恒定）：⚙ 设置 · ↻ 刷新
 ```
 
-> 主页已去掉：只读/完整档工具数字卡、工具清单、提示词遥测、Rust 内核行（内核版本只在关于页）。
-> 关于页保留 Rust 内核版本作为「扩展信息」。调用量：第三方 = `local`（UsageHook 实采），
-> 官方 = `official`（同一挂点按开关分桶；没有真数时回落 `officialDeltaEstimate` 估算）。
-> 贡献卡片头像来自 GitHub（`Links.GITHUB_AVATAR`），缓存在 `cacheDir/avatars/`，离线用缓存、失败回落首字母圆标。
+一级页的路由只有三个，见 `Dest.kt`；二级页见 `Detail.kt`。
 
-## 规范要点（细节见 skill）
+## 主页为什么是这三块
 
-- **只用官方组件**：`Scaffold` / `MediumFlexibleTopAppBar`（一级，可折叠）/ `TopAppBar`（二级，固定不折叠）/
-  `ShortNavigationBar` / `HorizontalPager` / `Card` / `SegmentedListItem` / `ListItem` / `OutlinedTextField` /
-  `Button` / `AlertDialog` / `SnackbarHost` / `LoadingIndicator`。
-- **只用语义 token**：`colorScheme.*` / `typography.*` / `shapes.*`；不写 hex、不写 `fontSize`、不手写圆角。
-- **动效走 MotionScheme**：一级 ↔ 二级用 shared axis X + `fastSpatialSpec`（约 150–250ms），
-  不做整屏缩放；返回手势用 `PredictiveBackHandler`（与转场同一条轴）。
-- 官方没有组件的呈现（横幅 / 空态 / 数字卡 / 状态文字 / 键值行）只允许由官方原语组合成
-  **pattern**，全项目只有 5 个，不许再加。
+主页只回答「现在是什么状态」，除了一个热切换开关不带任何写操作，所以可以随便点开。
+
+- **系统信息**：生效横幅（已生效 / 已切回官方 / 未配置）、当前模型、端点、能力桥、开关、调用量
+- **帮助与反馈**：两个外链，都用系统浏览器打开（不做内置 WebView，不为此加权限）
+- **贡献人员**：头像 + 名字 + 角色，整行可点；下面是「参与贡献」→ 仓库首页
+
+## 调用量怎么显示
+
+两张卡：**第三方模型**（`local` 桶）与**官方模型**（`official` 桶）。
+没有数据时显示「暂无记录」，不显示 0、不显示估算值冒充实测。
+
+数字格式走 `Numbers`（`app/…/ui/Numbers.kt`）：
+
+| 量级 | 显示 |
+|---|---|
+| < 1000 | 原样，如 `864` |
+| ≥ 1 000 | `1.2K` |
+| ≥ 1 000 000 | `12.3M` |
+| ≥ 1 000 000 000 | `1.5B` |
+
+一位小数，整数不补 `.0`；金额单独用 `%.4f 元`（中转站单价常在 0.001 量级）。
+
+> 口径提示：`official` 桶当前记到的是小爱**路由/快速层**的调用
+> （本机为 `qwen35_9B_fast-miclaw-pd`），不是「官方对话主模型」。文案与分桶语义待修正，
+> 见 `docs/v1.0.md`。
+
+## 贡献卡片头像
+
+- 来源：GitHub 头像（`Links.GITHUB_AVATAR` = `https://github.com/<user>.png?size=120`）
+- 缓存：`cacheDir/avatars/<key>.png`，先读盘再联网；下载上限 1MB，先写 `.tmp` 再改名；
+  失败返回 `null`，界面回落「首字母圆标」，不会空白
+- 不引第三方图片库（Coil/Glide 会让 APK 涨几百 KB，而这个项目一直零图片库）
+- 清理策略：交给系统清 `cacheDir`，没有主动清理
+
+**已知缺陷**：`AvatarCache.safeName` 把非 `[A-Za-z0-9._-]` 的字符逐个换成 `_`，
+中文贡献者名会退化成 `____.png`（真机实测），两个 4 字中文名会互相覆盖头像。待改成哈希前缀。
 
 ## 数据从哪来
 
 设置页跑在模块自己的进程，读不到小爱进程里的 hook 状态、日志环、注入计数。
-只读数据全部走**能力桥 HTTP（8771）**——和外部客户端同一套，三处（界面 / curl / 小爱 catalog）
-应该永远一致。写配置经**能力桥（8771）**落到小爱侧的 `config.json`（hook 与小爱同 uid，
-直接写文件）；设置页进程没起来也不影响写配置。
+只读数据全部走**能力桥 HTTP（8771）**——和外部客户端同一套，界面 / curl / 小爱 catalog 三处永远一致。
 
-例外只有两个键：`bridge` / `token`（通道自身的开关与凭据）存在 App 自己的 prefs 里，
+```
+Compose 页 → BridgeRepo → sdk-client（McpClient）→ 127.0.0.1:8771 → 小爱进程内的 Bridge
+```
+
+写配置同样经桥落到小爱侧 `config.json`（hook 与小爱同 uid，直接写文件），
+设置页进程没起来也不影响写。
+
+例外只有两个键：`bridge` / `token`（通道自身的开关与凭据）存在 App 自己的 prefs，
 从桥里改它们会被拒绝——否则第一次关掉桥就再没人能打开。
 
 **版本只有一个**：`SDK 版本` 直接读 `SdkInfo.VERSION`（与 `gradle.properties` 由测试保证一致）；
-Rust 内核版本作为扩展信息只在「关于」页显示（主页不再显示）。
+Rust 内核版本只在「关于」页作为扩展信息显示。
+
+## 失败态
+
+| 情况 | 界面 |
+|---|---|
+| 桥没开 / 没令牌 | 「需要先打开「MCP（能力桥）」」+ 跳转 |
+| 桥不可达 | 「能力桥不可达」+ 原因，不显示上一次的假数据 |
+| 用量为空 | 「暂无记录」 |
+| 头像下载失败 | 首字母圆标（不占位、不闪烁） |
+
+## 规范要点（细节见 skill）
+
+- **只用官方组件**：`Scaffold` / `MediumFlexibleTopAppBar`（一级，可折叠）/ `TopAppBar`（二级，固定）/
+  `ShortNavigationBar` / `HorizontalPager` / `Card` / `SegmentedListItem` / `ListItem` /
+  `OutlinedTextField` / `Button` / `AlertDialog` / `SnackbarHost` / `LoadingIndicator`
+- **只用语义 token**：`colorScheme.*` / `typography.*` / `shapes.*`；不写 hex、不写 `fontSize`、不手写圆角
+- **动效走 MotionScheme**：一级 ↔ 二级用 shared axis X + `fastSpatialSpec`（约 150–250ms），
+  不做整屏缩放；返回手势用 `PredictiveBackHandler`
+- 官方没有组件的呈现（横幅 / 空态 / 数字卡 / 状态文字 / 键值行）只允许由官方原语组合成
+  **pattern**，全项目只有 5 个，不许再加
 
 ## 已知待收口
 
 | 位置 | 现状 | 计划 |
 |---|---|---|
+| 主页开关文案 | 「打开开关立刻切回第三方模型」——实测只有「关」方向立即生效 | 先定位原因，再改文案（见 v1.0 §4.3） |
+| 调用量「官方模型」卡 | 实际记的是路由层用量 | 改名或改分桶 |
+| 贡献卡片头像缓存名 | 中文名退化成 `____` | 换哈希前缀 |
+| 设置页 Root 检测 | KernelSU 设备显示「未授权 / 没有可用的 su」 | 按管理器分别探测 |
 | 令牌两个动作 | `AssistChip` | 换官方 XS `Button` |
 | API Key / 令牌 | `OutlinedTextField` + 密码变换 | `OutlinedSecureTextField` |
 | 行容器色 | `surfaceContainer`（官方是 `surface`） | 有意覆盖：同色会让 2dp 缝隙看不见 |

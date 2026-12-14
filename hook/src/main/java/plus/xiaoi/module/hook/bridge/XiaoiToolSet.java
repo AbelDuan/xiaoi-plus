@@ -505,7 +505,9 @@ public final class XiaoiToolSet {
             }
 
             String action = "config.write";
+            // 令牌绑定用真值；展示与审计用脱敏值——凭据不进日志、不回给模型
             String payload = fingerprint(plan.ops);
+            String shown = masked(plan.ops);
             long now = System.currentTimeMillis();
 
             String given = Json.optString(args, "confirmToken", "");
@@ -516,7 +518,7 @@ public final class XiaoiToolSet {
                     keys.add(op.key);
                 }
                 preview.put("keys", keys);
-                preview.put("payload", payload);
+                preview.put("payload", shown);
                 preview.put("note", "端点 / API Key / 开关只有本机完整档能改；"
                         + "能力桥开关与令牌存在 App 侧，桥里改不了");
                 return ctx.confirm(ctx.gate.issue(action, payload, now), preview);
@@ -528,8 +530,29 @@ public final class XiaoiToolSet {
 
             Map<String, Object> data = t.configWrite(plan.ops);
             boolean ok = !Boolean.FALSE.equals(data.get("ok"));
-            ctx.gate.audit(action, ok ? "executed" : "failed", payload);
+            ctx.gate.audit(action, ok ? "executed" : "failed", shown);
             return data;
+        }
+
+        /**
+         * 脱敏后的键值串：API Key 只留长度。
+         *
+         * <p>预览与审计都走这个——凭据会被模型看到，也会落进日志环。
+         * （真机实测过：直接把 {@code fingerprint} 回给调用方，API Key 会明文出现在预览里。）</p>
+         */
+        private static String masked(List<ConfigWrite.Op> ops) {
+            StringBuilder sb = new StringBuilder();
+            for (ConfigWrite.Op op : ops) {
+                if (sb.length() > 0) sb.append(';');
+                if (ConfigWrite.K_API_KEY.equals(op.key) && !op.isBool()) {
+                    sb.append(op.key).append("=已设置(")
+                            .append(op.stringValue == null ? 0 : op.stringValue.length())
+                            .append(" 字符)");
+                } else {
+                    sb.append(op.fingerprint());
+                }
+            }
+            return sb.toString();
         }
 
         /** 参数指纹：确认令牌绑定的一组键值，参数一变就作废。 */

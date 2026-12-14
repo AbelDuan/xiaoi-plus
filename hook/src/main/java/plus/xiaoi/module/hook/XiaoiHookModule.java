@@ -266,8 +266,6 @@ public final class XiaoiHookModule extends XposedModule {
 
             log(Log.INFO, "目标版本 " + version + "，开始安装"
                     + (force && !XiaoiCore.safeIsSupported(version) ? "（手动模式）" : ""));
-            LlmProbe.maybeRun(version, param.getClassLoader(),
-                    msg -> log(Log.INFO, msg));
             HookInstaller.install(this, param.getClassLoader(), version, config);
         } catch (Throwable t) {
             // 任何异常都不能抛回小爱

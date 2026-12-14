@@ -1,6 +1,6 @@
 # 集成指南：把 SDK 用在自己的模块里
 
-> 2026-12-13 · 对应 SDK `0.5.0` · 所有示例都真跑过（`examples/sdk-demo`）
+> 2026-12-14 · 对应 SDK `0.6.0` · 所有示例都真跑过（`examples/sdk-demo`）
 
 目标场景：你有一个 Xposed 模块（或者任何跑在应用进程里的代码），想把「一个可被 MCP
 客户端调用的工具服务端」和「一份单文件配置」用起来，又不想再实现一遍 HTTP、JSON-RPC、
@@ -21,9 +21,9 @@
 
 ```kotlin
 dependencies {
-    implementation("plus.xiaoi:xiaoi-sdk-server:0.5.0")
+    implementation("plus.xiaoi:xiaoi-sdk-server:0.6.0")
     // 只调用别人、不提供服务时，换成（或加上）
-    implementation("plus.xiaoi:xiaoi-sdk-client:0.5.0")
+    implementation("plus.xiaoi:xiaoi-sdk-client:0.6.0")
 }
 ```
 

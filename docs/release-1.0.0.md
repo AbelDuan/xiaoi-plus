@@ -1,5 +1,7 @@
 # 小爱plus 1.0.0
 
+> **历史版本说明**：只记录该版本当时的内容，不代表当前实现。当前状态见 [v1.0.md](v1.0.md)。
+
 > 2026-12-11 · versionCode 6 · `plus.xiaoi.module`
 > 产物：`artifacts/xiaoi-plus-1.0.0.apk`（9.45 MB）
 

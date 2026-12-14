@@ -1,17 +1,18 @@
 # SDK 使用手册
 
-> 2026-12-13 · 对应 `0.5.0`（0.3.0 起有 `HostTools` / 工具档位 / `toolPayload()` / `ToolCatalog`；
-> 0.4.0 起配置落到小爱侧单文件 `config.json`；0.4.0 起 `sdk-native`、0.5.0 起 `sdk-server` 各自单独发布）
+> 2026-12-14 · 对应 `0.6.0`（0.3.0 起有 `HostTools` / 工具档位 / `toolPayload()` / `ToolCatalog`；
+> 0.4.0 起配置落到小爱侧单文件 `config.json`；0.5.0 起 `sdk-server` 单独发布；
+> 0.6.0 新增 `UsageRecord` / `UsageLedger` / `UsageProbe` 与 `HostTools.usage()`）
 
 五个可发布模块，都走 **Apache-2.0**；除 `sdk-native` 是 AAR（里面装 .so）外都是纯 JVM：
 
 | 坐标 | 内容 | 体积 |
 |---|---|---|
-| `plus.xiaoi:xiaoi-sdk-protocol:0.5.0` | 契约常量、`ToolCatalog`（工具名/参数/档位）、配置端口、JSON、错误目录、`SdkInfo` | ~17 KB |
-| `plus.xiaoi:xiaoi-sdk-client:0.5.0` | MCP JSON-RPC 客户端 + `HostTools`（7 个工具的强类型封装） | ~18 KB |
-| `plus.xiaoi:xiaoi-sdk-server:0.5.0` | MCP 服务端：HTTP 监听、JSON-RPC 分发、工具注册表、写操作确认闸门 | ~30 KB |
-| `plus.xiaoi:xiaoi-sdk-xiaoi:0.5.0` | 小爱宿主适配层：单文件配置（`XiaoiConfig` / `ConfigStore`）+ 安装角色协商（`Owner` / `Negotiation`），纯 JVM | ~10 KB |
-| `plus.xiaoi:xiaoi-sdk-native:0.5.0` | Rust 内核的 JNI 入口 `plus.xiaoi.sdk.kernel.XiaoiCore` + 预编译 `libxiaoi_jni.so`（3 个 ABI） | ~0.4 MB |
+| `plus.xiaoi:xiaoi-sdk-protocol:0.6.0` | 契约常量、`ToolCatalog`（工具名/参数/档位）、配置端口、JSON、错误目录、`SdkInfo`、`UsageRecord` | ~17 KB |
+| `plus.xiaoi:xiaoi-sdk-client:0.6.0` | MCP JSON-RPC 客户端 + `HostTools`（8 个工具的强类型封装） | ~18 KB |
+| `plus.xiaoi:xiaoi-sdk-server:0.6.0` | MCP 服务端：HTTP 监听、JSON-RPC 分发、工具注册表、写操作确认闸门 | ~30 KB |
+| `plus.xiaoi:xiaoi-sdk-xiaoi:0.6.0` | 小爱宿主适配层：单文件配置（`XiaoiConfig` / `ConfigStore`）+ 安装角色协商（`Owner` / `Negotiation`）+ 用量账本（`UsageLedger` / `UsageProbe`），纯 JVM | ~12 KB |
+| `plus.xiaoi:xiaoi-sdk-native:0.6.0` | Rust 内核的 JNI 入口 `plus.xiaoi.sdk.kernel.XiaoiCore` + 预编译 `libxiaoi_jni.so`（3 个 ABI） | ~0.4 MB |
 
 `xiaoi-sdk-client` 传递依赖 `xiaoi-sdk-protocol`，所以只用客户端时引一个就够。
 `sdk-xiaoi` 是「宿主怎么存配置、多个模块谁做主」那一层，自己写宿主时可以照抄或直接用。
@@ -34,7 +35,7 @@ repositories {
 }
 
 dependencies {
-    implementation("plus.xiaoi:xiaoi-sdk-client:0.4.0")
+    implementation("plus.xiaoi:xiaoi-sdk-client:0.6.0")
 }
 ```
 
@@ -97,7 +98,7 @@ McpClient.Result call = b.mcp().toolsCall("xiaoai_status", "{}");
 界面与导出都读它，**不要在调用方写死版本号**；`SdkInfo.VERSION` 与 `gradle.properties` 的
 `sdkVersion` 不一致时，`ContractTest` 会直接失败。
 
-### `HostTools`（7 个工具，0.3.0 新增）
+### `HostTools`（8 个工具，0.3.0 新增，0.6.0 补 `usage()`）
 
 ```java
 HostTools t = HostTools.loopback(token);          // 或 HostTools.of(host, port, token)
@@ -110,7 +111,8 @@ t.memoryOverview("MEMORY");                       // 小节列表 + 每节预览
 t.memorySection("MEMORY", "基本信息", 200);        // 单节全文
 t.memoryAppend("MEMORY", "基本信息", "- 一行");     // 内部两步确认（full 档）
 t.memoryReplace("MEMORY", "基本信息", "- 整段");
-t.switchModel("deepseek-chat");                   // 走 App 侧 relay，立即生效
+t.usage(false, 5);                                // 用量：local / official / upstream
+t.switchModel("deepseek-chat");                   // 直接写 config.json 并热更新（relay 已删除）
 ```
 
 - 名字、参数、档位都在 `ToolCatalog`（`sdk-protocol`）里，不要在调用方手写字符串。
