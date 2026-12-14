@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import plus.xiaoi.module.Json;
 import plus.xiaoi.module.core.ToolCatalog;
 import plus.xiaoi.sdk.BridgeClient;
+import plus.xiaoi.sdk.xiaoi.UsageProbe;
 import plus.xiaoi.sdk.HostTools;
 import plus.xiaoi.sdk.HttpTransport;
 import plus.xiaoi.sdk.McpClient;
@@ -149,6 +150,20 @@ public final class SdkClientTest {
             }
         });
 
+        // /v1/usage：模拟网关账本。尾斜杠必须 404 —— 这正是 UsageProbe 真机上踩到的坑。
+        srv.createContext("/v1/usage/", new HttpHandler() {
+            public void handle(HttpExchange e) {
+                send(e, 404, "{\"error\":\"gateway does not implement /v1/usage/\"}");
+            }
+        });
+        srv.createContext("/v1/usage", new HttpHandler() {
+            public void handle(HttpExchange e) {
+                send(e, 200, "{\"isValid\":true,\"planName\":\"Mock\","
+                        + "\"quota\":{\"limit\":0,\"unit\":\"CNY\",\"used\":1.25},"
+                        + "\"remaining\":8.75,\"unit\":\"CNY\",\"used\":1.25}");
+            }
+        });
+
         srv.start();
         int port = srv.getAddress().getPort();
 
@@ -246,7 +261,21 @@ public final class SdkClientTest {
             T.eq("工具前缀", "svc__xiaoai_status",
                     ToolCatalog.withPrefix("svc__", ToolCatalog.STATUS));
 
-            // ------------------------------------------------------ 连接失败
+            // ------------------------------------------------------ 上游账本（真实 socket）
+            UsageProbe.Snapshot snap = UsageProbe.fetch(
+                    "http://127.0.0.1:" + port + "/v1", "good-token");
+            T.ok("UsageProbe 能拉到账本（不能拼成尾斜杠）", snap != null);
+            if (snap != null) {
+                T.eq("账本已用", Double.valueOf(1.25), Double.valueOf(snap.used));
+                T.eq("账本剩余", Double.valueOf(8.75), Double.valueOf(snap.remaining));
+                T.eq("账本套餐", "Mock", snap.plan);
+            }
+            T.eq("账本不可达返回 null", null, UsageProbe.fetch(
+                    "http://127.0.0.1:" + port + "/nope", "k"));
+            T.eq("空 key 不发请求", null, UsageProbe.fetch(
+                    "http://127.0.0.1:" + port + "/v1", ""));
+
+            // ------------------------------------------------------ 连接失败'
             McpClient dead = McpClient.of("127.0.0.1", 1, "t");
             McpClient.Result deadR = dead.ping();
             T.eq("连不上不算 ok", Boolean.FALSE, deadR.ok);

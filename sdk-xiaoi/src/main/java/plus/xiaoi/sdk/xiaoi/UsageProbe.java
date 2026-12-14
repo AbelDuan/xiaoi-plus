@@ -65,20 +65,22 @@ public final class UsageProbe {
 
         for (String suffix : CANDIDATES) {
             // 网关两种写法都有：/v1/usage 与 /usage
-            Snapshot s = tryOne(base + suffix, suffix, apiKey);
+            Snapshot s = tryOne(base, suffix, apiKey);
             if (s != null) return s;
             if (!root.equals(base)) {
-                s = tryOne(root + suffix, suffix, apiKey);
+                s = tryOne(root, suffix, apiKey);
                 if (s != null) return s;
             }
         }
         return null;
     }
 
-    private static Snapshot tryOne(String url, String suffix, String apiKey) {
+    private static Snapshot tryOne(String base, String suffix, String apiKey) {
         try {
-            HttpTransport t = new HttpTransport(url, apiKey, 3000, 8000);
-            HttpTransport.Response r = t.get("");
+            // 注意别把 suffix 并进 baseUrl 再 get("")：HttpTransport 会把空路径拼成 "/"，
+            // 变成 /v1/usage/ —— ttyai 这类网关对尾斜杠回 404（真机踩过）。
+            HttpTransport t = new HttpTransport(base, apiKey, 3000, 8000);
+            HttpTransport.Response r = t.get(suffix);
             if (!r.ok()) return null;
             Object parsed = Json.read(r.body);
             if (!(parsed instanceof Map)) return null;
