@@ -79,9 +79,11 @@ adb -s <dev> logcat -d -s "xiaoi+:*"
 - 聊天页坐标（1280×2772）：输入框 (563,2574)、发送 (1127,2575)、新话题 (1013,242)
 - **用户正在用手机时不要动**（先看 `adb shell dumpsys power`）
 
-## 5. 凭据
+## 5. 凭据（不写具体位置）
 
-- 中转 Key：KeePass `/AI服务/蓝色大头鱼中转 API（ttyai.cc）`（本次会话不可达，PC 侧 19s 超时）
-- 验证用端点：KeePass `/AI服务/MiniMax Coding Plan`（`https://api.minimaxi.com/v1`），
-  模型 id 只认 `DeepSeek-Flash`
-- MCP 令牌、keystore 口令：`.secrets/` 与设备 config.json —— **不打印、不进文档、不进提交**
+本仓库是**公开仓库**，所以这里只写规则，不写任何凭据的存放位置与内容：
+
+- 中转 Key、验证用端点密钥、MCP 令牌、keystore 口令一律不进仓库；
+  本地放在 `.secrets/`（已 gitignore）与密码库里，设备侧在 `config.json`（与 App prefs 同步）。
+- 文档、提交信息、日志里只允许出现「已设置 / 长度 / host」这类派生信息，不出现密钥本体。
+- 验证用端点的 host 是 `api.minimaxi.com`，模型 id 只认 `DeepSeek-Flash`（写错会 400）。
