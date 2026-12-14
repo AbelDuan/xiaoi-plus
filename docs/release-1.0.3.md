@@ -1,8 +1,7 @@
-# 1.0.3
+# 1.0.3（历史）
 
 > **历史版本说明**：只记录该版本当时的内容，不代表当前实现。当前状态见 [v1.0.md](v1.0.md)。
-
-> 2026-12-12 · versionCode 9 · SDK 0.4.0 · 与 1.0.2 同一把签名钥匙，可直接 `install -r` 覆盖
+> 2026-12-12 · `versionCode 9` · SDK 0.4.0 · 与 1.0.2 同一把签名钥匙，可直接 `install -r` 覆盖
 
 ## 内容
 
@@ -20,7 +19,7 @@
 | JNI 符号 | `Java_plus_xiaoi_module_hook_NativeCore_*` → `Java_plus_xiaoi_sdk_kernel_XiaoiCore_*`（15 个） |
 | 包名注意 | 不能叫 `plus.xiaoi.sdk.native`——`native` 是 Java 关键字 |
 | 壳解耦 | `app` 里已无任何 `plus.xiaoi.module.hook.*` 引用；`app` 仍依赖 `:hook`，只为把模块入口打进同一个 APK |
-| 版本 | **对外只有一个「SDK 版本」**（0.4.0）；关于页/设置页都不再单列 内核版本 |
+| 版本 | **对外只有一个「SDK 版本」**（0.4.0）；关于页 / 设置页都不再单列内核版本 |
 
 顺带按计划（0.3.1 起的 deprecation 注记）删掉了 `Contract.RELAY_PORT`。
 

@@ -1,7 +1,8 @@
 # 界面
 
-> 2026-12-14 · **UI 与动效一律遵循 `.opencode/skills/md3e/`（Material 3 Expressive）**。
-> 本文只写「有哪些页面、数据从哪来、哪些地方还没对齐」；组件白名单、尺寸、动效、检查表都在 skill 里。
+> **UI 与动效一律遵循 `.opencode/skills/md3e/`（Material 3 Expressive）**，改界面前先读。
+> 本文只写「有哪些页面、数据从哪来、哪些还没对齐」；组件白名单、尺寸、动效、检查表都在 skill 里。
+> 当前发布：**APK 1.0.5-20261214（versionCode 12）+ SDK 0.6.0**。
 
 ## 页面结构
 
@@ -11,7 +12,7 @@
 │   ① 系统信息与核心状态：生效横幅 / 当前模型 / 端点 / MCP / 「使用第三方模型」开关 / 调用量
 │   ② 帮助与反馈：项目主页（仓库）/ 问题反馈（新建 Issue）
 │   ③ 贡献人员：作者卡片（头像 + 名字 + 角色 + GitHub 用户名）+ 「参与贡献」
-├─ 增强  第三方大模型 · 记忆 · MCP· 用量；「规划中」三项只读
+├─ 增强  第三方大模型 · 记忆 · MCP · 用量；「规划中」三项只读
 │        规划中：Skill、更多 Agent 能力、设备动作
 └─ 关于  APK 版本 / SDK 版本 / MCP 端口 / MCP 协议（四行）
          + 已适配的小爱版本 + 导出数据 + 作者与许可
@@ -24,10 +25,10 @@
 ├─ 用量（本地 token / 中转站账本 / 官方估算，三份数分开）
 └─ 设置（root 检测、重启小爱）
 
-右上角（一级页恒定）：⚙ 设置 · ↻ 刷新
+右上角（一级页恒定）：⚙ 设置 · ↻ 重启小爱
 ```
 
-一级页的路由只有三个，见 `Dest.kt`；二级页见 `Detail.kt`。
+一级页只有三个路由，见 `Dest.kt`；二级页见 `Detail.kt`。
 
 ## 主页为什么是这三块
 
@@ -40,7 +41,7 @@
 ## 调用量怎么显示
 
 两张卡：**第三方模型**（`local` 桶）与**官方模型**（`official` 桶）。
-没有数据时显示「暂无记录」，不显示 0、不显示估算值冒充实测。
+没有数据时显示「暂无记录」，不显示 0、不用估算值冒充实测。
 
 数字格式走 `Numbers`（`app/…/ui/Numbers.kt`）：
 
@@ -54,7 +55,7 @@
 一位小数，整数不补 `.0`；金额单独用 `%.4f 元`（中转站单价常在 0.001 量级）。
 
 > 口径提示：`official` 桶当前记到的是小爱**路由/快速层**的调用
-> （本机为 `qwen35_9B_fast-miclaw-pd`），不是「官方对话主模型」。文案与分桶语义待修正，
+> （本机为 `qwen35_9B_fast-miclaw-pd`），不是「官方对话主模型」。分桶语义待修正，
 > 见 `docs/v1.0.md`。
 
 ## 贡献卡片头像
@@ -62,16 +63,17 @@
 - 来源：GitHub 头像（`Links.GITHUB_AVATAR` = `https://github.com/<user>.png?size=120`）
 - 缓存：`cacheDir/avatars/<key>.png`，先读盘再联网；下载上限 1MB，先写 `.tmp` 再改名；
   失败返回 `null`，界面回落「首字母圆标」，不会空白
-- 不引第三方图片库（Coil/Glide 会让 APK 涨几百 KB，而这个项目一直零图片库）
+- 不引第三方图片库（Coil / Glide 会让 APK 涨几百 KB，而这个项目一直零图片库）
 - 清理策略：交给系统清 `cacheDir`，没有主动清理
 
 **已知缺陷**：`AvatarCache.safeName` 把非 `[A-Za-z0-9._-]` 的字符逐个换成 `_`，
-中文贡献者名会退化成 `____.png`（真机实测），两个 4 字中文名会互相覆盖头像。待改成哈希前缀。
+中文贡献者名会退化成 `____.png`（真机实测 `/data/data/plus.xiaoi.module/cache/avatars/____.png`），
+两个 4 字中文名会互相覆盖头像。待改成哈希前缀。
 
 ## 数据从哪来
 
 设置页跑在模块自己的进程，读不到小爱进程里的 hook 状态、日志环、注入计数。
-只读数据全部走**MCP HTTP（8771）**——和外部客户端同一套，界面 / curl / 小爱 catalog 三处永远一致。
+只读数据全部走 **MCP HTTP（8771）**——和外部客户端同一套，界面 / curl / 小爱 catalog 三处永远一致。
 
 ```
 Compose 页 → BridgeRepo → sdk-client（McpClient）→ 127.0.0.1:8771 → 小爱进程内的 Bridge
@@ -83,8 +85,8 @@ Compose 页 → BridgeRepo → sdk-client（McpClient）→ 127.0.0.1:8771 → �
 例外只有两个键：`bridge` / `token`（通道自身的开关与凭据）存在 App 自己的 prefs，
 从 MCP 里改它们会被拒绝——否则第一次关掉 MCP 就再没人能打开。
 
-**版本只有一个**：`SDK 版本` 直接读 `SdkInfo.VERSION`（与 `gradle.properties` 由测试保证一致）。
-SDK 就是内核——协议层、内核与宿主适配层一起发版，所以「关于」页**不再单列内核版本**；
+**版本只有一个**：`SDK 版本` 直接读 `SdkInfo.VERSION`（与 `gradle.properties` 由 `ContractTest` 保证一致）。
+SDK 就是内核——协议层、内核与宿主适配层一起发版，所以「关于」页**不单列内核版本**；
 内核在不在，看「已适配的小爱版本」能否读出来，或导出报告里的 `coreVersion` / `coreError`。
 
 ## 失败态
@@ -100,22 +102,23 @@ SDK 就是内核——协议层、内核与宿主适配层一起发版，所以�
 
 - **只用官方组件**：`Scaffold` / `MediumFlexibleTopAppBar`（一级，可折叠）/ `TopAppBar`（二级，固定）/
   `ShortNavigationBar` / `HorizontalPager` / `Card` / `SegmentedListItem` / `ListItem` /
-  `OutlinedTextField` / `Button` / `AlertDialog` / `SnackbarHost` / `LoadingIndicator`
+  `OutlinedTextField` / `Button` / `AlertDialog` / `SnackbarHost` / `LoadingIndicator` / `ContainedLoadingIndicator`
 - **只用语义 token**：`colorScheme.*` / `typography.*` / `shapes.*`；不写 hex、不写 `fontSize`、不手写圆角
-- **动效走 MotionScheme**：一级页常驻、二级页覆盖其上；进入/退出由同一条进度驱动，
+- **动效走 MotionScheme**：一级页常驻、二级页覆盖其上；进入 / 退出由同一条进度驱动，
   时长取 `defaultEffectsSpec`（300ms；`fastEffectsSpec` 150ms 在真机上偏硬）
-- **每层自带顶栏/底栏**：Scaffold 不再出 `topBar`/`bottomBar`，一级层 = 折叠大标题 + 分页 + 底栏，
-  二级层 = 小顶栏 + 内容。栏放进各自的层，才谈得上「整层一起动」；
-  放在 Scaffold 里会出两种错：顶栏压在另一层上面、返回提交时底栏突然出现让内容跳一下
+- **每层自带顶栏 / 底栏**：Scaffold 不出 `topBar` / `bottomBar`；一级层 = 折叠大标题 + 分页 + 底栏，
+  二级层 = 小顶栏 + 内容。栏放进各自的层，才谈得上「整层一起动」；放进 Scaffold 会出两种错：
+  顶栏压在另一层上面、返回提交时底栏突然出现让内容跳一下
 - **预测性返回按 Google「全屏表面」规范**：退出面（二级页）100% → 90% 缩放 + 淡出，
-  进入面（一级页）110% → 100% 缩放 + 淡入；两者的透明度在 **35% 处 fade-through**
-  （35% 时退出面已全透明，进入面才刚开始），所以任意一帧只有一层可见——不会出现两层文字叠加。
+  进入面（一级页）110% → 100% 缩放 + 淡入；两者透明度在 **35% 处 fade-through**
+  （35% 时退出面已全透明，进入面才刚开始），所以任意一帧只有一层可见，不会出现两层文字叠加。
   全屏表面**不做水平位移**，位移只属于共享元素转场；插值器 `(.1, .1, 0, 1)` 与 SystemUI 一致。
   进度只写进 `graphicsLayer`（Draw 阶段读状态），不触发重组
 - **下拉刷新**：主页用官方 `PullToRefreshBox`，指示器换成 M3 Expressive 的 `ContainedLoadingIndicator`
-  （几何体不断形变，官方明确推荐它替代不确定进度圈、并可用于下拉刷新）；下拉只重读 MCP 数据，不写配置。
-  手动下拉才去打上游账本（`xiaoai_usage refresh=true`），并至少兜 600ms 再收起，
-  否则本地几十毫秒就读完、动画一闪而过；收尾必给提示（`已刷新 · 端口 … · 只读档 N 个工具` / `刷新失败：…`）
+  （几何体不断形变，官方推荐它替代不确定进度圈并可用于下拉刷新）；下拉只重读 MCP 数据，不写配置。
+  只有手动下拉才去打上游账本（`xiaoai_usage refresh=true`），且至少兜 600ms 再收起，
+  否则本地几十毫秒就读完、动画一闪而过；收尾必给提示
+  （`已刷新 · 端口 8771 · 只读档 6 个工具` / `刷新失败：…`）
 - 官方没有组件的呈现（横幅 / 空态 / 数字卡 / 状态文字 / 键值行）只允许由官方原语组合成
   **pattern**，全项目只有 5 个，不许再加
 
@@ -151,6 +154,13 @@ SDK 就是内核——协议层、内核与宿主适配层一起发版，所以�
 | API Key / 令牌 | `OutlinedTextField` + 密码变换 | `OutlinedSecureTextField` |
 | 行容器色 | `surfaceContainer`（官方是 `surface`） | 有意覆盖：同色会让 2dp 缝隙看不见 |
 
-> 本轮已收口（真机复测见 `docs/v1.0.md`）：图标语义（含「增强」扳手 → `tune`、
-> 顶栏「刷新」→ `restart_alt`）、增强页两个开关行高低不齐（说明折行撑高行）、
-> 主页开关裸行、主页下拉刷新、预测性返回缺上一级页面预览、关于页单列内核版本。
+### 本版已收口
+
+图标语义（「增强」扳手 → `tune`、顶栏「刷新」→ `restart_alt`）、增强页两个开关行高低不齐
+（说明折行把行撑到三行高）、主页开关裸行、主页下拉刷新、预测性返回缺上一级页面预览、
+关于页单列内核版本。真机复测记录见 `docs/v1.0.md`。
+
+---
+
+相关：[`docs/architecture.md`](architecture.md) · [`docs/bridge.md`](bridge.md) ·
+[`.opencode/skills/md3e/`](../.opencode/skills/md3e/)（UI 规范）

@@ -1,8 +1,8 @@
 # 集成指南：把 SDK 用在自己的模块里
 
-> 2026-12-14 · 对应 SDK `0.6.0` · 所有示例都真跑过（`examples/sdk-demo`）
+> 对应 SDK `0.6.0`。所有示例都在 `examples/sdk-demo` 里真跑过（`bash tests/run.sh` 会执行它）。
 
-目标场景：你有一个 Xposed 模块（或者任何跑在应用进程里的代码），想把「一个可被 MCP
+目标场景：你有一个 Xposed 模块（或任何跑在应用进程里的代码），想把「一个可被 MCP
 客户端调用的工具服务端」和「一份单文件配置」用起来，又不想再实现一遍 HTTP、JSON-RPC、
 鉴权、两步确认、档位这些东西。
 
@@ -14,7 +14,7 @@
 | `plus.xiaoi:xiaoi-sdk-server` | 想对外提供工具 | MCP 服务端：HTTP 监听、协议分发、工具注册表、写闸门；纯 JVM |
 | `plus.xiaoi:xiaoi-sdk-client` | 想调用别人的工具 | MCP 客户端 + `HostTools` 强类型封装；纯 JVM |
 | `plus.xiaoi:xiaoi-sdk-xiaoi` | 小爱宿主要管配置 | 单文件配置（`ConfigStore`）+ 安装角色协商（`Owner` / `Negotiation`）；纯 JVM |
-| `plus.xiaoi:xiaoi-sdk-native` | 要用版本映射表/改写决策 | 内核的 JNI 入口 `XiaoiCore` + 预编译 `.so`（AAR） |
+| `plus.xiaoi:xiaoi-sdk-native` | 要用版本映射表 / 改写决策 | 内核的 JNI 入口 `XiaoiCore` + 预编译 `.so`（AAR） |
 
 四个纯 JVM 模块可以跑在桌面 JVM 上（这也是它们能秒级单测的原因）；
 只有 `sdk-native` 是 AAR，因为它要读设备 ABI 并带 `.so`。
@@ -93,9 +93,11 @@ ctx.gate.audit(action, ok ? "executed" : "failed", payload);
 `Owner` / `Negotiation` 管「同一个进程里谁来提供能力」：
 
 ```java
-// 只影响「装不装 hook」：抢不到就是 CLIENT，别重复装
-Negotiation.Role role = Negotiation.decide(supported, enabledByUser,
-        Owner.claim(BuildConfig.APPLICATION_ID));
+// 只影响「装不装 hook」：先看本来该不该装，只有会装的进程才去抢 owner
+Negotiation.Role role = Negotiation.decide(supported, enabledByUser, true);
+if (role == Negotiation.Role.PROVIDER) {
+    role = Negotiation.decide(supported, enabledByUser, Owner.claim(packageName));
+}
 if (Negotiation.installsHook(role)) { installMyHooks(); }
 
 // MCP 的起停单独判断：主进程 + 配好了 + 端口没被占
@@ -109,12 +111,12 @@ if (Negotiation.startsBridge(bridgeConfigured, isMainProcess, portTaken)) { star
 
 | 约束 | 原因 |
 |---|---|
-| 纯 JVM 模块只能是 **Java 8 字节码、零第三方依赖** | 要同时跑 Android `minSdk 26` 与桌面 JVM；引 OkHttp/Gson 会让体积从 10 KB 涨到几百 KB 并造成类冲突 |
+| 纯 JVM 模块只能是 **Java 8 字节码、零第三方依赖** | 要同时跑 Android `minSdk 26` 与桌面 JVM；引 OkHttp / Gson 会让体积从 10 KB 涨到几百 KB 并造成类冲突 |
 | 公开 API **不抛异常**，客户端方法返回 `Result` | `code` 语义固定：`0` 连接失败 / 正数 HTTP 状态码 / 负数 JSON-RPC 错误码 |
 | 包名不能叫 `...sdk.native` | `native` 是 Java 关键字，AGP 会拒绝 |
 | JNI 类名改了就**必须**改 Rust 导出符号 | `Java_<包>_<类>_<方法>` 逐字符对应，不一致时同样是 `No implementation found`，症状和「库没加载」一模一样 |
 | 内核调用一律走 `XiaoiCore`，不要自己 `System.loadLibrary` | 模块跑在宿主进程里，库不在宿主的搜索路径；`XiaoiCore.load()` 会从 APK 里取对应 ABI 的 `.so` |
-| 工具的「开关/令牌」不要做成工具能写的配置项 | 通道的开关不能放在通道后面：第一次关掉就再没人能打开 |
+| 工具的「开关 / 令牌」不要做成工具能写的配置项 | 通道的开关不能放在通道后面：第一次关掉就再没人能打开 |
 
 ## 6. 检查表
 
@@ -133,8 +135,9 @@ if (Negotiation.startsBridge(bridgeConfigured, isMainProcess, portTaken)) { star
 
 | 想看什么 | 看哪里 |
 |---|---|
-| 工具怎么定义/校验/两步确认 | `hook/.../bridge/XiaoiToolSet.java` |
+| 工具怎么定义 / 校验 / 两步确认 | `hook/.../bridge/XiaoiToolSet.java` |
 | 宿主信息怎么填 | `hook/.../bridge/XiaoiHost.java` |
 | 一个完整可运行的最小服务端 | `examples/sdk-demo/src/plus/xiaoi/example/DemoServer.java` |
 | 协议层本体 | `sdk-server/src/main/java/plus/xiaoi/sdk/server/` |
-| 客户端怎么调 | `docs/sdk.md` §客户端 API |
+| 客户端怎么调 | [sdk.md](sdk.md) §客户端 API |
+| 配置与协商的设计 | [sdk-xiaoi.md](sdk-xiaoi.md) |
