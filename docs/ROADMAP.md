@@ -4,6 +4,9 @@
 
 ## 当前状态：APK 1.0.1（三页界面 + 7 个工具 + 单文件配置 + 热切换 + 数据导出）
 
+> **1.0.6 进行中（未发布）**：主页重做三板块、Rust 内核移到关于页、官方↔第三方模型热切换（不重启小爱）、
+> 本地 token 采集（`UsageHook` 挂 `qm.i#access$handleUsage`）。**交接见根目录 `PLAN.md`**（未真机验证）。
+>
 > 0.3.1–0.5.0（`feat/sdk-xiaoi`）：配置写直落 `config.json`（relay 已删）、Rust 内核抽成 `sdk-native`、
 > 协议层抽成 `sdk-server`（工具注册表）、安装协商接入 `XiaoiPlus`、补 `docs/sdk-integration.md` + 可运行示例；
 

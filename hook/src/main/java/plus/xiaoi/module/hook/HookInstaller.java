@@ -41,6 +41,12 @@ final class HookInstaller {
     private static final String M_MODEL = "getModel";
     private static final String M_VISION = "getSupportsVision";
     private static final String M_PROVIDER_ID = "getModelProviderId";
+    /**
+     * 上游响应里 usage 段的处理入口（8.2.90 实测签名：
+     * {@code static access$handleUsage(?, ?, JsonObject, Continuation)}）。
+     * 挂它是只读的——记完原样放行，不改变小爱的任何行为。
+     */
+    private static final String M_HANDLE_USAGE = "access$handleUsage";
 
     /** 请求头标识值。小爱本来就会把 getModelProviderId 写进请求头。 */
     private static final String PROVIDER_ID = "xiaoi-plus";
@@ -91,8 +97,21 @@ final class HookInstaller {
         return c != null && c.marker;
     }
 
+    /**
+     * 当前是否启用重定向（每条请求都现读 sConfig）。
+     *
+     * <p>热切换的关键：hook 在配置完整时**一直装着**，但 enabled=false 时
+     * {@code safeOverride} 返回 null → 不改写 → 走小爱官方模型。设置页拨一下开关即生效，
+     * 不需要重启小爱。</p>
+     */
+    private static boolean enabled() {
+        TargetConfig c = sConfig.get();
+        return c != null && c.enabled;
+    }
+
     private static boolean promptEnabled() {
-        return promptText().length() > 0;
+        // 关掉重定向时提示词注入也应停（否则官方模型会被塞我们的提示词）
+        return enabled() && promptText().length() > 0;
     }
 
     private static String promptText() {
@@ -149,8 +168,10 @@ final class HookInstaller {
             log(module, "Rust 内核不可用（" + XiaoiCore.loadError() + "），不安装");
             return 0;
         }
-        if (!XiaoiCore.safeIsActive(config.enabled, config.baseUrl, config.model)) {
-            log(module, "配置未启用或不完整，不安装（保持小爱默认行为）");
+        // 同上：只看配置是否完整，不看 enabled——这样开关能热切换（不需要重启小爱）。
+        if (config.baseUrl.length() == 0 || config.model.length() == 0
+                || config.apiKey.length() == 0) {
+            log(module, "配置不完整（端点/模型/密钥），不安装（保持小爱默认行为）");
             return 0;
         }
 
@@ -185,7 +206,7 @@ final class HookInstaller {
                     }
                     // 判断交给 Rust：空值 / 暂停态都返回 null，表示「不覆盖」
                     // 每次取值都读当前配置：switch_model 热切换后无需重启小爱
-                    String applied = XiaoiCore.safeOverride(true, valueFor(slot));
+                    String applied = XiaoiCore.safeOverride(enabled(), valueFor(slot));
                     if (applied == null) {
                         return chain.proceed();
                     }
@@ -210,6 +231,10 @@ final class HookInstaller {
         // 附加能力：各自独立，失败只降级该能力。
         boolean vision = installVision(module, loader, versionName, ready, config.vision);
         boolean provider = installProvider(module, type, ready, config);
+        // token 计数：只读采集，与重定向完全独立，失败只降级统计
+        boolean usage = UsageHook.install(module, loader, versionName);
+        log(module, usage ? "用量采集已挂上（本地 token 计数生效）"
+                : "用量采集未挂上（只影响本地统计，其余功能正常）");
         int prompt = installPrompt(module, loader, versionName, ready, config);
 
         log(module, "hook 已生效 3/3（配置类 " + className + "，内核 " + XiaoiCore.version()
@@ -245,7 +270,7 @@ final class HookInstaller {
                 throw new IllegalArgumentException(M_VISION + " 返回类型不是 boolean");
             }
             module.hook(m).intercept(chain -> {
-                if (!ready.get() || !XiaoiCore.safeSupportsVision(true)) {
+                if (!ready.get() || !XiaoiCore.safeSupportsVision(enabled())) {
                     return chain.proceed();
                 }
                 noteOnce(module, "vision", "视觉开关已改写 " + M_VISION + "=true");
@@ -276,7 +301,7 @@ final class HookInstaller {
                 if (!ready.get()) {
                     return chain.proceed();
                 }
-                String id = XiaoiCore.safeProviderId(true, marker(), PROVIDER_ID);
+                String id = XiaoiCore.safeProviderId(enabled(), marker(), PROVIDER_ID);
                 if (id == null) {
                     return chain.proceed();
                 }
@@ -300,7 +325,9 @@ final class HookInstaller {
      */
     private static int installPrompt(XposedModule module, ClassLoader loader, String versionName,
                                      AtomicBoolean ready, TargetConfig config) {
-        if (!promptEnabled()) {
+        // 只要配置了提示词就挂上（不看 enabled）：关掉重定向时由拦截器内的
+        // promptEnabled() 决定是否注入，这样开关能热切换。
+        if (promptText().length() == 0) {
             return 0;
         }
         int installed = 0;
@@ -343,7 +370,7 @@ final class HookInstaller {
             }
             module.hook(target).intercept(chain -> {
                 Object original = chain.proceed();
-                if (!ready.get() || !(original instanceof String)) {
+                if (!ready.get() || !promptEnabled() || !(original instanceof String)) {
                     return original;
                 }
                 String merged = XiaoiCore.safePromptMerge(
@@ -401,7 +428,7 @@ final class HookInstaller {
     private static void applyAgentDefinition(XposedModule module, Object target,
                                              Field field, TargetConfig config) {
         try {
-            if (target == null) {
+            if (target == null || !promptEnabled()) {
                 return;
             }
             Object value = field.get(target);

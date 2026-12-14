@@ -52,6 +52,7 @@ fun AboutScreen(
 ) {
     val context = LocalContext.current
     val apkVersion = remember(context) { versionName(context) }
+    val coreVersion = remember { XiaoiCore.version() }
     // 映射表内容要跨 JNI 读，放到 remember 里，别每次重组都读一遍。
     val supportedList = remember { XiaoiCore.safeSupportedList() }
     val token = prefs?.getString(ModelPreferences.TOKEN, "").orEmpty()
@@ -89,13 +90,13 @@ fun AboutScreen(
 
         SectionLabel("版本")
         RowGroup {
-            InfoCard(0, 4, "APK 版本", apkVersion)
-            // 引擎只有一个版本号：SDK（协议 + Rust 内核一起发版）。Rust crate 的版本是内部
-            // 实现细节，不再单独占一行——要确认内核在不在，看「已适配的小爱版本」与导出报告。
-            // 常量直接读 SdkInfo，与 gradle.properties 由 ContractTest 保证一致。
-            InfoCard(1, 4, "SDK 版本", SdkInfo.VERSION)
-            InfoCard(2, 4, "能力桥端口", "${Contract.BRIDGE_PORT}")
-            InfoCard(3, 4, "MCP 协议", Contract.MCP_PROTOCOL)
+            InfoCard(0, 5, "APK 版本", apkVersion)
+            // 对外版本只有一个（SDK）；Rust 内核的 crate 版本属于「扩展信息」，
+            // 就放这一页（主页不再显示它）。
+            InfoCard(1, 5, "SDK 版本", SdkInfo.VERSION)
+            InfoCard(2, 5, "Rust 内核", coreVersion.ifEmpty { "未加载" })
+            InfoCard(3, 5, "能力桥端口", "${Contract.BRIDGE_PORT}")
+            InfoCard(4, 5, "MCP 协议", Contract.MCP_PROTOCOL)
         }
 
         SectionLabel("已适配的小爱版本")

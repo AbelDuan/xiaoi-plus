@@ -206,9 +206,23 @@ public final class XiaoiHookModule extends XposedModule {
                 log(Log.INFO, "本进程不起能力桥（非主进程或端口已被占用）");
             }
 
-            if (!XiaoiCore.safeIsActive(config.enabled, config.baseUrl, config.model)) {
-                log(Log.INFO, "配置未启用或不完整，保持默认行为");
+            // 这里**只**看配置是否完整（端点 + 模型 + 密钥），不看 enabled。
+            //
+            // 为什么不看 enabled：三个 getter 的拦截器每条请求都读当前配置
+            // （HookInstaller.sConfig），enabled=false 时 XiaoiCore 返回 null = 不改写。
+            // 所以只要 hook 装着，用户在设置页把开关一拨就立刻切回官方模型、再拨回来
+            // 立刻走第三方——都不需要重启小爱。
+            //
+            // 反过来如果按 enabled 决定装不装，那么「关掉」时 hook 是卸掉的，
+            // 想再打开就必须重启小爱（hook 只在进程启动时装一次）。真机代价太高。
+            if (config.baseUrl.length() == 0 || config.model.length() == 0
+                    || config.apiKey.length() == 0) {
+                log(Log.INFO, "配置不完整（端点/模型/密钥），暂不安装 hook");
                 return;
+            }
+            if (!config.enabled) {
+                log(Log.INFO, "重定向当前处于关闭态，但 hook 仍安装："
+                        + "设置页打开开关即可热切换回第三方模型，无需重启小爱");
             }
 
             // 配置里记录的是保存时的版本与 APK 路径。小爱升级后这两项对不上，
@@ -252,6 +266,8 @@ public final class XiaoiHookModule extends XposedModule {
 
             log(Log.INFO, "目标版本 " + version + "，开始安装"
                     + (force && !XiaoiCore.safeIsSupported(version) ? "（手动模式）" : ""));
+            LlmProbe.maybeRun(version, param.getClassLoader(),
+                    msg -> log(Log.INFO, msg));
             HookInstaller.install(this, param.getClassLoader(), version, config);
         } catch (Throwable t) {
             // 任何异常都不能抛回小爱

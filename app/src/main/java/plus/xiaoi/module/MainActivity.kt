@@ -324,6 +324,7 @@ private fun XiaoiApp(prefs: SharedPreferences?) {
                                 }
                             },
                             modifier = content,
+                            onMessage = toast,
                         )
                         Dest.Enhance -> EnhanceScreen(
                             prefs = prefs,

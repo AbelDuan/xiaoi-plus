@@ -313,7 +313,7 @@ internal fun rowColors(): ListItemColors = ListItemDefaults.segmentedColors(
 
 /** 所有行卡片的统一外壳。 */
 @Composable
-private fun SegmentedRow(
+internal fun SegmentedRow(
     index: Int,
     count: Int,
     modifier: Modifier = Modifier,

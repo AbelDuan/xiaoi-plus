@@ -14,6 +14,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -27,18 +29,30 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import plus.xiaoi.module.core.SdkInfo
 import plus.xiaoi.module.core.config.ModelPreferences
 
 /**
- * 主页：只读状态。
+ * 主页：三个板块。
  *
- * 板块 = 卡外小标题 + 一组「分段圆角」的行卡片（行间 2dp，首尾大圆角）。
+ * <ol>
+ *   <li>系统信息 + 当前模块核心信息（状态、模型、开关、调用量）</li>
+ *   <li>GitHub 帮助（仓库 / 问题反馈）</li>
+ *   <li>贡献人员（先只有作者）+「参与贡献」</li>
+ * </ol>
+ *
+ * 刻意不再显示的东西（都还能在别处查到，或本来就没人看）：
+ * 工具清单、只读/完整档工具数、提示词遥测、Rust 内核版本（移到「关于」）。
  */
 @Composable
 fun HomeScreen(
@@ -46,12 +60,15 @@ fun HomeScreen(
     reloadKey: Int,
     onOpenEnhance: () -> Unit,
     modifier: Modifier = Modifier,
+    onMessage: (String) -> Unit = {},
 ) {
     val token = prefs?.getString(ModelPreferences.TOKEN, "").orEmpty()
     var snapshot by remember { mutableStateOf<BridgeRepo.Snapshot?>(null) }
+    var usage by remember { mutableStateOf<Map<*, *>?>(null) }
 
     LaunchedEffect(token, reloadKey) {
         snapshot = BridgeRepo.snapshot(token)
+        usage = BridgeRepo.usage(token, false)
     }
 
     // 配置服务没连上时也要能进页面：只说明原因，不拿整屏挡住。
@@ -64,9 +81,14 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ServiceWaitCard()
+            Spacer(Modifier.size(8.dp))
+            GithubSection()
+            Spacer(Modifier.size(8.dp))
+            ContributorsSection()
         }
         return
     }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -84,11 +106,184 @@ fun HomeScreen(
                     action = { Button(onClick = onOpenEnhance) { Text("去增强页检查") } },
                 )
             } else {
-                ReadySections(s, onOpenEnhance)
+                SystemSection(s, usage, token, onOpenEnhance, onMessage)
             }
         }
+        Spacer(Modifier.size(8.dp))
+        GithubSection()
+        Spacer(Modifier.size(8.dp))
+        ContributorsSection()
     }
 }
+
+// ---------------------------------------------------------------- 板块一：系统信息
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SystemSection(
+    s: BridgeRepo.Snapshot,
+    usage: Map<*, *>?,
+    token: String,
+    onOpenEnhance: () -> Unit,
+    onMessage: (String) -> Unit,
+) {
+    // 服务端报的 enabled 快照；热切换后立刻跟着变（不用重新拉整份快照）
+    val cfg = s.config
+    var enabled by remember(s) { mutableStateOf(cfg?.get("enabled") == true) }
+    var switching by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    StatusBanner(
+        ok = s.hooksOn && enabled,
+        title = when {
+            !s.hooksOn -> "模型重定向未安装"
+            enabled -> "模型重定向已生效"
+            else -> "已切回官方模型"
+        },
+        body = when {
+            !s.hooksOn -> "配置未启用、版本不适配，或内核不可用。到「增强」开启或补齐参数"
+            enabled -> "小爱的请求正走第三方端点；关掉开关立刻回到官方模型，不用重启小爱"
+            else -> "第三方配置已保存、hook 也装着；打开开关立刻切回第三方模型，不用重启小爱"
+        },
+    )
+
+    val model = (cfg?.get("model") as? String).orEmpty()
+    val endpoint = (cfg?.get("endpointHost") as? String).orEmpty()
+
+    RowGroup {
+        InfoCard(
+            0, 3,
+            "当前模型",
+            when {
+                !enabled && model.isNotEmpty() -> "$model（已切回官方）"
+                model.isNotEmpty() -> model
+                else -> "（未配置）"
+            },
+        )
+        InfoCard(1, 3, "端点", endpoint.ifEmpty { "（未配置）" })
+        InfoCard(
+            2, 3,
+            "能力桥",
+            if (s.prefsWritable) "端口 ${s.port} · 可写" else "端口 ${s.port} · 不可写",
+        )
+    }
+
+    // 一键切换：改的是配置里的 enabled，每条请求现读，所以立刻生效；hook 始终装着，
+    // 关掉时 safeOverride 返回 null → 走官方模型。这也是「不用重启小爱」的实现方式。
+    if (model.isNotEmpty()) {
+        SwitchRow(
+            headline = "使用第三方模型",
+            supporting = "关闭后立刻回到小爱官方模型，已填配置保留",
+            checked = enabled,
+            enabled = !switching,
+            onCheckedChange = { on ->
+                switching = true
+                scope.launch {
+                    val err = BridgeRepo.setEnabled(token, on)
+                    switching = false
+                    if (err == null) {
+                        enabled = on
+                        onMessage(if (on) "已切回第三方模型，立即生效" else "已切回官方模型，立即生效")
+                    } else {
+                        onMessage("切换失败：$err")
+                    }
+                }
+            },
+        )
+    }
+
+    // 调用量：三方 / 官方分开。本地 token 来自 usage 采集点，官方来自账本差值估算。
+    val localTokens = localTotal(usage)
+    val localCalls = localCalls(usage)
+    val officialDelta = (usage?.get("officialDeltaEstimate") as? Number)?.toDouble() ?: 0.0
+    SectionLabel("调用量")
+    RowGroup {
+        InfoCard(
+            0, 2,
+            "第三方模型",
+            if (localCalls > 0) "${Numbers.calls(localCalls)} 次 · ${Numbers.tokens(localTokens)} tokens"
+            else "暂无记录",
+        )
+        InfoCard(
+            1, 2,
+            "官方模型",
+            if (officialDelta > 0) "≈ ${Numbers.money(officialDelta)}（估算）" else "暂无记录",
+        )
+    }
+
+    Spacer(Modifier.size(4.dp))
+    Button(onClick = onOpenEnhance, modifier = Modifier.fillMaxWidth()) {
+        Text(if (enabled) "去增强页修改" else "去增强页开启第三方模型")
+    }
+}
+
+/** 本地记录里的 token 总数（所有模型合计）。 */
+private fun localTotal(usage: Map<*, *>?): Long {
+    val rows = usage?.get("local") as? List<*> ?: return 0L
+    var total = 0L
+    rows.forEach { row ->
+        val m = row as? Map<*, *> ?: return@forEach
+        total += (m["promptTokens"] as? Number)?.toLong() ?: 0L
+        total += (m["completionTokens"] as? Number)?.toLong() ?: 0L
+        total += (m["reasoningTokens"] as? Number)?.toLong() ?: 0L
+    }
+    return total
+}
+
+/** 本地记录里的调用次数。 */
+private fun localCalls(usage: Map<*, *>?): Long {
+    val rows = usage?.get("local") as? List<*> ?: return 0L
+    var calls = 0L
+    rows.forEach { row ->
+        val m = row as? Map<*, *> ?: return@forEach
+        calls += (m["calls"] as? Number)?.toLong() ?: 0L
+    }
+    return calls
+}
+
+// ---------------------------------------------------------------- 板块二：GitHub
+
+@Composable
+private fun GithubSection() {
+    val context = LocalContext.current
+    SectionLabel("帮助与反馈")
+    RowGroup {
+        EntryCard(
+            0, 2,
+            Icons.Filled.Info,
+            "项目主页",
+            "github.com/xuanyuanluoxue/xiaoi-plus",
+        ) { Links.openRepo(context) }
+        EntryCard(
+            1, 2,
+            Icons.Filled.Warning,
+            "问题反馈",
+            "新建 Issue，把日志和复现步骤附上",
+        ) { Links.openNewIssue(context) }
+    }
+}
+
+// ---------------------------------------------------------------- 板块三：贡献人员
+
+@Composable
+private fun ContributorsSection() {
+    val context = LocalContext.current
+    SectionLabel("贡献人员")
+    RowGroup {
+        ContributorRow(
+            index = 0,
+            count = 1,
+            name = "轩辕落雪",
+            role = "作者 / 维护者",
+            url = Links.GITHUB_PROFILE,
+        ) { Links.openProfile(context) }
+    }
+    Button(onClick = { Links.openRepo(context) }, modifier = Modifier.fillMaxWidth()) {
+        Text("参与贡献")
+    }
+}
+
+// ---------------------------------------------------------------- 小部件
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -111,84 +306,7 @@ private fun LoadingCard(text: String = "正在连接能力桥…") {
     }
 }
 
-@Composable
-private fun ReadySections(s: BridgeRepo.Snapshot, onOpenEnhance: () -> Unit) {
-    StatusBanner(
-        ok = s.hooksOn,
-        title = if (s.hooksOn) "模型重定向已生效" else "模型重定向未安装",
-        body = if (s.hooksOn) "小爱的请求已指向你的端点"
-        else "配置未启用、版本不适配，或内核不可用。到「增强」开启或补齐参数",
-    )
-
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        StatTile("${s.toolsReadonly.size}", "只读档工具", Modifier.weight(1f))
-        StatTile("${s.toolsFull.size}", "完整档工具", Modifier.weight(1f))
-    }
-
-    val cfg = s.config
-    InfoGroup {
-        listOf(
-            "能力桥端口" to "${s.port}",
-            "Rust 内核" to s.coreVersion.ifEmpty { "?" },
-            "配置写入" to if (s.prefsWritable) "可写" else "不可写（配置目录）",
-            "当前模型" to (cfg?.get("model") as? String).orEmpty().ifEmpty { "（未填）" },
-        )
-    }
-
-    InfoGroup {
-        listOf(
-            "启用重定向" to if (cfg?.get("enabled") == true) "是" else "否",
-            "端点" to (cfg?.get("endpointHost") as? String).orEmpty().ifEmpty { "（未填）" },
-            "API Key" to if (cfg?.get("apiKeySet") == true) "已设置 ${cfg["apiKeyChars"]} 字符"
-            else "未设置",
-            "请求头标识" to if (cfg?.get("marker") == true) "开" else "关",
-            "提示词模式" to (cfg?.get("promptMode") as? String).orEmpty().ifEmpty { "append" },
-        )
-    }
-
-    val prompt = s.prompt
-    val ph = (prompt?.get("placeholders") as? List<*>)?.joinToString(" ") { it.toString() }
-    InfoGroup {
-        listOf(
-            "提示词长度" to "${prompt?.get("chars")} / ${prompt?.get("maxChars")}",
-            "注入出口" to "${prompt?.get("exitsInstalled")} 处已挂上",
-            "实际命中" to "${prompt?.get("injectionHits")} 次",
-            "占位符" to if (ph.isNullOrEmpty()) "未使用" else ph,
-        )
-    }
-
-    val note = prompt?.get("note") as? String
-    if (!note.isNullOrEmpty()) InfoBanner(note, Icons.Filled.Check)
-
-    SectionLabel("工具清单")
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text("只读档", style = MaterialTheme.typography.titleMedium)
-            MonoText(s.toolsReadonly.joinToString("\n").ifEmpty { "（无）" })
-            val extra = s.toolsFull.filterNot { s.toolsReadonly.contains(it) }
-            if (extra.isNotEmpty()) {
-                Text("完整档额外", style = MaterialTheme.typography.titleMedium)
-                MonoText(extra.joinToString("\n"))
-            }
-        }
-    }
-
-    Spacer(Modifier.size(4.dp))
-    Button(onClick = onOpenEnhance, modifier = Modifier.fillMaxWidth()) {
-        Text("去增强页修改")
-    }
-}
-
-/** 一个板块：小标题 + 分段圆角的行组（行间取官方 SegmentedGap）。 */
+/** 一个板块：小标题 + 分段圆角的行组。 */
 @Composable
 private fun InfoGroup(rows: () -> List<Pair<String, String>>) {
     val list = rows()
@@ -200,7 +318,7 @@ private fun InfoGroup(rows: () -> List<Pair<String, String>>) {
     }
 }
 
-/** 状态横幅：normal 用 tonal 底；异常用中性底 + error 色的图标与标题。 */
+/** 状态横幅：正常用 tonal 底；异常用中性底 + error 色的图标与标题。 */
 @Composable
 private fun StatusBanner(ok: Boolean, title: String, body: String) {
     val container = if (ok) MaterialTheme.colorScheme.secondaryContainer
@@ -232,36 +350,6 @@ private fun StatusBanner(ok: Boolean, title: String, body: String) {
                 )
                 Text(body, style = MaterialTheme.typography.bodyMedium)
             }
-        }
-    }
-}
-
-/** 数字卡。 */
-@Composable
-private fun StatTile(value: String, label: String, modifier: Modifier = Modifier) {
-    Card(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                value,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(
-                label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
