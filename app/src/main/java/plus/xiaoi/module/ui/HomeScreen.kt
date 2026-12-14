@@ -15,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -29,10 +28,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import kotlinx.coroutines.launch
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -192,9 +190,13 @@ private fun SystemSection(
         )
     }
 
-    // 调用量：三方 / 官方分开。本地 token 来自 usage 采集点，官方来自账本差值估算。
+    // 调用量：三方 / 官方分开。
+    // 第三方 = local（我们挂到的 usage，按「当时是否启用第三方」分桶）；
+    // 官方 = official（同上，走官方模型时的 usage）；没有真数时回落账本差值估算。
     val localTokens = localTotal(usage)
     val localCalls = localCalls(usage)
+    val officialTokens = officialTotal(usage)
+    val officialCalls = officialCalls(usage)
     val officialDelta = (usage?.get("officialDeltaEstimate") as? Number)?.toDouble() ?: 0.0
     SectionLabel("调用量")
     RowGroup {
@@ -207,7 +209,12 @@ private fun SystemSection(
         InfoCard(
             1, 2,
             "官方模型",
-            if (officialDelta > 0) "≈ ${Numbers.money(officialDelta)}（估算）" else "暂无记录",
+            when {
+                officialCalls > 0 ->
+                    "${Numbers.calls(officialCalls)} 次 · ${Numbers.tokens(officialTokens)} tokens"
+                officialDelta > 0 -> "≈ ${Numbers.money(officialDelta)}（估算）"
+                else -> "暂无记录"
+            },
         )
     }
 
@@ -217,9 +224,9 @@ private fun SystemSection(
     }
 }
 
-/** 本地记录里的 token 总数（所有模型合计）。 */
-private fun localTotal(usage: Map<*, *>?): Long {
-    val rows = usage?.get("local") as? List<*> ?: return 0L
+/** 某个来源的 token 总数（`local` 第三方 / `official` 官方）。 */
+private fun bucketTotal(usage: Map<*, *>?, bucket: String): Long {
+    val rows = usage?.get(bucket) as? List<*> ?: return 0L
     var total = 0L
     rows.forEach { row ->
         val m = row as? Map<*, *> ?: return@forEach
@@ -230,9 +237,9 @@ private fun localTotal(usage: Map<*, *>?): Long {
     return total
 }
 
-/** 本地记录里的调用次数。 */
-private fun localCalls(usage: Map<*, *>?): Long {
-    val rows = usage?.get("local") as? List<*> ?: return 0L
+/** 某个来源的调用次数。 */
+private fun bucketCalls(usage: Map<*, *>?, bucket: String): Long {
+    val rows = usage?.get(bucket) as? List<*> ?: return 0L
     var calls = 0L
     rows.forEach { row ->
         val m = row as? Map<*, *> ?: return@forEach
@@ -240,6 +247,14 @@ private fun localCalls(usage: Map<*, *>?): Long {
     }
     return calls
 }
+
+private fun localTotal(usage: Map<*, *>?): Long = bucketTotal(usage, "local")
+
+private fun localCalls(usage: Map<*, *>?): Long = bucketCalls(usage, "local")
+
+private fun officialTotal(usage: Map<*, *>?): Long = bucketTotal(usage, "official")
+
+private fun officialCalls(usage: Map<*, *>?): Long = bucketCalls(usage, "official")
 
 // ---------------------------------------------------------------- 板块二：GitHub
 
@@ -302,18 +317,6 @@ private fun LoadingCard(text: String = "正在连接能力桥…") {
         ) {
             LoadingIndicator()
             Text(text, style = MaterialTheme.typography.bodyLarge)
-        }
-    }
-}
-
-/** 一个板块：小标题 + 分段圆角的行组。 */
-@Composable
-private fun InfoGroup(rows: () -> List<Pair<String, String>>) {
-    val list = rows()
-    if (list.isEmpty()) return
-    RowGroup {
-        list.forEachIndexed { i, (title, value) ->
-            InfoCard(i, list.size, title, value)
         }
     }
 }

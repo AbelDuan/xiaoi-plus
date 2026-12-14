@@ -88,9 +88,13 @@ final class HostTools implements plus.xiaoi.module.hook.bridge.XiaoiTools {
         m.put("supportedVersions", XiaoiCore.safeSupportedList());
         m.put("bridgePort", Bridge.port());
         m.put("bridgeRunning", Bridge.running());
-        m.put("note", HookInstaller.coreActive()
-                ? "模型重定向已安装"
-                : "重定向未安装（配置未启用、版本未适配，或内核不可用）");
+        boolean hookOn = HookInstaller.coreActive();
+        boolean redirect = XiaoiCore.safeIsActive(c.enabled, c.baseUrl, c.model);
+        m.put("note", hookOn
+                ? (redirect
+                        ? "模型重定向已生效"
+                        : "hook 已安装，当前走官方模型（可热切换，无需重启小爱）")
+                : "重定向未安装（配置不完整、版本未适配，或内核不可用）");
         return m;
     }
 

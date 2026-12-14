@@ -104,7 +104,7 @@ final class HookInstaller {
      * {@code safeOverride} 返回 null → 不改写 → 走小爱官方模型。设置页拨一下开关即生效，
      * 不需要重启小爱。</p>
      */
-    private static boolean enabled() {
+    static boolean enabled() {
         TargetConfig c = sConfig.get();
         return c != null && c.enabled;
     }
@@ -169,9 +169,9 @@ final class HookInstaller {
             return 0;
         }
         // 同上：只看配置是否完整，不看 enabled——这样开关能热切换（不需要重启小爱）。
-        if (config.baseUrl.length() == 0 || config.model.length() == 0
-                || config.apiKey.length() == 0) {
-            log(module, "配置不完整（端点/模型/密钥），不安装（保持小爱默认行为）");
+        // 端点 + 模型齐全即装；不要求 apiKey（本地无鉴权端点也合法）。
+        if (config.baseUrl.length() == 0 || config.model.length() == 0) {
+            log(module, "配置不完整（端点/模型），不安装（保持小爱默认行为）");
             return 0;
         }
 

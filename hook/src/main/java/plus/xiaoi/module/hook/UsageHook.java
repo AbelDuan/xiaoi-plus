@@ -96,8 +96,11 @@ final class UsageHook {
         org.json.JSONObject cd = usage.optJSONObject("completion_tokens_details");
         org.json.JSONObject pd = usage.optJSONObject("prompt_tokens_details");
 
+        // 官方模型与第三方走的是同一个 LLM 客户端：按「此刻是否启用第三方」分桶。
+        String source = HookInstaller.enabled()
+                ? UsageRecord.SRC_LOCAL : UsageRecord.SRC_OFFICIAL;
         UsageStore.record(new UsageRecord(
-                UsageRecord.SRC_LOCAL,
+                source,
                 optString(usage, "model"),
                 prompt == null ? 0L : prompt.longValue(),
                 completion == null ? 0L : completion.longValue(),

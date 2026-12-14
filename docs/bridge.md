@@ -85,7 +85,7 @@
 | `xiaoai_logs` | 只读 | `limit`(1–300) / `since` | `entries[{seq,t,level,msg}]`、`lastSeq`、`capacity` |
 | `xiaoai_stats` | 只读 | `days`(1–90) | `summary` + `days[{date,total,tools{}}]` |
 | `xiaoai_prompt` | 只读 | — | 模式、正文、长度、占位符、出口数、**注入命中次数**、最近命中时间 |
-| `xiaoai_usage` | 只读 | `refresh` / `limit` | token 消耗三份数：`local`（本地计数）/ `upstream`（中转站账本）/ `officialDeltaEstimate`（账本差值，估算） |
+| `xiaoai_usage` | 只读 | `refresh` / `limit` | token 消耗分来源：`local`（第三方，UsageHook 实采）/ `official`（官方模型，同一挂点按开关分桶）/ `upstream`（中转站账本）/ `officialDeltaEstimate`（账本差值，估算） |
 | `xiaoai_memory` | 完整 | `file` / `op` / `section` / `text` / `limit` / `confirmToken` | 按 `##` 小节读写 `MEMORY.md`、`outline.md` |
 | `xiaoai_switch_model` | 完整 | `model` / `marker` / `promptText` / `promptMode` / `endpoint` / `apiKey` / `enabled` / `vision` / `forceUnsupported` / `confirmToken` | 写配置并立即生效（`hotReloaded`） |
 

@@ -77,9 +77,11 @@ final class UsageStore {
 
         Map<String, Object> m = Json.obj();
         m.put("local", totalsOf(UsageRecord.SRC_LOCAL));
+        m.put("official", totalsOf(UsageRecord.SRC_OFFICIAL));
         m.put("upstream", upstreamBlock(refreshError));
         m.put("officialDeltaEstimate", Double.valueOf(sOfficialDelta));
-        m.put("note", "local 是我们数到的 token；upstream 是中转站账本（最权威，只有总额）；"
+        m.put("note", "local 是第三方模型我们数到的 token；official 是官方模型数到的 token；"
+                + "upstream 是中转站账本（最权威，只有总额）；"
                 + "officialDelta 是账本增长值，含官方模型消耗与我们缺成本的部分，不是精确账单");
         m.put("entries", entries(limit));
         return m;

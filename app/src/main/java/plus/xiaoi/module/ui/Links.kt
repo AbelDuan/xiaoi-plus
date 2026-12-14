@@ -22,6 +22,9 @@ internal object Links {
 
     const val GITHUB_PROFILE = "https://github.com/xuanyuanluoxue"
 
+    /** 贡献者头像：GitHub 约定 {@code /<user>.png} 会 302 到 avatars.githubusercontent.com。 */
+    const val GITHUB_AVATAR = "https://github.com/xuanyuanluoxue.png?size=120"
+
     fun openRepo(context: Context) = open(context, GITHUB_REPO)
 
     fun openNewIssue(context: Context) = open(context, GITHUB_NEW_ISSUE)

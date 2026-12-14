@@ -43,6 +43,7 @@ fun UsageCard(
     var loading by remember { mutableStateOf(true) }
     var localRows by remember { mutableStateOf<List<Map<*, *>>>(emptyList()) }
     var localTotal by remember { mutableStateOf(0L) }
+    var officialRows by remember { mutableStateOf<List<Map<*, *>>>(emptyList()) }
     var upstreamUsed by remember { mutableStateOf(0.0) }
     var upstreamLeft by remember { mutableStateOf(-1.0) }
     var upstreamPlan by remember { mutableStateOf("") }
@@ -68,6 +69,8 @@ fun UsageCard(
             val r = (row["reasoningTokens"] as? Number)?.toLong() ?: 0L
             p + c + r
         }
+        officialRows = (data["official"] as? List<*> ?: emptyList<Any?>())
+            .mapNotNull { it as? Map<*, *> }
         val up = data["upstream"] as? Map<*, *>
         upstreamUsed = (up?.get("used") as? Number)?.toDouble() ?: 0.0
         upstreamLeft = (up?.get("remaining") as? Number)?.toDouble() ?: -1.0
@@ -81,8 +84,8 @@ fun UsageCard(
     LaunchedEffect(token, reloadKey) { load(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel("token 消耗（本地）")
-        SectionCard(title = "本次累计", subtitle = if (loading) "读取中…" else "共 ${fmt(localTotal)} tokens") {
+        SectionLabel("第三方模型（本地计数）")
+        SectionCard(title = "本次累计", subtitle = if (loading) "读取中…" else "共 ${Numbers.tokens(localTotal)} tokens") {
             if (localRows.isEmpty()) {
                 Text(
                     if (loading) "读取中…" else "还没有记录。说一句话就会产生用量。",
@@ -98,9 +101,41 @@ fun UsageCard(
                     val calls = (row["calls"] as? Number)?.toLong() ?: 0L
                     Text(
                         "$model · $calls 次\n" +
-                            "输入 ${fmt(p)} / 输出 ${fmt(c)}" +
-                            (if (r > 0) " / 思考 ${fmt(r)}" else "") +
-                            (if (cached > 0) "\n缓存命中 ${fmt(cached)}" else ""),
+                            "输入 ${Numbers.tokens(p)} / 输出 ${Numbers.tokens(c)}" +
+                            (if (r > 0) " / 思考 ${Numbers.tokens(r)}" else "") +
+                            (if (cached > 0) "\n缓存命中 ${Numbers.tokens(cached)}" else ""),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
+
+        SectionLabel("官方模型（本地计数）")
+        SectionCard(
+            title = "本次累计",
+            subtitle = if (officialRows.isEmpty()) "暂无记录"
+            else "共 ${Numbers.tokens(officialRows.sumOf { row ->
+                ((row["promptTokens"] as? Number)?.toLong() ?: 0L) +
+                    ((row["completionTokens"] as? Number)?.toLong() ?: 0L) +
+                    ((row["reasoningTokens"] as? Number)?.toLong() ?: 0L)
+            })} tokens",
+        ) {
+            if (officialRows.isEmpty()) {
+                Text(
+                    "切到官方模型并说一句话后，这里会有计数（走同一个 LLM 客户端）。",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else {
+                officialRows.forEach { row ->
+                    val model = row["model"] as? String ?: "(官方模型)"
+                    val p = (row["promptTokens"] as? Number)?.toLong() ?: 0L
+                    val c = (row["completionTokens"] as? Number)?.toLong() ?: 0L
+                    val r = (row["reasoningTokens"] as? Number)?.toLong() ?: 0L
+                    val calls = (row["calls"] as? Number)?.toLong() ?: 0L
+                    Text(
+                        "$model · $calls 次\n" +
+                            "输入 ${Numbers.tokens(p)} / 输出 ${Numbers.tokens(c)}" +
+                            (if (r > 0) " / 思考 ${Numbers.tokens(r)}" else ""),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -110,8 +145,8 @@ fun UsageCard(
         SectionLabel("中转站账本")
         SectionCard(
             title = if (upstreamPlan.isEmpty()) "上游用量" else upstreamPlan,
-            subtitle = if (upstreamUsed <= 0) "还没拉到账本" else "已用 ${money(upstreamUsed)}" +
-                (if (upstreamLeft >= 0) " · 剩余 ${money(upstreamLeft)}" else ""),
+            subtitle = if (upstreamUsed <= 0) "还没拉到账本" else "已用 ${Numbers.money(upstreamUsed)}" +
+                (if (upstreamLeft >= 0) " · 剩余 ${Numbers.money(upstreamLeft)}" else ""),
         ) {
             Text(
                 "账本只给整账号总额，分不到哪一次对话；但它含官方价，是最准的那个数。",
@@ -126,11 +161,11 @@ fun UsageCard(
         SectionLabel("官方消耗")
         SectionCard(
             title = "估算",
-            subtitle = if (officialDelta <= 0) "暂无增量" else "≈ ${money(officialDelta)}",
+            subtitle = if (officialDelta <= 0) "暂无增量" else "≈ ${Numbers.money(officialDelta)}",
         ) {
             Text(
-                "小爱自己的官方模型没有本地拦截点，只能拿账本增长值反推差额。"
-                    + "它同时包含「官方消耗」与「我们缺成本的部分」，不是精确账单。",
+                "账本增长值反推的差额（含我们没数到的部分），不是精确账单。"
+                    + "官方模型与第三方走同一个 LLM 客户端，本地计数在上面的「官方模型」卡片里。",
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -150,11 +185,3 @@ fun UsageCard(
         }
     }
 }
-
-private fun fmt(n: Long): String = when {
-    n >= 1_000_000 -> String.format("%.1fM", n / 1_000_000.0)
-    n >= 1_000 -> String.format("%.1fK", n / 1_000.0)
-    else -> n.toString()
-}
-
-private fun money(v: Double): String = String.format("%.4f 元", v)

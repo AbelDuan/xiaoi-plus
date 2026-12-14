@@ -215,9 +215,9 @@ public final class XiaoiHookModule extends XposedModule {
             //
             // 反过来如果按 enabled 决定装不装，那么「关掉」时 hook 是卸掉的，
             // 想再打开就必须重启小爱（hook 只在进程启动时装一次）。真机代价太高。
-            if (config.baseUrl.length() == 0 || config.model.length() == 0
-                    || config.apiKey.length() == 0) {
-                log(Log.INFO, "配置不完整（端点/模型/密钥），暂不安装 hook");
+            // 端点 + 模型齐全就算「可配置」；不要求 apiKey——本地无鉴权端点也合法。
+            if (config.baseUrl.length() == 0 || config.model.length() == 0) {
+                log(Log.INFO, "配置不完整（端点/模型），暂不安装 hook");
                 return;
             }
             if (!config.enabled) {

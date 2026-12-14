@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0 */
 package plus.xiaoi.module.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -8,23 +9,30 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * 贡献人员一行：头像 + 名字 + 角色，整行可点（跳到个人主页）。
  *
- * <p><b>头像用本地首字母圆标，不联网。</b>理由：</p>
- * <ul>
- *   <li>GitHub 头像要额外一次网络请求，还得自己缓存；离线/被墙时就是一片空白；</li>
- *   <li>加 Coil/Glide 只为一个头像，会让 APK 涨几百 KB——这个项目一直坚持零图片库；</li>
- *   <li>首字母圆标用主题色画，深浅色模式都自然，也不会因为头像换图而对不上。</li>
- * </ul>
- *
- * <p>以后要真头像可以在这个 Box 里换成缓存的 Bitmap，接口不用变。</p>
+ * <p>头像来自 GitHub（[Links.GITHUB_AVATAR]），下载一次后缓存在本地
+ * （[AvatarCache]，cacheDir/avatars/），离线优先用缓存；下载失败或正在加载时
+ * 回落成首字母圆标，界面不会出现空白。</p>
  */
 @Composable
 fun ContributorRow(
@@ -35,11 +43,21 @@ fun ContributorRow(
     url: String,
     onClick: () -> Unit,
 ) {
+    val context = LocalContext.current
+    var avatar by remember(name) { mutableStateOf<ImageBitmap?>(null) }
+
+    LaunchedEffect(name) {
+        val bitmap = withContext(Dispatchers.IO) {
+            AvatarCache.load(context, name, Links.GITHUB_AVATAR)
+        }
+        avatar = bitmap?.asImageBitmap()
+    }
+
     SegmentedRow(
         index = index,
         count = count,
         onClick = onClick,
-        leading = { Avatar(name) },
+        leading = { Avatar(name, avatar) },
         headline = {
             Text(
                 name,
@@ -52,9 +70,20 @@ fun ContributorRow(
     )
 }
 
-/** 首字母圆标：取名字第一个字，用 primaryContainer 作底。 */
+/** 头像：有缓存的 GitHub 图就用图，没有就画首字母圆标。 */
 @Composable
-private fun Avatar(name: String) {
+private fun Avatar(name: String, bitmap: ImageBitmap?) {
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap,
+            contentDescription = "$name 的头像",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape),
+        )
+        return
+    }
     Box(
         modifier = Modifier
             .size(40.dp)

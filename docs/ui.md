@@ -23,8 +23,9 @@
 ```
 
 > 主页已去掉：只读/完整档工具数字卡、工具清单、提示词遥测、Rust 内核行（内核版本只在关于页）。
-> 关于页保留 Rust 内核版本作为「扩展信息」。调用量：第三方 = 本地 token 计数（`local`），
-> 官方 = 账本差值估算（`officialDeltaEstimate`）。
+> 关于页保留 Rust 内核版本作为「扩展信息」。调用量：第三方 = `local`（UsageHook 实采），
+> 官方 = `official`（同一挂点按开关分桶；没有真数时回落 `officialDeltaEstimate` 估算）。
+> 贡献卡片头像来自 GitHub（`Links.GITHUB_AVATAR`），缓存在 `cacheDir/avatars/`，离线用缓存、失败回落首字母圆标。
 
 ## 规范要点（细节见 skill）
 
