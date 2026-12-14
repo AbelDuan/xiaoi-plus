@@ -196,7 +196,7 @@ fun AboutScreen(
                 count = 1,
                 icon = XiaoiIcons.VolunteerActivism,
                 title = "支持小爱plus",
-                subtitle = "GitHub Sponsors · 爱发电 · 微信收款码",
+                subtitle = "爱发电 · 微信收款码",
                 onClick = { onOpenDetail(Detail.Support) },
             )
         }

@@ -1,18 +1,19 @@
 # PLAN — 交接
 
-> 更新 2026-12-14 · 分支 `feat/sdk-xiaoi` · 当前发布 **APK 1.0.6-20261214（versionCode 13）+ SDK 0.6.0**
-> 真机证据与限制全文见 [docs/v1.0.md](docs/v1.0.md)；发布说明见 [docs/release-1.0.6.md](docs/release-1.0.6.md)。
+> 更新 2026-12-14 · 分支 `feat/sdk-xiaoi` · 当前发布 **APK 1.0.7-20261214（versionCode 14）+ SDK 0.6.0**
+> 真机证据与限制全文见 [docs/v1.0.md](docs/v1.0.md)；发布说明见 [docs/release-1.0.7.md](docs/release-1.0.7.md)。
 
 ## 1. 本轮做了什么（1.0.6-20261214）
 
 | 项 | 状态 |
 |---|---|
-| 关于页「支持」二级页（GitHub Sponsors / 爱发电 / 微信收款码） | ✅ 真机截图在 `artifacts/ui/review/2026-12-14/` |
-| 版本号：`versionName=1.0.6-20261214` / `versionCode=13` | ✅ |
+| 关于页「支持」二级页（爱发电 + 微信收款码） | ✅ 真机截图在 `artifacts/ui/review/2026-12-14/` |
+| 1.0.6 的 GitHub 赞助行是死链（账号未开通），1.0.7 删除 | ✅ |
+| 版本号：`versionName=1.0.7-20261214` / `versionCode=14` | ✅ |
 | `:app:assembleRelease` | ✅ BUILD SUCCESSFUL |
 | `bash tests/run.sh` | ✅ 467 通过 / 0 失败 + 示例 OK（`cargo test` 本版未重跑：`rust/` 没动） |
-| APK 落地 `artifacts/xiaoi-plus-1.0.6-20261214.apk` + `.sha256` | ✅ 10,163,089 字节 |
-| tag `v1.0.6-20261214` + GitHub Release | ✅ 已推远端 `xuanyuanluoxue/xiaoi-plus` |
+| APK 落地 `artifacts/xiaoi-plus-1.0.7-20261214.apk` + `.sha256` | ✅ 10,163,089 字节 |
+| tag `v1.0.6-20261214` / `v1.0.7-20261214` + GitHub Release | ✅ 已推远端 `xuanyuanluoxue/xiaoi-plus` |
 
 ### 1.1 上一轮（1.0.5-20261214）
 

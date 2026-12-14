@@ -2,7 +2,7 @@
 
 > **UI 与动效一律遵循 `.opencode/skills/md3e/`（Material 3 Expressive）**，改界面前先读。
 > 本文只写「有哪些页面、数据从哪来、哪些还没对齐」；组件白名单、尺寸、动效、检查表都在 skill 里。
-> 当前发布：**APK 1.0.6-20261214（versionCode 13）+ SDK 0.6.0**。
+> 当前发布：**APK 1.0.7-20261214（versionCode 14）+ SDK 0.6.0**。
 
 ## 页面结构
 
@@ -33,13 +33,15 @@
 
 ### 支持（赞助）页
 
-关于页底部一行「支持小爱plus」进来，三个渠道：
+关于页底部一行「支持小爱plus」进来，两个渠道：
 
 | 渠道 | 形态 | 地址 / 资源 |
 |---|---|---|
-| GitHub Sponsors | 跳系统浏览器 | `Links.SPONSORS` = `github.com/sponsors/xuanyuanluoxue` |
 | 爱发电 | 跳系统浏览器 | `Links.AFDIAN` = `afdian.com/a/chatxavier` |
 | 微信收款码 | **页内直接铺图**，不跳转、不用先存图 | `res/drawable-nodpi/sponsor_wechat.png`（1325×1806 的收款海报） |
+
+> 曾有第三行 GitHub Sponsors，1.0.7 去掉了：该账号没开通赞助计划，`github.com/sponsors/<user>`
+> 会把未登录访客 302 回个人主页，点进去到不了付款页。`Links.SPONSORS` 常量留着，开通后加回一行即可。
 
 - 收款图按原图比例给高度（`aspectRatio(1325f / 1806f)`）。少这一句时 `Image` 会按像素内禀
   尺寸量高，一张图撑满整屏；宽度用 `widthIn(max = 260.dp)` 封顶，平板上不会铺成一整块。
@@ -147,7 +149,7 @@ SDK 就是内核——协议层、内核与宿主适配层一起发版，所以�
 - 语义对照：增强 `tune` / 第三方大模型 `psychology` / 记忆 `database` / MCP `hub` /
   用量 `bar_chart` / 日志 `receipt_long` / 导出 `file_download` / 外链 `link` /
   反馈 `bug_report` / 状态 `check_circle`·`error` / 不可达 `link_off` / 重启小爱 `restart_alt` /
-  支持 `volunteer_activism` / GitHub 赞助 `favorite` / 爱发电 `bolt`
+  支持 `volunteer_activism` / 爱发电 `bolt`
 - 不引第三方图标库；也不引 `material-icons-extended`——Google 已声明停止维护，
   且本项目 `isMinifyEnabled = false`，它会整包进 APK（涨几十 MB）
 
@@ -175,7 +177,7 @@ SDK 就是内核——协议层、内核与宿主适配层一起发版，所以�
 
 ### 本版已收口
 
-图标语义（「增强」扳手 → `tune`、顶栏「刷新」→ `restart_alt`）、关于页新增「支持」入口（三渠道二级页）、增强页两个开关行高低不齐
+图标语义（「增强」扳手 → `tune`、顶栏「刷新」→ `restart_alt`）、关于页新增「支持」入口（爱发电 + 微信收款码二级页；GitHub 赞助行 1.0.7 去掉）、增强页两个开关行高低不齐
 （说明折行把行撑到三行高）、主页开关裸行、主页下拉刷新、预测性返回缺上一级页面预览、
 关于页单列内核版本。真机复测记录见 `docs/v1.0.md`。
 

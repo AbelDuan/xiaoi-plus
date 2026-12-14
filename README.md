@@ -4,13 +4,13 @@
 > 产品名是 **小爱plus**；仓库目录沿用 `xiaoi-sdk`（历史原因），
 > `sdk-protocol` / `sdk-client` 只是其中几个模块，不是产品名。
 
-**当前发布：APK 1.0.6-20261214（versionCode 13）· SDK 0.6.0 · 内核 0.2.0**
+**当前发布：APK 1.0.7-20261214（versionCode 14）· SDK 0.6.0 · 内核 0.2.0**
 
-> 产物：`artifacts/xiaoi-plus-1.0.6-20261214.apk`
-> SHA-256 `FDA0D839FE8DC166BFF0A04C67262BE28ADB34996428EECB2F8F31D79B9BCADC`
-> 1.0.6 只多了一个页面：关于页底部的「支持」（GitHub Sponsors / 爱发电 / 微信收款码）；
-> 1.0.5-20261214 的本地 token 计数、MCP 9 个工具、预测性返回与下拉刷新都还在。
-> 逐条证据见 [docs/release-1.0.6.md](docs/release-1.0.6.md) 与 [docs/v1.0.md](docs/v1.0.md)。
+> 产物：`artifacts/xiaoi-plus-1.0.7-20261214.apk`
+> SHA-256 `F88CDBCBD3DBF8A962F3B9BBAB93BA6E027EBDA34ECBF7FCD2C8DE9E38084721`
+> 关于页底部多了一个「支持」二级页（爱发电 + 微信收款码）；1.0.5-20261214 的本地 token 计数、
+> MCP 9 个工具、预测性返回与下拉刷新都还在。
+> 逐条证据见 [docs/release-1.0.7.md](docs/release-1.0.7.md) 与 [docs/v1.0.md](docs/v1.0.md)。
 
 已适配小爱：`8.2.65.4714`、`8.2.70.8421`、`8.2.81.10409`、`8.2.90.11316`。
 
@@ -253,8 +253,9 @@ Rust 不在默认 PATH：用 `$env:USERPROFILE\.cargo\bin\cargo.exe`。装法见
 | [docs/sdk-integration.md](docs/sdk-integration.md) | 集成指南：拿哪些坐标、怎么起服务端 |
 | [docs/rust-integration.md](docs/rust-integration.md) | 内核集成与 JNI 踩坑 |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | 路线图与已知风险 |
-| [docs/release-1.0.6.md](docs/release-1.0.6.md) | 本版发布说明（关于页「支持」二级页） |
-| [docs/release-1.0.5.md](docs/release-1.0.5.md) | 上一版：本地 token 计数、MCP 9 工具、动效与下拉刷新 |
+| [docs/release-1.0.7.md](docs/release-1.0.7.md) | 本版发布说明（去掉到不了付款页的 GitHub 赞助行） |
+| [docs/release-1.0.6.md](docs/release-1.0.6.md) | 关于页「支持」二级页（已被 1.0.7 取代） |
+| [docs/release-1.0.5.md](docs/release-1.0.5.md) | 更早：本地 token 计数、MCP 9 工具、动效与下拉刷新 |
 | [docs/README.md](docs/README.md) | 文档索引（含各历史版本说明与早期验收记录） |
 
 ---

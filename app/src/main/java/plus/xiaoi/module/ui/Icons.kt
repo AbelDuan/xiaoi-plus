@@ -152,16 +152,6 @@ object XiaoiIcons {
         )
     }
 
-    /** `favorite`（Material Symbols Outlined，Apache-2.0）。 */
-    val Favorite: ImageVector by lazy {
-        vector(
-            "Favorite",
-            960f,
-            // 原路径以相对 m 开头：先 M 0 960 把「隐含起点」摆到偏移后的原点，否则整枚图标会画在视口上方
-            "M 0 960 m 480 -120 l -58 -52 q -101 -91 -167 -157 T 150 512.5 Q 111 460 95.5 416 T 80 326 q 0 -94 63 -157 t 157 -63 q 52 0 99 22 t 81 62 q 34 -40 81 -62 t 99 -22 q 94 0 157 63 t 63 157 q 0 46 -15.5 90 T 810 512.5 Q 771 565 705 631 T 538 788 l -58 52 Z m 0 -108 q 96 -86 158 -147.5 t 98 -107 q 36 -45.5 50 -81 t 14 -70.5 q 0 -60 -40 -100 t -100 -40 q -47 0 -87 26.5 T 518 280 h -76 q -15 -41 -55 -67.5 T 300 186 q -60 0 -100 40 t -40 100 q 0 35 14 70.5 t 50 81 q 36 45.5 98 107 T 480 732 Z m 0 -273 Z",
-        )
-    }
-
     /** `bolt`（Material Symbols Outlined，Apache-2.0）。 */
     val Bolt: ImageVector by lazy {
         vector(

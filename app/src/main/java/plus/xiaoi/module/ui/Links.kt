@@ -30,6 +30,9 @@ internal object Links {
      *
      * <p>它不是仓库页的一块——没有 `.github/FUNDING.yml` 时 GitHub 只在用户主页放赞助入口，
      * 仓库地址后面加 `#sponsors` 是打不开的。所以这里写的是账号赞助页。</p>
+     *
+     * <p><b>当前界面上没有用到它</b>：该账号没开通赞助计划，未登录访客访问会被 302 回个人主页
+     * （1.0.7 把支持页那一行去掉了）。等开通了再接回 `SupportScreen`，常量先留着。</p>
      */
     const val SPONSORS = "https://github.com/sponsors/xuanyuanluoxue"
 

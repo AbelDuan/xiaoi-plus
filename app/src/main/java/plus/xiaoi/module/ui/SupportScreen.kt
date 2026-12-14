@@ -24,7 +24,11 @@ import androidx.compose.ui.unit.dp
 import plus.xiaoi.module.R
 
 /**
- * 支持（二级页）：三个赞助渠道 —— GitHub Sponsors、爱发电、微信收款码。
+ * 支持（二级页）：两个赞助渠道 —— 爱发电、微信收款码。
+ *
+ * <p>为什么没有 GitHub Sponsors：本仓库那个账号没开通赞助计划，
+ * `github.com/sponsors/&lt;user&gt;` 会把访客 302 回个人主页——那一行只会点出一堵墙，
+ * 1.0.7 去掉了。哪天开通了，加回一行 `EntryCard` 即可（`Links.SPONSORS` 的常量还留着）。
  *
  * <p>为什么单开一页而不是在关于页塞三行：赞助是「用户主动想给」的行为，进来的人愿意多看
  * 一眼说明；而三行常驻关于页会把版本、数据这些常用信息挤到下面去。</p>
@@ -65,15 +69,7 @@ fun SupportScreen(
         RowGroup {
             EntryCard(
                 index = 0,
-                count = 2,
-                icon = XiaoiIcons.Favorite,
-                title = "GitHub Sponsors",
-                subtitle = "一次性或按月，走 GitHub 支付",
-                onClick = { open(Links.SPONSORS) },
-            )
-            EntryCard(
-                index = 1,
-                count = 2,
+                count = 1,
                 icon = XiaoiIcons.Bolt,
                 title = "爱发电",
                 subtitle = "afdian.com/a/chatxavier",

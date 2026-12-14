@@ -1,6 +1,9 @@
-# 1.0.6-20261214（当前发布）
+# 1.0.6-20261214
 
-> **当前发布**：APK `versionName=1.0.6-20261214` / `versionCode=13` · SDK 0.6.0 · 内核 0.2.0
+> **已被 [1.0.7](release-1.0.7.md) 取代**：本版支持页里的 GitHub Sponsors 那一行到不了付款页
+> （账号没开通赞助计划，未登录访客被 302 回个人主页），1.0.7 已删掉，其余内容原样保留。
+>
+> 本版：APK `versionName=1.0.6-20261214` / `versionCode=13` · SDK 0.6.0 · 内核 0.2.0
 > 与 1.0.5 系列同一把签名钥匙，可直接 `install -r` 覆盖；0.16.x（`CN=XiaoAi Plus`）证书不同，仍需先卸载。
 > 产物 `artifacts/xiaoi-plus-1.0.6-20261214.apk`（10,163,089 字节），SHA-256
 > `FDA0D839FE8DC166BFF0A04C67262BE28ADB34996428EECB2F8F31D79B9BCADC`。
