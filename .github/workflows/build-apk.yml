@@ -27,7 +27,7 @@ jobs:
       - name: Drop Windows-only linker suffix
         run: sed -i 's/\.cmd"/"/g' rust/.cargo/config.toml
       - name: Build debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon
+        run: bash ./gradlew :app:assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: xiaoi-plus-debug-apk
