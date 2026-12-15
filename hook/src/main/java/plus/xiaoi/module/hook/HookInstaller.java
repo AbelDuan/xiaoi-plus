@@ -2,6 +2,9 @@
 package plus.xiaoi.module.hook;
 
 import java.lang.reflect.Constructor;
+import java.net.URI;
+import java.util.Locale;
+import java.util.UUID;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -50,6 +53,11 @@ final class HookInstaller {
 
     /** 请求头标识值。小爱本来就会把 getModelProviderId 写进请求头。 */
     private static final String PROVIDER_ID = "xiaoi-plus";
+    /** OpenCode Go 网关要求的会话头；缺失时 chat/completions 返回 400 MissingSessionID。 */
+    private static final String HEADER_OPENCODE_SESSION = "x-opencode-session";
+    private static final String OPENCODE_HOST = "opencode.ai";
+    /** 同一进程内用同一个会话 id；网关只要求非空。 */
+    private static final String OPENCODE_SESSION_ID = UUID.randomUUID().toString();
 
     /** 每个成员只记一次「生效」日志，避免高频调用刷屏。 */
     private static final AtomicInteger sAppliedMask = new AtomicInteger();
@@ -231,6 +239,7 @@ final class HookInstaller {
         // 附加能力：各自独立，失败只降级该能力。
         boolean vision = installVision(module, loader, versionName, ready, config.vision);
         boolean provider = installProvider(module, type, ready, config);
+        boolean opencode = installOpenCodeSession(module, loader, ready);
         // token 计数：只读采集，与重定向完全独立，失败只降级统计
         boolean usage = UsageHook.install(module, loader, versionName);
         log(module, usage ? "用量采集已挂上（本地 token 计数生效）"
@@ -240,9 +249,98 @@ final class HookInstaller {
         log(module, "hook 已生效 3/3（配置类 " + className + "，内核 " + XiaoiCore.version()
                 + "）+ 视觉=" + (vision ? "on" : "off")
                 + " 标识=" + (provider ? "on" : "off")
+                + " 会话头=" + (opencode ? "on" : "off")
                 + " 提示词=" + (prompt > 0 ? prompt + " 处" : "off"));
         sCore.set(3);
         return 3;
+    }
+
+    /**
+     * 给发往 OpenCode Go 网关的真实请求补 {@code x-opencode-session}。
+     *
+     * <p>小爱的 Ktor 请求在 {@code io.ktor.client.request.UtilsKt.header} 里加头
+     * （OpenAIClient 的 Authorization 也走这里）。该工具类属于第三方库、不随小爱版本混淆，
+     * 所以按类名挂比按版本映射更稳。只在重定向开启且端点 host 是 opencode.ai 时触发。</p>
+     */
+    private static boolean installOpenCodeSession(XposedModule module, ClassLoader loader,
+                                                  AtomicBoolean ready) {
+        try {
+            Class<?> type = Class.forName("io.ktor.client.request.UtilsKt", false, loader);
+            Method header = null;
+            for (Method m : type.getDeclaredMethods()) {
+                if (!"header".equals(m.getName()) || m.getParameterCount() != 3) continue;
+                Class<?>[] p = m.getParameterTypes();
+                if (!"io.ktor.http.HttpMessageBuilder".equals(p[0].getName())) continue;
+                if (p[1] != String.class) continue;
+                header = m;
+                break;
+            }
+            if (header == null) {
+                log(module, "OpenCode 会话头：UtilsKt 里没有 header(HttpMessageBuilder, String, Object)");
+                return false;
+            }
+            final Method target = header;
+            module.hook(target).intercept(chain -> {
+                Object result = chain.proceed();
+                try {
+                    if (ready.get() && enabled() && isOpenCodeEndpoint()) {
+                        Object name = chain.getArg(1);
+                        if ("Authorization".equalsIgnoreCase(String.valueOf(name))) {
+                            Object builder = chain.getArg(0);
+                            if (isOpenCodeRequest(builder) && !hasSessionHeader(builder)) {
+                                target.invoke(null, builder, HEADER_OPENCODE_SESSION,
+                                        OPENCODE_SESSION_ID);
+                                noteOnce(module, "opencode-session",
+                                        "已给 OpenCode 请求补 " + HEADER_OPENCODE_SESSION);
+                            }
+                        }
+                    }
+                } catch (Throwable ignored) {
+                    // 加头失败不影响原请求
+                }
+                return result;
+            });
+            return true;
+        } catch (Throwable t) {
+            log(module, "OpenCode 会话头 hook 跳过：" + t);
+            return false;
+        }
+    }
+
+    private static boolean isOpenCodeEndpoint() {
+        TargetConfig c = sConfig.get();
+        if (c == null) return false;
+        try {
+            String host = new URI(c.baseUrl).getHost();
+            if (host == null) return false;
+            host = host.toLowerCase(Locale.ROOT);
+            return host.equals(OPENCODE_HOST) || host.endsWith("." + OPENCODE_HOST);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static boolean isOpenCodeRequest(Object builder) {
+        try {
+            Object url = builder.getClass().getMethod("getUrl").invoke(builder);
+            Object host = url.getClass().getMethod("getHost").invoke(url);
+            if (host == null) return false;
+            String h = String.valueOf(host).toLowerCase(Locale.ROOT);
+            return h.equals(OPENCODE_HOST) || h.endsWith("." + OPENCODE_HOST);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static boolean hasSessionHeader(Object builder) {
+        try {
+            Object headers = builder.getClass().getMethod("getHeaders").invoke(builder);
+            Object contains = headers.getClass().getMethod("contains", String.class)
+                    .invoke(headers, HEADER_OPENCODE_SESSION);
+            return Boolean.TRUE.equals(contains);
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     /**

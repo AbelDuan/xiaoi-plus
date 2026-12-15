@@ -47,9 +47,25 @@ android {
 // rust/xiaoi-core + xiaoi-jni → libxiaoi_jni.so → build/generated/rustJniLibs/<abi>/
 
 val rustDir = rootProject.file("rust")
-val cargoBin = file("${System.getProperty("user.home")}/.cargo/bin/cargo.exe")
-val ndkDir = file("${System.getenv("LOCALAPPDATA")}/Android/Sdk/ndk/27.2.12479018")
-val ndkBin = ndkDir.resolve("toolchains/llvm/prebuilt/windows-x86_64/bin")
+val isWindows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
+val cargoBin = file(
+    System.getenv("CARGO")?.takeIf { it.isNotBlank() }
+        ?: "${System.getProperty("user.home")}/.cargo/bin/${if (isWindows) "cargo.exe" else "cargo"}"
+)
+val sdkRoot = System.getenv("ANDROID_SDK_ROOT")
+    ?: System.getenv("ANDROID_HOME")
+    ?: System.getenv("LOCALAPPDATA")?.let { "$it/Android/Sdk" }
+    ?: ""
+val ndkDir = file(
+    System.getenv("ANDROID_NDK_HOME")?.takeIf { it.isNotBlank() }
+        ?: "$sdkRoot/ndk/27.2.12479018"
+)
+val hostTag = when {
+    isWindows -> "windows-x86_64"
+    System.getProperty("os.name") == "Mac OS X" -> "darwin-x86_64"
+    else -> "linux-x86_64"
+}
+val ndkBin = ndkDir.resolve("toolchains/llvm/prebuilt/$hostTag/bin")
 
 /** cargo target → Android ABI 目录名 */
 val abiMap = mapOf(
@@ -90,8 +106,10 @@ val buildRust by tasks.registering(Exec::class) {
             )
         }
         // 每个 target 的 linker 必须显式指定，否则 cargo 会用宿主的 link.exe
-        environment("PATH", ndkBin.absolutePath + ";" + System.getenv("PATH"))
-        environment("RUSTUP_TOOLCHAIN", "stable-x86_64-pc-windows-gnu")
+        environment("PATH", ndkBin.absolutePath + File.pathSeparator + System.getenv("PATH"))
+        if (isWindows) {
+            environment("RUSTUP_TOOLCHAIN", "stable-x86_64-pc-windows-gnu")
+        }
     }
 
     commandLine(

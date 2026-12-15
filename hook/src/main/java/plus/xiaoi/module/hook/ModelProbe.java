@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 import plus.xiaoi.module.Json;
 
@@ -74,6 +75,10 @@ final class ModelProbe {
             conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "application/json");
             conn.setRequestProperty("Authorization", "Bearer " + key);
+            if (isOpenCode(base)) {
+                // OpenCode Go 网关强制要求该头，缺了就是 400 MissingSessionID。
+                conn.setRequestProperty("x-opencode-session", UUID.randomUUID().toString());
+            }
             byte[] payload = body.getBytes(StandardCharsets.UTF_8);
             conn.setFixedLengthStreamingMode(payload.length);
             try (OutputStream os = conn.getOutputStream()) {
@@ -188,6 +193,11 @@ final class ModelProbe {
             }
         }
         return sb.append('"').toString();
+    }
+
+    private static boolean isOpenCode(String baseUrl) {
+        String host = hostOf(baseUrl).toLowerCase(Locale.ROOT);
+        return host.equals("opencode.ai") || host.endsWith(".opencode.ai");
     }
 
     /** 只留 host（协议与路径都不显示）。 */

@@ -184,6 +184,25 @@ const KNOWN: &[Profile] = &[
             "com.aios.osbot.external.CliCommandService",
         ],
     ),
+    // 2026-12-15 实机核对（8.3.50.9319，classes*.dex）：混淆名重新映射。
+    // Config=fn.a（getBaseUrl/getApiKey/getModel/getModelProviderId/getSystemPrompt）、
+    // Vision=fn.f（getSupportsVision）、RequestBuilder/LlmClient=dn.i / dn.j
+    // （Authorization 经 io.ktor.client.request.UtilsKt.header 设置）。
+    // Facade / AgentDefinition / CliService 类名不变。提示词出口未逐项核对。
+    Profile::new(
+        "8.3.50.9319",
+        "模型重定向 / 视觉开关 / 请求头标识（8.3.50 映射已核对）",
+        [
+            "fn.a",
+            "fn.a#getSystemPrompt",
+            "fn.f",
+            "dn.i",
+            "dn.j",
+            "com.aios.osbot.facade.OsbotFacadeImpl",
+            "com.aios.osbot.agent.unified.AgentDefinition",
+            "com.aios.osbot.external.CliCommandService",
+        ],
+    ),
 ];
 
 /// 最新一条已适配版本。未适配的新版本可以拿它当「手动模式」的兜底映射。
@@ -255,10 +274,16 @@ mod tests {
     }
 
     #[test]
-    fn config_slot_is_sm_a_across_versions() {
+    fn config_slot_is_sm_a_before_850() {
         for p in known() {
+            if p.version_name == "8.3.50.9319" {
+                continue;
+            }
             assert_eq!(p.name_of(Slot::Config), "sm.a", "{}", p.version_name);
         }
+        let p = match_exact("8.3.50.9319").unwrap();
+        assert_eq!(p.name_of(Slot::Config), "fn.a");
+        assert_eq!(p.name_of(Slot::RequestBuilder), "dn.i");
     }
 
     #[test]
@@ -272,8 +297,8 @@ mod tests {
     #[test]
     fn newest_is_last_profile() {
         let n = newest().expect("至少有一条");
-        assert_eq!(n.version_name, "8.2.90.11316");
-        assert_eq!(n.name_of(Slot::Config), "sm.a");
+        assert_eq!(n.version_name, "8.3.50.9319");
+        assert_eq!(n.name_of(Slot::Config), "fn.a");
     }
     #[test]
     fn every_profile_has_prompt_exits() {
