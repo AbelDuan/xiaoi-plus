@@ -130,6 +130,9 @@ fun EnhanceScreen(
                         writeScope.launch {
                             val err = BridgeRepo.setEnabled(token, on)
                             if (err == null) {
+                                // 保存成功后同步本地状态，否则受控 Switch 的 checked 仍是旧值：
+                                // 提示「已开启」但开关外观不动，要退出重进才刷新。
+                                cfgEnabled = on
                                 onMessage(if (on) "已开启" else "已关闭，回到官方模型")
                             } else {
                                 onMessage("保存失败：$err")
